@@ -1,1 +1,20 @@
 .env
+# Python
+*.pyc
+__pycache__/
+*.pyo
+venv/
+env/
+
+# Verilog/EDA
+*.vvp
+*.vcd
+*.out
+*.log
+temp/
+
+# OS
+.DS_Store
+
+# Environment
+.env
