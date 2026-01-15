@@ -1,0 +1,9 @@
+{
+    "name": "Width Mismatch",
+    "bug_type": "WIDTH_MISMATCH",
+    "difficulty": "medium",
+    "description": "Assigning 8-bit signal to 4-bit register - silently truncates in iverilog",
+    "expected_error_type": "none (iverilog accepts this)",
+    "expected_fix": "Change output width from 4 to 8 bits to avoid data loss",
+    "note": "This is a logic bug that won't produce compiler errors but will cause incorrect behavior"
+}

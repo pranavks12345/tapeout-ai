@@ -1,0 +1,8 @@
+{
+    "name": "Wire in Always Block",
+    "bug_type": "TYPE_MISMATCH",
+    "difficulty": "easy",
+    "description": "Cannot assign to wire inside always block - must use reg",
+    "expected_error_type": "not a valid l-value",
+    "expected_fix": "Change 'wire' to 'reg' for count"
+}

@@ -1,0 +1,8 @@
+{
+    "name": "Port Name Mismatch",
+    "bug_type": "PORT_ERROR",
+    "difficulty": "medium",
+    "description": "Port names in instantiation don't match module definition",
+    "expected_error_type": "error: port not found",
+    "expected_fix": "Use correct port names: data_in, data_out"
+}
