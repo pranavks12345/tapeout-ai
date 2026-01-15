@@ -1,0 +1,8 @@
+{
+    "name": "Missing Semicolon",
+    "bug_type": "SYNTAX",
+    "difficulty": "easy",
+    "description": "Missing semicolon after assignment in always block",
+    "expected_error_type": "syntax error",
+    "expected_fix": "Add semicolon after line 7"
+}
