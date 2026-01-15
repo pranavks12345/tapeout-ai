@@ -12,9 +12,17 @@ env/
 *.out
 *.log
 temp/
+temp.vvp
+a.out
 
 # OS
 .DS_Store
 
 # Environment
 .env
+
+# Test outputs
+test_results.json
+
+# Neo4j credentials
+Neo4j-*.txt
