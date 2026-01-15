@@ -1,0 +1,8 @@
+{
+    "name": "Undefined Signal",
+    "bug_type": "UNDECLARED_IDENTIFIER",
+    "difficulty": "easy",
+    "description": "Signal 'carry' used but never declared",
+    "expected_error_type": "not declared",
+    "expected_fix": "Remove 'carry' or declare it as wire"
+}
