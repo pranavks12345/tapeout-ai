@@ -1,5 +1,6 @@
 import subprocess
 import re
+import json
 
 def run_verilog(verilog_file):
     """
@@ -27,19 +28,24 @@ def run_verilog(verilog_file):
 
 def parse_errors(stderr, verilog_file=None):
     """
-    Parse iverilog error messages
+    Parse iverilog error messages with enhanced context
     
     Args:
         stderr: Error output from iverilog
         verilog_file: Optional path to source file (for context)
         
     Returns:
-        List of error dicts with file, line, message, type, and optional source_code
+        List of error dicts with:
+        - file, line, message, type
+        - source_code (the failing line)
+        - signal_name (extracted from error)
+        - module_name (which module contains error)
+        - context (surrounding lines)
     """
     errors = []
     pattern = r'(.+?):(\d+): (.+)'
     
-    # Read source file if provided (for context)
+    # Read source file if provided
     source_lines = []
     if verilog_file:
         try:
@@ -61,9 +67,21 @@ def parse_errors(stderr, verilog_file=None):
                 "type": classify_error(message)
             }
             
-            # Add source code context if available
+            # Add source code context
             if source_lines and 0 < line_num <= len(source_lines):
                 error["source_code"] = source_lines[line_num - 1].strip()
+            
+            # ENHANCEMENT 1: Extract signal name from error
+            error = extract_signal_info(error)
+            
+            # ENHANCEMENT 2: Find module context
+            if verilog_file and source_lines:
+                module_ctx = get_module_context(source_lines, line_num)
+                error.update(module_ctx)
+                
+                # ENHANCEMENT 3: Add surrounding code context
+                context = get_context_lines(source_lines, line_num, context=2)
+                error["context"] = context
             
             errors.append(error)
     
@@ -115,9 +133,106 @@ def classify_error(message):
         return "UNKNOWN"
 
 
+def extract_signal_info(error: dict) -> dict:
+    """
+    Extract signal name from error message
+    
+    CRITICAL FOR KNOWLEDGE GRAPH: Helps Sriya's graph builder
+    know which signal to look up in the graph
+    
+    Example:
+    - "signal 'carry' not found" → extracts "carry"
+    - "count is not a valid l-value" → extracts "count"
+    """
+    message = error['message']
+    
+    # UNDEFINED_SIGNAL errors - look for signal in quotes or message
+    if error['type'] == 'UNDEFINED_SIGNAL':
+        # Pattern 1: "signal 'carry' not found"
+        match = re.search(r"['`](\w+)['`]", message)
+        if match:
+            error['signal_name'] = match.group(1)
+        else:
+            # Pattern 2: "Unable to bind wire/reg/memory `carry' in `adder'"
+            match = re.search(r"`(\w+)'", message)
+            if match:
+                error['signal_name'] = match.group(1)
+            else:
+                # Pattern 3: "carry is not declared"
+                match = re.search(r"(\w+) (?:is not|could not)", message)
+                if match:
+                    error['signal_name'] = match.group(1)
+    
+    # TYPE_ERROR errors - extract the signal with type issue
+    elif error['type'] == 'TYPE_ERROR':
+        # Pattern: "count is not a valid l-value"
+        match = re.search(r"(\w+) is not", message)
+        if match:
+            error['signal_name'] = match.group(1)
+    
+    return error
+
+
+def get_module_context(source_lines: list, line_num: int) -> dict:
+    """
+    Find which module contains the error line
+    
+    CRITICAL FOR KNOWLEDGE GRAPH: Helps connect error to specific
+    module node in the graph
+    
+    Searches backwards from error line to find "module <name>"
+    """
+    module_name = None
+    module_start_line = None
+    
+    # Search backwards from error line
+    for i in range(line_num - 1, -1, -1):
+        match = re.match(r'\s*module\s+(\w+)', source_lines[i])
+        if match:
+            module_name = match.group(1)
+            module_start_line = i + 1
+            break
+    
+    return {
+        "module_name": module_name,
+        "module_start_line": module_start_line
+    }
+
+
+def get_context_lines(source_lines: list, line_num: int, context: int = 2) -> list:
+    """
+    Get surrounding lines for better understanding
+    
+    HELPFUL FOR LLM: Shows what's happening before/after the error
+    Helps LLM understand the intent and generate better fixes
+    
+    Args:
+        source_lines: All lines from the file
+        line_num: The error line number (1-indexed)
+        context: Number of lines before/after to include
+        
+    Returns:
+        List of dicts with line number, code, and is_error_line flag
+    """
+    start = max(0, line_num - context - 1)
+    end = min(len(source_lines), line_num + context)
+    
+    context_lines = []
+    for i in range(start, end):
+        context_lines.append({
+            "line": i + 1,
+            "code": source_lines[i].rstrip(),
+            "is_error_line": (i + 1) == line_num
+        })
+    
+    return context_lines
+
+
 def analyze_verilog(verilog_file):
     """
     Complete analysis: run simulation and return structured results
+    
+    This is the main entry point - one function call does everything!
     
     Args:
         verilog_file: Path to .v file
@@ -126,7 +241,7 @@ def analyze_verilog(verilog_file):
         dict with:
         - file: path to file
         - success: True if no errors
-        - errors: list of error dicts
+        - errors: list of enhanced error dicts
         - error_summary: counts by type
     """
     result = run_verilog(verilog_file)
@@ -142,6 +257,7 @@ def analyze_verilog(verilog_file):
             }
         }
     
+    # Use enhanced parser
     errors = parse_errors(result['stderr'], verilog_file)
     
     # Count errors by type
@@ -163,10 +279,14 @@ def analyze_verilog(verilog_file):
 
 # Test
 if __name__ == "__main__":
-    print("Testing error_parser.py...\n")
+    print("Testing enhanced error_parser.py...\n")
     
-    # Test on a buggy file
-    result = analyze_verilog("golden_tests/test_01_missing_semicolon/buggy.v")
+    # Test on undefined signal error (shows all enhancements)
+    print("=" * 70)
+    print("TEST: Undefined Signal Error")
+    print("=" * 70)
+    
+    result = analyze_verilog("golden_tests/test_02_undefined_signal/buggy.v")
     
     print(f"File: {result['file']}")
     print(f"Success: {result['success']}")
@@ -175,9 +295,30 @@ if __name__ == "__main__":
     print(f"  By Type: {result['error_summary']['by_type']}")
     
     if result['errors']:
-        print("\nDetailed Errors:")
-        for error in result['errors']:
-            print(f"\n  Line {error['line']}: [{error['type']}]")
-            print(f"    Message: {error['message']}")
-            if 'source_code' in error:
-                print(f"    Code: {error['source_code']}")
+        print("\nEnhanced Error Details:")
+        error = result['errors'][0]
+        
+        print(f"\nBasic Info:")
+        print(f"  Line: {error['line']}")
+        print(f"  Type: [{error['type']}]")
+        print(f"  Message: {error['message']}")
+        
+        if 'signal_name' in error:
+            print(f"\nExtracted Signal Info:")
+            print(f"  Signal Name: {error['signal_name']}")
+        
+        if 'module_name' in error:
+            print(f"\nModule Context:")
+            print(f"  Module: {error['module_name']}")
+            print(f"  Module Starts: Line {error['module_start_line']}")
+        
+        if 'context' in error:
+            print(f"\nCode Context:")
+            for ctx in error['context']:
+                marker = ">>> " if ctx['is_error_line'] else "    "
+                print(f"  {marker}Line {ctx['line']}: {ctx['code']}")
+        
+        print("\n" + "=" * 70)
+        print("Full JSON Output:")
+        print("=" * 70)
+        print(json.dumps(error, indent=2))
