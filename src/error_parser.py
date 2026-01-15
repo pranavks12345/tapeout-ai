@@ -37,18 +37,46 @@ def parse_errors(stderr):
 def classify_error(message):
     """
     Classify error type based on message
+    
+    Supported types:
+    - SYNTAX: Malformed syntax
+    - UNDEFINED_SIGNAL: Signal not declared or not found
+    - TYPE_ERROR: Wrong type (wire in always, etc.)
+    - MODULE_ERROR: Module typo or not found
+    - WIDTH_MISMATCH: Bit width issues
+    - UNKNOWN: Unclassified errors
     """
     msg_lower = message.lower()
     
+    # SYNTAX errors
     if "syntax" in msg_lower:
         return "SYNTAX"
+    
+    # UNDEFINED_SIGNAL errors
     elif ("not declared" in msg_lower or 
           "undeclared" in msg_lower or 
-          "unable to bind" in msg_lower or
-          "unable to elaborate" in msg_lower): 
+          "unable to bind" in msg_lower or 
+          "unable to elaborate" in msg_lower or
+          "could not find variable" in msg_lower or
+          "could not find" in msg_lower):
         return "UNDEFINED_SIGNAL"
+    
+    # TYPE errors (wire in always, reg issues, etc.)
+    elif ("not a valid l-value" in msg_lower or
+          "declared here as wire" in msg_lower or
+          "wire in always" in msg_lower):
+        return "TYPE_ERROR"
+    
+    # MODULE errors (typo, missing module, invalid instantiation)
+    elif ("unknown module" in msg_lower or
+          "invalid module" in msg_lower or
+          "module type" in msg_lower):
+        return "MODULE_ERROR"
+    
+    # WIDTH_MISMATCH errors
     elif "width" in msg_lower or "mismatch" in msg_lower:
         return "WIDTH_MISMATCH"
+    
     else:
         return "UNKNOWN"
 
