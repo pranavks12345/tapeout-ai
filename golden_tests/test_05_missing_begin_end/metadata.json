@@ -1,0 +1,8 @@
+{
+    "name": "Missing begin/end",
+    "bug_type": "SYNTAX",
+    "difficulty": "easy",
+    "description": "Multiple statements in always block without begin/end",
+    "expected_error_type": "syntax error",
+    "expected_fix": "Add begin/end around always block statements"
+}
