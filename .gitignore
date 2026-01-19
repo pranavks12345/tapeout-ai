@@ -1,1 +1,30 @@
+# Python
+*.pyc
+__pycache__/
+*.pyo
+venv/
+env/
+
+# Verilog/EDA
+*.vvp
+*.vcd
+*.out
+*.log
+temp/
+temp.vvp
+a.out
+
+# OS
+.DS_Store
+
+# Environment
 .env
+
+# Test outputs
+test_results.json
+
+# Neo4j credentials
+Neo4j-*.txt
+
+# Temporary test files
+test_neo4j.py
