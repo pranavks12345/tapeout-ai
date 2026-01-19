@@ -7,8 +7,8 @@ Autonomously fixes Verilog bugs using error parser + knowledge graph + Claude
 import os
 from dotenv import load_dotenv
 from anthropic import Anthropic
-from src.error_parser import analyze_verilog
-from src.graph_builder import VerilogGraphBuilder
+from error_parser import analyze_verilog
+from graph_builder import VerilogGraphBuilder
 
 load_dotenv()
 
