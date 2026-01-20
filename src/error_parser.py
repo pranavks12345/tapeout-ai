@@ -1,6 +1,7 @@
 import subprocess
 import re
 import json
+from typing import List, Dict, Any
 
 def run_verilog(verilog_file):
     """
@@ -173,30 +174,60 @@ def extract_signal_info(error: dict) -> dict:
     return error
 
 
-def get_module_context(source_lines: list, line_num: int) -> dict:
+def get_module_context(source_lines: List[str], error_line: int) -> Dict[str, Any]:
     """
-    Find which module contains the error line
+    Extract module context around an error
     
-    CRITICAL FOR KNOWLEDGE GRAPH: Helps connect error to specific
-    module node in the graph
-    
-    Searches backwards from error line to find "module <name>"
+    Args:
+        source_lines: All lines of source code
+        error_line: Line number where error occurred (1-indexed)
+        
+    Returns:
+        Dict with module name and relevant context
     """
-    module_name = None
-    module_start_line = None
+    context = {
+        'module_name': None,
+        'lines_before': [],
+        'lines_after': []
+    }
     
-    # Search backwards from error line
-    for i in range(line_num - 1, -1, -1):
-        match = re.match(r'\s*module\s+(\w+)', source_lines[i])
+    # Convert to 0-indexed
+    line_idx = error_line - 1
+    
+    # Bounds check
+    if line_idx < 0 or line_idx >= len(source_lines):
+        return context
+    
+    # Find module declaration (search backwards from error line)
+    for i in range(line_idx, -1, -1):
+        if i >= len(source_lines):  # Safety check
+            continue
+        
+        line = source_lines[i]
+        match = re.match(r'\s*module\s+(\w+)', line)
         if match:
-            module_name = match.group(1)
-            module_start_line = i + 1
+            context['module_name'] = match.group(1)
             break
     
-    return {
-        "module_name": module_name,
-        "module_start_line": module_start_line
-    }
+    # Get surrounding lines (3 before, 3 after)
+    start = max(0, line_idx - 3)
+    end = min(len(source_lines), line_idx + 4)
+    
+    for i in range(start, line_idx):
+        if i < len(source_lines):
+            context['lines_before'].append({
+                'line': i + 1,
+                'code': source_lines[i].rstrip()
+            })
+    
+    for i in range(line_idx + 1, end):
+        if i < len(source_lines):
+            context['lines_after'].append({
+                'line': i + 1,
+                'code': source_lines[i].rstrip()
+            })
+    
+    return context
 
 
 def get_context_lines(source_lines: list, line_num: int, context: int = 2) -> list:
