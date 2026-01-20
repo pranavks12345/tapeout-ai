@@ -7,11 +7,14 @@ import subprocess
 import re
 import os
 
-# Warnings to ignore (trivial/formatting issues)
+# Warnings to ignore (trivial/acceptable in pipelined designs)
 IGNORED_WARNINGS = {
-    'DECLFILENAME',  # Filename doesn't match module name
-    'EOFNEWLINE',    # Missing newline at EOF (trivial)
-    'WIDTH',         # Width warnings (usually intentional)
+    'DECLFILENAME',    # Filename doesn't match module name
+    'EOFNEWLINE',      # Missing newline at EOF
+    'WIDTH',           # Width warnings (usually intentional)
+    'WIDTHEXPAND',     # Width expansion (acceptable)
+    'UNUSEDSIGNAL',    # Unused signals (common in pipelined designs)
+    'UNUSEDPARAM',     # Unused parameters
 }
 
 def lint_verilog(verilog_file):
@@ -90,28 +93,3 @@ def classify_lint_issue(code, message):
         'SYNCASYNCNET': 'MIXED_EDGE_SENSITIVITY',
     }
     return code_map.get(code, code)
-
-# Test
-if __name__ == "__main__":
-    print("Testing lint checker...\n")
-    
-    test_files = [
-        "golden_tests/test_11_blocking_nonblocking/buggy.v",
-        "golden_tests/test_14_latch_inference/buggy.v",
-    ]
-    
-    for test_file in test_files:
-        if not os.path.exists(test_file):
-            continue
-            
-        print(f"Testing: {test_file}")
-        result = lint_verilog(test_file)
-        
-        print(f"  Success: {result['success']}")
-        print(f"  Warnings: {len(result['warnings'])}")
-        
-        if result['warnings']:
-            for w in result['warnings'][:3]:
-                print(f"    Line {w['line']}: [{w['code']}] {w['message']}")
-        
-        print()

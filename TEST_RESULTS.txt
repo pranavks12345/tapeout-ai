@@ -1,0 +1,30 @@
+RTL-AUTOPILOT HEALING LOOP TEST RESULTS
+================================================================================
+
+Total Tests: 15
+Attempted: 15
+Passed: 15
+Failed: 0
+Skipped: 0
+Success Rate: 100.0%
+Average Iterations: 2.1
+
+================================================================================
+DETAILED RESULTS
+================================================================================
+
+✅ PASS - Test 01: Missing Semicolon (2 iterations)
+✅ PASS - Test 02: Undefined Signal (2 iterations)
+✅ PASS - Test 03: Width Mismatch (2 iterations)
+✅ PASS - Test 04: Wire in Always (2 iterations)
+✅ PASS - Test 05: Missing Begin/End (2 iterations)
+✅ PASS - Test 06: Typo Module (2 iterations)
+✅ PASS - Test 07: Port Mismatch (3 iterations)
+✅ PASS - Test 08: Multiple Drivers (2 iterations)
+✅ PASS - Test 09: Case Sensitivity (2 iterations)
+✅ PASS - Test 10: Missing Endmodule (2 iterations)
+✅ PASS - Test 11: Blocking/Non-blocking (2 iterations)
+✅ PASS - Test 12: Sensitivity List (1 iterations)
+✅ PASS - Test 13: Initial Block (1 iterations)
+✅ PASS - Test 14: Latch Inference (2 iterations)
+✅ PASS - Test 15: Array Bounds (4 iterations)
