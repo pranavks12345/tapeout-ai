@@ -1,19 +1,24 @@
-#!/usr/bin/env python3
 """
-Simple Healing Loop - v1
-Autonomously fixes Verilog bugs using error parser + knowledge graph + Claude
+Healing Loop with Verilator Linting Integration
+Autonomously fixes both compilation errors AND lint warnings
 """
 
 import os
+import sys
+
+# Add parent directory to path so imports work
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from dotenv import load_dotenv
 from anthropic import Anthropic
-from error_parser import analyze_verilog
-from graph_builder import VerilogGraphBuilder
+from src.error_parser import analyze_verilog
+from src.lint_checker import lint_verilog
+from src.graph_builder import VerilogGraphBuilder
 
 load_dotenv()
 
 class HealingLoop:
-    def __init__(self, max_iterations=3):
+    def __init__(self, max_iterations=5):
         self.client = Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
         self.graph = VerilogGraphBuilder()
         self.max_iterations = max_iterations
@@ -21,33 +26,25 @@ class HealingLoop:
     def heal(self, buggy_file: str, fixed_reference: str, spec: str = ""):
         """
         Autonomously fix buggy Verilog code
-        
-        Args:
-            buggy_file: Path to buggy Verilog file
-            fixed_reference: Path to correct version (for graph building)
-            spec: Optional description of what the code should do
-        
-        Returns:
-            dict with success status, iterations, and final code
+        NOW WITH LINT CHECKING!
         """
         print("=" * 70)
-        print("🔄 RTL-AUTOPILOT: AUTONOMOUS HEALING LOOP")
+        print("🔄 RTL-AUTOPILOT: AUTONOMOUS HEALING LOOP (WITH LINTING)")
         print("=" * 70)
         
-        # Build knowledge graph from correct version
-        print("\n📊 Step 1: Building knowledge graph from correct version...")
+        # Build knowledge graph
+        print("\n📊 Building knowledge graph from correct version...")
         self.graph.clear_graph()
         self.graph.build_graph_from_file(fixed_reference)
         print("✅ Knowledge graph ready")
         
-        # Read initial buggy code
+        # Read buggy code
         with open(buggy_file, 'r') as f:
             current_code = f.read()
         
         print(f"\n📝 Initial buggy code from: {buggy_file}")
-        print(f"🎯 Target: Fix all errors autonomously\n")
+        print(f"🎯 Target: Fix all compilation errors AND lint warnings\n")
         
-        # Healing iterations
         history = []
         
         for iteration in range(1, self.max_iterations + 1):
@@ -55,138 +52,178 @@ class HealingLoop:
             print(f"🔄 ITERATION {iteration}/{self.max_iterations}")
             print("=" * 70)
             
-            # Write current code to temp file
+            # Write current code to temp
             temp_file = f'/tmp/healing_iteration_{iteration}.v'
             with open(temp_file, 'w') as f:
                 f.write(current_code)
             
-            # Step 1: Verify current code
-            print("\n🔍 Running error parser...")
+            # STEP 1: Check compilation
+            print("\n🔍 Step 1: Running compilation check...")
             result = analyze_verilog(temp_file)
             
-            # Check if it compiles
-            if result.get('success', False):
+            compilation_passed = result.get('success', False)
+            
+            if not compilation_passed:
+                # Has compilation errors - fix these first
+                errors = result.get('errors', [])
+                print(f"\n❌ Found {len(errors)} compilation error(s):")
+                
+                error_summary = []
+                for i, error in enumerate(errors[:3], 1):
+                    print(f"\n   Error {i}:")
+                    print(f"   Line {error.get('line', '?')}: [{error.get('type', 'unknown')}]")
+                    print(f"   {error.get('message', 'No message')}")
+                    error_summary.append(error)
+                
+                # Query graph for insights
+                print("\n🧠 Step 2: Querying knowledge graph...")
+                insights = self._get_graph_insights(error_summary)
+                
+                if insights:
+                    print("   Graph insights:")
+                    for insight in insights:
+                        print(f"   - {insight}")
+                else:
+                    print("   No specific insights from graph")
+                
+                # Generate fix
+                print("\n🔧 Step 3: Generating fix with Claude...")
+                current_code = self._generate_fix(
+                    code=current_code,
+                    errors=error_summary,
+                    insights=insights,
+                    spec=spec,
+                    history=history,
+                    error_type="compilation"
+                )
+                
+                history.append({
+                    'iteration': iteration,
+                    'type': 'compilation_error',
+                    'errors': error_summary
+                })
+                
+                continue  # Try again
+            
+            # STEP 2: Compilation passed, now check lint warnings
+            print("\n✅ Compilation passed!")
+            print("\n🔍 Step 2: Running lint check (verilator)...")
+            
+            lint_result = lint_verilog(temp_file)
+            
+            if lint_result.get('success', False):
+                # No warnings! We're done!
+                print("\n✅ Lint check passed!")
                 print("\n" + "=" * 70)
-                print("🎉 SUCCESS! Code compiles without errors!")
+                print("🎉 SUCCESS! CODE IS CLEAN!")
                 print("=" * 70)
-                print(f"✅ Fixed in {iteration} iteration(s)")
+                
                 return {
                     'success': True,
                     'iterations': iteration,
                     'final_code': current_code,
-                    'history': history
+                    'final_errors': []
                 }
             
-            # Step 2: Analyze errors
-            errors = result.get('errors', [])
-            print(f"\n❌ Found {len(errors)} error(s):")
+            # Has lint warnings
+            warnings = lint_result.get('warnings', [])
+            print(f"\n⚠️  Found {len(warnings)} lint warning(s):")
             
-            error_summary = []
-            for i, error in enumerate(errors[:3], 1):  # Show first 3
-                print(f"\n   Error {i}:")
-                print(f"   Line {error.get('line', '?')}: {error.get('message', 'Unknown error')}")
-                print(f"   Type: {error.get('type', 'UNKNOWN')}")
-                
-                if error.get('signal_name'):
-                    print(f"   Signal: {error['signal_name']}")
-                
-                error_summary.append({
-                    'line': error.get('line'),
-                    'type': error.get('type'),
-                    'message': error.get('message'),
-                    'signal': error.get('signal_name')
-                })
+            warning_summary = []
+            for i, warning in enumerate(warnings[:3], 1):
+                print(f"\n   Warning {i}:")
+                print(f"   Line {warning.get('line', '?')}: [{warning.get('code', 'unknown')}]")
+                print(f"   {warning.get('message', 'No message')}")
+                warning_summary.append(warning)
             
-            # Step 3: Query knowledge graph for insights
-            print(f"\n💡 Querying knowledge graph for insights...")
-            insights = []
-            
-            for error in errors:
-                if error.get('signal_name'):
-                    signal = error['signal_name']
-                    module = error.get('module_name', 'unknown')
-                    
-                    # Check if signal exists in correct version
-                    graph_result = self.graph.find_signal_source(signal)
-                    
-                    if graph_result['found']:
-                        insight = f"Signal '{signal}' exists as {graph_result['location']} in correct version (module '{graph_result['module_name']}')"
-                        insights.append(insight)
-                        print(f"   ✅ {insight}")
-                    else:
-                        insight = f"Signal '{signal}' does NOT exist in correct version - should be removed or defined"
-                        insights.append(insight)
-                        print(f"   ⚠️  {insight}")
-            
-            # Get module ports for context
-            if errors and errors[0].get('module_name'):
-                module_name = errors[0]['module_name']
-                ports = self.graph.get_module_ports(module_name)
-                if ports:
-                    port_list = [f"{p['name']} ({p['direction']})" for p in ports]
-                    insights.append(f"Module '{module_name}' has ports: {', '.join(port_list)}")
-                    print(f"   📋 Module ports: {', '.join(port_list)}")
-            
-            # Step 4: Generate fix with Claude
-            print(f"\n🤖 Asking Claude to generate fix...")
-            
-            fixed_code = self._generate_fix(
+            # Generate fix for warnings
+            print("\n🔧 Step 3: Generating fix for lint warnings...")
+            current_code = self._generate_lint_fix(
                 code=current_code,
-                errors=error_summary,
-                insights=insights,
+                warnings=warning_summary,
                 spec=spec,
-                iteration=iteration,
                 history=history
             )
             
-            print(f"✏️  Generated fix")
-            
-            # Record attempt
             history.append({
                 'iteration': iteration,
-                'errors': error_summary,
-                'insights': insights,
-                'attempted_fix': fixed_code
+                'type': 'lint_warning',
+                'warnings': warning_summary
             })
-            
-            # Update for next iteration
-            current_code = fixed_code
         
-        # Max iterations reached without success
+        # Max iterations reached
         print("\n" + "=" * 70)
-        print("⚠️  Reached maximum iterations without full success")
+        print("⚠️  MAX ITERATIONS REACHED")
         print("=" * 70)
         
         return {
             'success': False,
             'iterations': self.max_iterations,
             'final_code': current_code,
-            'final_errors': error_summary,
-            'history': history
+            'final_errors': warnings if 'warnings' in locals() else []
         }
     
-    def _generate_fix(self, code, errors, insights, spec, iteration, history):
-        """Use Claude to generate a fix"""
+    def _get_graph_insights(self, errors):
+        """Query knowledge graph for error insights"""
+        insights = []
         
-        # Format errors
-        errors_text = "\n".join([
-            f"Line {e['line']}: [{e['type']}] {e['message']}"
-            for e in errors
-        ])
+        for error in errors:
+            error_type = error.get('type', 'unknown')
+            
+            if error_type == 'undefined_identifier' and 'signal_name' in error:
+                signal_name = error['signal_name']
+                exists = self.graph.signal_exists(signal_name)
+                
+                if exists:
+                    signal_info = self.graph.get_signal_info(signal_name)
+                    insights.append(
+                        f"Signal '{signal_name}' exists in correct version: "
+                        f"width={signal_info.get('width', 'unknown')}, "
+                        f"type={signal_info.get('type', 'unknown')}"
+                    )
+                else:
+                    insights.append(
+                        f"Signal '{signal_name}' does NOT exist in correct version - "
+                        f"it should be removed or this is a typo"
+                    )
+            
+            elif error_type == 'undefined_identifier' and 'module_name' in error:
+                module_name = error['module_name']
+                ports = self.graph.get_module_ports(module_name)
+                if ports:
+                    insights.append(
+                        f"Module '{module_name}' ports: {', '.join(ports)}"
+                    )
         
-        # Format insights
-        insights_text = "\n".join(f"- {i}" for i in insights) if insights else "No graph insights available"
+        return insights
+    
+    def _generate_fix(self, code, errors, insights, spec, history, error_type="compilation"):
+        """Generate fix using Claude"""
         
-        # Format history
+        # Build error description
+        errors_text = ""
+        for i, error in enumerate(errors, 1):
+            errors_text += f"\nError {i}:\n"
+            errors_text += f"  Line: {error.get('line', '?')}\n"
+            errors_text += f"  Type: {error.get('type', 'unknown')}\n"
+            errors_text += f"  Message: {error.get('message', 'No message')}\n"
+        
+        # Build insights text
+        insights_text = ""
+        if insights:
+            insights_text = "\n".join(f"- {insight}" for insight in insights)
+        else:
+            insights_text = "No specific insights from knowledge graph"
+        
+        # Build history text
         history_text = ""
         if history:
-            history_text = "\n\nPrevious attempts:"
-            for h in history[-2:]:  # Last 2 attempts
-                history_text += f"\n- Iteration {h['iteration']}: Tried to fix but still had errors"
+            history_text = f"\n\nPREVIOUS ATTEMPTS ({len(history)} failed):"
+            history_text += "\nMake sure to try a DIFFERENT approach this time."
         
-        prompt = f"""You are an expert Verilog debugging assistant. Fix this buggy Verilog code.
+        prompt = f"""Fix this buggy Verilog code.
 
-{"SPECIFICATION: " + spec if spec else ""}
+{f"SPECIFICATION: {spec}" if spec else ""}
 
 CURRENT BUGGY CODE:
 ```verilog
@@ -219,8 +256,65 @@ CORRECTED CODE:"""
         )
         
         response = message.content[0].text
+        return self._clean_response(response)
+    
+    def _generate_lint_fix(self, code, warnings, spec, history):
+        """Generate fix for lint warnings"""
         
-        # Clean up response (remove markdown if present)
+        warnings_text = ""
+        for i, warning in enumerate(warnings, 1):
+            warnings_text += f"\nWarning {i}:\n"
+            warnings_text += f"  Line: {warning.get('line', '?')}\n"
+            warnings_text += f"  Code: {warning.get('code', 'unknown')}\n"
+            warnings_text += f"  Message: {warning.get('message', 'No message')}\n"
+            warnings_text += f"  Type: {warning.get('type', 'unknown')}\n"
+        
+        history_text = ""
+        if history:
+            history_text = f"\n\nPREVIOUS ATTEMPTS ({len(history)} iterations):"
+            history_text += "\nMake sure to try a DIFFERENT approach this time."
+        
+        prompt = f"""Fix these Verilog lint warnings (design best practices).
+
+{f"SPECIFICATION: {spec}" if spec else ""}
+
+CURRENT CODE (compiles but has warnings):
+```verilog
+{code}
+```
+
+LINT WARNINGS:
+{warnings_text}
+
+COMMON FIXES:
+- BLKSEQ (blocking in sequential): Change '=' to '<=' in always @(posedge clk) blocks
+- LATCH (latch inference): Add default case or else branch
+- CASEINCOMPLETE: Add default case in case statements
+- UNDRIVEN: Make sure all signals are assigned
+{history_text}
+
+TASK: Generate CORRECTED Verilog code that fixes ALL warnings.
+
+RULES:
+1. Fix the specific warnings listed
+2. Maintain the original functionality
+3. Follow Verilog best practices
+4. Output ONLY the corrected code
+5. No explanations, just the code
+
+CORRECTED CODE:"""
+        
+        message = self.client.messages.create(
+            model="claude-sonnet-4-20250514",
+            max_tokens=2000,
+            messages=[{"role": "user", "content": prompt}]
+        )
+        
+        response = message.content[0].text
+        return self._clean_response(response)
+    
+    def _clean_response(self, response):
+        """Clean up Claude's response to extract just the code"""
         if '```verilog' in response:
             start = response.find('```verilog') + len('```verilog')
             end = response.find('```', start)
@@ -240,7 +334,7 @@ CORRECTED CODE:"""
 def test_healing_loop():
     """Test the healing loop on test case 2"""
     
-    healer = HealingLoop(max_iterations=3)
+    healer = HealingLoop(max_iterations=5)
     
     result = healer.heal(
         buggy_file='golden_tests/test_02_undefined_signal/buggy.v',

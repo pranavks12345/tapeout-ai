@@ -4,7 +4,7 @@ Creates Module, Port, and Signal nodes with relationships
 """
 
 from neo4j import GraphDatabase
-from verilog_parser import extract_modules
+from .verilog_parser import extract_modules
 from dotenv import load_dotenv
 import os
 
