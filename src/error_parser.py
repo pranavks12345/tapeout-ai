@@ -42,6 +42,21 @@ def parse_errors(stderr, verilog_file=None):
         - module_name (which module contains error)
         - context (surrounding lines)
     """
+    if "I give up" in stderr:
+        # Extract errors before "I give up" line
+        stderr = stderr.split("I give up")[0]
+        # If still no parseable errors, return generic error
+        if not re.search(r'(.+?):(\d+): (.+)', stderr):
+            return [{
+                "file": verilog_file or "unknown",
+                "line": 0,
+                "message": "Syntax error (iverilog gave up parsing)",
+                "type": "SYNTAX",
+                "source_code": "",
+                "signal_name": None,
+                "module_name": None,
+                "context": []
+            }]
     errors = []
     pattern = r'(.+?):(\d+): (.+)'
     
@@ -184,7 +199,10 @@ def get_module_context(source_lines: list, line_num: int) -> dict:
     """
     module_name = None
     module_start_line = None
-    
+    if not source_lines or line_num <= 0:
+        return {"module_name": None, "module_start_line": None} 
+    if line_num > len(source_lines):
+        line_num = len(source_lines)
     # Search backwards from error line
     for i in range(line_num - 1, -1, -1):
         match = re.match(r'\s*module\s+(\w+)', source_lines[i])

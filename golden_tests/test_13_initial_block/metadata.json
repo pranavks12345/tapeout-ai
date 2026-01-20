@@ -1,0 +1,7 @@
+{
+    "name": "Initial Block in Synthesis",
+    "bug_type": "NON_SYNTHESIZABLE",
+    "difficulty": "medium",
+    "description": "Using initial block which is not synthesizable",
+    "expected_fix": "Replace initial with reset logic"
+}
