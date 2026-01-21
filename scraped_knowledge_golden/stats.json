@@ -1,0 +1,31 @@
+{
+  "total_errors": 2108,
+  "total_qa": 987,
+  "total_fixes": 265,
+  "total_designs": 10,
+  "error_types": {
+    "BLKSEQ": 35,
+    "LATCH": 30,
+    "UNDEFINED_SIGNAL": 54,
+    "TYPE_ERROR": 252,
+    "WIDTH_MISMATCH": 55,
+    "PORT_ERROR": 156,
+    "DUPLICATE": 67,
+    "SENSITIVITY_ERROR": 1,
+    "MULTI_DRIVER": 16,
+    "SYNTAX": 552,
+    "UNUSED": 1,
+    "UNDRIVEN": 1,
+    "TIMING_ERROR": 69,
+    "MODULE_ERROR": 120,
+    "OTHER": 486,
+    "LINT": 153,
+    "UNKNOWN": 60
+  },
+  "quality_metrics": {
+    "unknown_rate": 2.85,
+    "fix_description_coverage": 99.86,
+    "fix_example_coverage": 99.91
+  },
+  "scraped_at": "2026-01-21T00:23:12.322559"
+}

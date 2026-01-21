@@ -1,0 +1,198 @@
+[
+  {
+    "pattern_id": "DP_001",
+    "name": "FSM",
+    "description": "State machine with sequential register and combinational logic",
+    "detection_signals": [
+      "state",
+      "next_state"
+    ],
+    "detection_keywords": [
+      "STATE_",
+      "case(state)"
+    ],
+    "template_code": "reg [1:0] state, next_state;\nalways @(posedge clk) state <= next_state;",
+    "common_bugs": [
+      "missing default",
+      "blocking assignment"
+    ],
+    "source": "manual"
+  },
+  {
+    "pattern_id": "DP_002",
+    "name": "Counter",
+    "description": "Parameterized counter with enable",
+    "detection_signals": [
+      "count",
+      "cnt"
+    ],
+    "detection_keywords": [
+      "+ 1",
+      "count + 1"
+    ],
+    "template_code": "reg [WIDTH-1:0] count;\nalways @(posedge clk) if (enable) count <= count + 1;",
+    "common_bugs": [
+      "blocking assignment",
+      "overflow"
+    ],
+    "source": "manual"
+  },
+  {
+    "pattern_id": "DP_003",
+    "name": "FIFO",
+    "description": "Synchronous FIFO",
+    "detection_signals": [
+      "wr_ptr",
+      "rd_ptr",
+      "full",
+      "empty"
+    ],
+    "detection_keywords": [
+      "push",
+      "pop",
+      "fifo"
+    ],
+    "template_code": "reg [ADDR_W:0] wr_ptr, rd_ptr;\nwire full = (wr_ptr[ADDR_W] != rd_ptr[ADDR_W]) && (wr_ptr[ADDR_W-1:0] == rd_ptr[ADDR_W-1:0]);",
+    "common_bugs": [
+      "full/empty logic",
+      "pointer overflow"
+    ],
+    "source": "manual"
+  },
+  {
+    "pattern_id": "DP_004",
+    "name": "CDC Synchronizer",
+    "description": "2-FF synchronizer for metastability",
+    "detection_signals": [
+      "sync",
+      "_ff1",
+      "_ff2"
+    ],
+    "detection_keywords": [
+      "synchronizer",
+      "cdc"
+    ],
+    "template_code": "reg sync_ff1, sync_ff2;\nalways @(posedge clk_dst) begin sync_ff1 <= async_in; sync_ff2 <= sync_ff1; end",
+    "common_bugs": [
+      "only 1 FF",
+      "no reset"
+    ],
+    "source": "manual"
+  },
+  {
+    "pattern_id": "DP_005",
+    "name": "Shift Register",
+    "description": "Serial-in parallel-out",
+    "detection_signals": [
+      "shift",
+      "sr",
+      "serial"
+    ],
+    "detection_keywords": [
+      "<<",
+      ">>"
+    ],
+    "template_code": "reg [WIDTH-1:0] shift_reg;\nalways @(posedge clk) if (shift_en) shift_reg <= {shift_reg[WIDTH-2:0], serial_in};",
+    "common_bugs": [
+      "wrong direction",
+      "lost bits"
+    ],
+    "source": "manual"
+  },
+  {
+    "pattern_id": "DP_006",
+    "name": "Pipeline",
+    "description": "Multi-stage pipeline",
+    "detection_signals": [
+      "stage",
+      "pipe",
+      "_d1"
+    ],
+    "detection_keywords": [
+      "pipeline",
+      "stage"
+    ],
+    "template_code": "reg [WIDTH-1:0] data_pipe [0:STAGES-1];\nalways @(posedge clk) begin data_pipe[0] <= data_in; for (int i=1; i<STAGES; i++) data_pipe[i] <= data_pipe[i-1]; end",
+    "common_bugs": [
+      "valid not pipelined"
+    ],
+    "source": "manual"
+  },
+  {
+    "pattern_id": "DP_007",
+    "name": "Edge Detector",
+    "description": "Detects rising/falling edges",
+    "detection_signals": [
+      "edge",
+      "rise",
+      "fall"
+    ],
+    "detection_keywords": [
+      "edge",
+      "posedge"
+    ],
+    "template_code": "reg signal_d;\nalways @(posedge clk) signal_d <= signal_in;\nwire rising_edge = signal_in && !signal_d;",
+    "common_bugs": [
+      "no delay register"
+    ],
+    "source": "manual"
+  },
+  {
+    "pattern_id": "DP_008",
+    "name": "Debouncer",
+    "description": "Filters switch bounce",
+    "detection_signals": [
+      "debounce",
+      "stable",
+      "btn"
+    ],
+    "detection_keywords": [
+      "debounce",
+      "button"
+    ],
+    "template_code": "reg [19:0] counter;\nreg stable_state;\nalways @(posedge clk) if (button_sync != stable_state) if (counter >= STABLE_COUNT) stable_state <= button_sync;",
+    "common_bugs": [
+      "no synchronizer"
+    ],
+    "source": "manual"
+  },
+  {
+    "pattern_id": "DP_009",
+    "name": "Arbiter",
+    "description": "Round-robin arbitration",
+    "detection_signals": [
+      "grant",
+      "request",
+      "arb"
+    ],
+    "detection_keywords": [
+      "arbiter",
+      "grant"
+    ],
+    "template_code": "reg [N-1:0] grant;\nalways @(*) begin grant = 0; for (int i=0; i<N; i++) if (request[i] && grant == 0) grant[i] = 1; end",
+    "common_bugs": [
+      "starvation"
+    ],
+    "source": "manual"
+  },
+  {
+    "pattern_id": "DP_010",
+    "name": "Valid-Ready",
+    "description": "Flow-control handshake",
+    "detection_signals": [
+      "valid",
+      "ready",
+      "tvalid"
+    ],
+    "detection_keywords": [
+      "valid",
+      "ready",
+      "handshake"
+    ],
+    "template_code": "reg valid_reg;\nalways @(posedge clk) begin if (valid_reg && ready_in) valid_reg <= 0; if (new_data && (!valid_reg || ready_in)) valid_reg <= 1; end",
+    "common_bugs": [
+      "valid depends on ready"
+    ],
+    "source": "manual"
+  }
+]
