@@ -1,0 +1,5 @@
+{
+  "name": "ALU with latch",
+  "difficulty": "hard",
+  "bug_type": "LATCH"
+}

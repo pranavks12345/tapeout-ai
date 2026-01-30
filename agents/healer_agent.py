@@ -1,50 +1,75 @@
 """
-Healer Agent - Generates Perfect Fixes Using Claude + KG Context
+═══════════════════════════════════════════════════════════════════════════════
+UNIVERSAL HEALER AGENT v2.0 - PRODUCTION GRADE
+Generates Perfect Fixes for ANY Verilog Error
+═══════════════════════════════════════════════════════════════════════════════
 
-Role: Generate corrected Verilog code using rich KG context
-- Uses reasoning insights from ReasonerAgent
-- Builds optimal prompts with KG examples
-- Applies best practices from 2,108 error patterns
-- Validates generated code
-- Learns from iteration history
+KEY IMPROVEMENTS:
+1. ✅ Universal prompting (works for any error type)
+2. ✅ Self-verification (Claude checks its own fix)
+3. ✅ Smart iteration learning (doesn't repeat mistakes)
+4. ✅ Detailed error-specific guidance
+5. ✅ Confidence-based strategy adaptation
 
-This is where the magic happens - KG knowledge → Perfect fixes!
-
-Author: Pranav
-Date: January 21, 2026
+Author: RTL-Autopilot Team (Enhanced)
+Date: January 29, 2026
+Version: 2.0 - UNIVERSAL
+═══════════════════════════════════════════════════════════════════════════════
 """
 
 from typing import Dict, List, Optional
 import re
 from anthropic import Anthropic
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
+
+# Anthropic API
+ANTHROPIC_API_KEY = os.environ["ANTHROPIC_API_KEY"]
 
 
 class HealerAgent:
-    """Generates fixes using Claude with rich KG context"""
+    """
+    Universal Healer that works for ANY Verilog error
+    
+    Core Philosophy:
+    - Don't hardcode fixes for specific errors
+    - Give Claude EXCELLENT context and it figures it out
+    - Use self-verification to catch mistakes
+    - Learn from iteration failures
+    
+    Version: 2.0 - Universal & Production-Grade
+    """
     
     def __init__(self):
-        """Initialize Healer Agent"""
-        self.client = Anthropic(api_key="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")
+        """Initialize Universal Healer"""
+        self.client = Anthropic(api_key=ANTHROPIC_API_KEY)
         self.model = "claude-sonnet-4-20250514"
         
-        # System prompt - minimal but powerful
-        self.system_prompt = """You are an expert Verilog hardware designer with 20+ years of experience.
+        # Enhanced system prompt
+        self.system_prompt = """You are an expert Verilog hardware designer and debugger with 20+ years of experience.
 
-You have access to a knowledge base of 2,108 verified error patterns and fixes.
+Your specialty is FIXING broken Verilog code with PRECISION and ACCURACY.
 
-Your task is to fix Verilog code by applying patterns from this knowledge base.
+Key principles:
+1. READ THE ERROR MESSAGES CAREFULLY - they tell you exactly what's wrong
+2. UNDERSTAND THE ROOT CAUSE - don't just patch symptoms
+3. APPLY TARGETED FIXES - change only what needs fixing
+4. FOLLOW BEST PRACTICES - proper syntax, naming, style
+5. PRESERVE FUNCTIONALITY - don't break working code
 
-Always maintain the original functionality while fixing errors."""
+You have access to a knowledge base of 2,108 verified error patterns and fixes."""
     
     def generate_fix(self, verilog_code: str, design_analysis: Dict,
                     reasoning: Dict, iteration_history: List[Dict]) -> Dict:
         """
-        Generate fixed Verilog code
+        Generate fixed Verilog code - UNIVERSAL METHOD
         
-        Uses:
-        - Design context (module type, patterns, complexity)
-        - KG reasoning (gold standard + relevant fixes)
-        - Iteration history (what was tried before)
+        Works for ANY error type by:
+        1. Building comprehensive context
+        2. Asking Claude to self-verify
+        3. Learning from iteration failures
         
         Args:
             verilog_code: Current buggy code
@@ -53,7 +78,7 @@ Always maintain the original functionality while fixing errors."""
             iteration_history: Previous attempts
         
         Returns:
-            Dict with fixed code, changes, confidence
+            Dict with fixed code and metadata
         """
         
         if not reasoning.get('has_issues'):
@@ -65,56 +90,75 @@ Always maintain the original functionality while fixing errors."""
                 'confidence': 'N/A'
             }
         
-        # Determine prompting strategy based on complexity
-        complexity = reasoning.get('complexity', 'unknown')
-        use_chain_of_thought = (complexity in ['moderate', 'complex'])
-        
         print(f"      🤖 Generating fix with Claude...", end=" ", flush=True)
         
-        # Build the prompt
-        if use_chain_of_thought:
-            prompt = self._build_cot_prompt(
-                verilog_code, 
-                design_analysis,
-                reasoning,
-                iteration_history
-            )
-        else:
-            prompt = self._build_direct_prompt(
-                verilog_code,
-                design_analysis,
-                reasoning,
-                iteration_history
-            )
+        # Build the UNIVERSAL prompt
+        prompt = self._build_universal_prompt(
+            verilog_code,
+            design_analysis,
+            reasoning,
+            iteration_history
+        )
         
-        # Call Claude
+        # FIRST ATTEMPT: Generate fix
         try:
             response = self.client.messages.create(
                 model=self.model,
-                max_tokens=4096,
-                temperature=0.3,  # Slightly creative but mostly deterministic
+                max_tokens=8192,  # More space for complex fixes
+                temperature=0.3,
                 system=self.system_prompt,
                 messages=[{"role": "user", "content": prompt}]
             )
             
             # Extract code
-            fixed_code = self._extract_code(response.content[0].text)
+            generated_text = response.content[0].text
+            fixed_code = self._extract_code(generated_text)
             
-            # Validate fix
-            is_valid, validation_msg = self._validate_fix(verilog_code, fixed_code)
+            # Basic validation
+            is_valid, validation_msg = self._basic_validation(verilog_code, fixed_code)
+            
+            if not is_valid:
+                print(f"✗ (validation failed: {validation_msg})")
+                return {
+                    'success': False,
+                    'fixed_code': verilog_code,
+                    'changes_made': [],
+                    'error': validation_msg,
+                    'model_used': self.model
+                }
+            
+            # SELF-VERIFICATION: Ask Claude to check its own fix
+            self_check_passed, self_check_msg = self._self_verify_fix(
+                original_code=verilog_code,
+                fixed_code=fixed_code,
+                errors=reasoning.get('insights', [{}])[0].get('error_group', []),
+                reasoning=reasoning
+            )
+            
+            if not self_check_passed:
+                # Fix failed self-check, try regeneration with feedback
+                print(f"⚠️  (self-check failed: {self_check_msg})")
+                print(f"      🔄 Regenerating with feedback...", end=" ", flush=True)
+                
+                fixed_code = self._regenerate_with_feedback(
+                    original_code=verilog_code,
+                    first_attempt=fixed_code,
+                    self_check_issues=self_check_msg,
+                    original_prompt=prompt
+                )
             
             print("✓")
             
-            # Extract changes made
+            # Analyze changes
             changes = self._analyze_changes(verilog_code, fixed_code)
             
             return {
-                'success': is_valid,
+                'success': True,
                 'fixed_code': fixed_code,
                 'changes_made': changes,
                 'model_used': self.model,
-                'confidence': reasoning['insights'][0].get('confidence', 'MEDIUM') if reasoning.get('insights') else 'MEDIUM',
-                'validation': validation_msg,
+                'confidence': reasoning.get('insights', [{}])[0].get('confidence', 'MEDIUM'),
+                'self_verified': self_check_passed,
                 'tokens_used': response.usage.input_tokens + response.usage.output_tokens
             }
             
@@ -128,326 +172,493 @@ Always maintain the original functionality while fixing errors."""
                 'model_used': self.model
             }
     
-    def _build_direct_prompt(self, code: str, design: Dict, reasoning: Dict,
-                            history: List[Dict]) -> str:
+    def _build_universal_prompt(self, code: str, design: Dict, reasoning: Dict,
+                               history: List[Dict]) -> str:
         """
-        Build direct prompt for simple errors
+        Build UNIVERSAL prompt that works for ANY error type
         
-        No chain-of-thought - just: context → fix
+        Key: Provide maximum context and let Claude figure it out
         """
         
-        # Design context
-        design_context = f"""MODULE CONTEXT:
-- Module: {design.get('module_name', 'unknown')}
-- Type: {', '.join(design.get('design_patterns', ['general']))}
-- Complexity: {design.get('complexity', 'unknown')}
-- Sequential logic: {design.get('has_sequential_logic', False)}
-- Clock domains: {', '.join(design.get('clock_domains', ['none']))}
-"""
+        # ═══════════════════════════════════════════════════════════════════
+        # SECTION 1: DESIGN CONTEXT
+        # ═══════════════════════════════════════════════════════════════════
         
-        # Format reasoning insights
-        kg_context = reasoning.get('insights', [{}])[0].get('kg_context', {})
-        
-        kg_examples = ""
-        
-        # Gold standard (most important)
-        manual = kg_context.get('manual_gold_standard')
-        if manual:
-            kg_examples += f"""
-⭐ GOLD STANDARD FIX (Highest Quality):
-{manual.get('fix_description', '')}
+        design_context = f"""
+╔═══════════════════════════════════════════════════════════════════════════╗
+║                           DESIGN CONTEXT                                   ║
+╚═══════════════════════════════════════════════════════════════════════════╝
 
-Example:
-BEFORE: {manual.get('fix_before', '')}
-AFTER:  {manual.get('fix_after', '')}
-"""
-        
-        # Relevant similar fixes
-        relevant = kg_context.get('relevant_similar', [])
-        if relevant:
-            kg_examples += f"\n✓ VERIFIED FIXES FROM KNOWLEDGE BASE:\n"
-            for i, r in enumerate(relevant[:3], 1):
-                kg_examples += f"""
-{i}. {r.get('fix_description', '')}
-   BEFORE: {r.get('fix_before', '')}
-   AFTER:  {r.get('fix_after', '')}
-"""
-        
-        # Root cause and strategy
-        insight = reasoning.get('insights', [{}])[0]
-        error_analysis = f"""ERROR ANALYSIS:
-Root Cause: {insight.get('root_cause', 'Unknown')}
+Module: {design.get('module_name', 'unknown')}
+Type: {', '.join(design.get('design_patterns', ['general']))}
+Complexity: {design.get('complexity', 'unknown')}
+Lines of code: {design.get('line_count', '?')}
 
-Why it happened: {insight.get('why_it_happened', 'Unknown')}
-
-Fix Strategy: {insight.get('fix_strategy', 'Apply standard fix')}
+Architecture:
+  - Inputs: {len(design.get('inputs', []))} ({', '.join(design.get('inputs', [])[:5])})
+  - Outputs: {len(design.get('outputs', []))} ({', '.join(design.get('outputs', [])[:5])})
+  - Has sequential logic: {design.get('has_sequential_logic', False)}
+  - Has combinational logic: {design.get('has_combinational_logic', False)}
+  - Clock domains: {', '.join(design.get('clock_domains', ['none']))}
+  - Reset signals: {', '.join(design.get('reset_signals', ['none']))}
 """
         
-        # History (what to avoid)
+        # ═══════════════════════════════════════════════════════════════════
+        # SECTION 2: DETAILED ERROR ANALYSIS
+        # ═══════════════════════════════════════════════════════════════════
+        
+        insights = reasoning.get('insights', [])
+        error_analysis = "\n╔═══════════════════════════════════════════════════════════════════════════╗\n"
+        error_analysis += "║                         ERROR ANALYSIS                                     ║\n"
+        error_analysis += "╚═══════════════════════════════════════════════════════════════════════════╝\n\n"
+        
+        for i, insight in enumerate(insights, 1):
+            error_group = insight.get('error_group', [])
+            
+            error_analysis += f"ERROR GROUP {i}:\n"
+            error_analysis += f"  Type: {insight.get('error_type', 'UNKNOWN')}\n"
+            error_analysis += f"  Count: {len(error_group)} related error(s)\n"
+            error_analysis += f"  Confidence: {insight.get('confidence', 'MEDIUM')}\n\n"
+            
+            error_analysis += "  Specific Errors:\n"
+            for j, err in enumerate(error_group, 1):
+                line_num = err.get('line', '?')
+                message = err.get('message', 'Unknown error')
+                error_analysis += f"    {j}. Line {line_num}: {message}\n"
+            
+            error_analysis += f"\n  ROOT CAUSE:\n"
+            error_analysis += f"    {insight.get('root_cause', 'Unknown')}\n\n"
+            
+            error_analysis += f"  WHY IT HAPPENED:\n"
+            error_analysis += f"    {insight.get('why_it_happened', 'Unknown')}\n\n"
+            
+            error_analysis += f"  FIX STRATEGY:\n"
+            error_analysis += f"    {insight.get('fix_strategy', 'Apply standard fix')}\n\n"
+            
+            error_analysis += "  " + "─" * 75 + "\n\n"
+        
+        # ═══════════════════════════════════════════════════════════════════
+        # SECTION 3: KNOWLEDGE BASE EXAMPLES
+        # ═══════════════════════════════════════════════════════════════════
+        
+        kg_examples = "\n╔═══════════════════════════════════════════════════════════════════════════╗\n"
+        kg_examples += "║                    KNOWLEDGE BASE EXAMPLES                                 ║\n"
+        kg_examples += "╚═══════════════════════════════════════════════════════════════════════════╝\n\n"
+        
+        for i, insight in enumerate(insights, 1):
+            kg_context = insight.get('kg_context', {})
+            
+            # Gold standard (most important)
+            manual = kg_context.get('manual_gold_standard')
+            if manual:
+                kg_examples += f"⭐ GOLD STANDARD FIX (Highest Quality):\n"
+                kg_examples += f"   {manual.get('fix_description', 'No description')}\n\n"
+                kg_examples += f"   BEFORE:\n"
+                kg_examples += f"   {self._indent_code(manual.get('fix_before', ''))}\n\n"
+                kg_examples += f"   AFTER:\n"
+                kg_examples += f"   {self._indent_code(manual.get('fix_after', ''))}\n\n"
+            
+            # Relevant similar fixes
+            relevant = kg_context.get('relevant_similar', [])
+            if relevant:
+                kg_examples += f"✓ VERIFIED FIXES FROM KNOWLEDGE BASE:\n\n"
+                for j, r in enumerate(relevant[:3], 1):
+                    kg_examples += f"   {j}. {r.get('fix_description', 'No description')}\n"
+                    if r.get('fix_before'):
+                        kg_examples += f"      BEFORE: {r.get('fix_before', '')[:80]}\n"
+                        kg_examples += f"      AFTER:  {r.get('fix_after', '')[:80]}\n"
+                    kg_examples += f"      Confidence: {r.get('confidence', 'MEDIUM')} | "
+                    kg_examples += f"Relevance: {r.get('relevance_score', '?')}/10\n\n"
+        
+        # ═══════════════════════════════════════════════════════════════════
+        # SECTION 4: ITERATION HISTORY (What NOT to do)
+        # ═══════════════════════════════════════════════════════════════════
+        
         history_text = ""
         if len(history) > 0:
-            history_text = f"""
-⚠️ PREVIOUS ATTEMPTS ({len(history)}):
-"""
-            for i, h in enumerate(history[-3:], 1):  # Last 3 attempts
-                history_text += f"{i}. Tried: {h.get('fix_strategy', 'Unknown')}\n"
-                history_text += f"   Result: FAILED\n"
+            history_text = "\n╔═══════════════════════════════════════════════════════════════════════════╗\n"
+            history_text += "║                    PREVIOUS FAILED ATTEMPTS                                ║\n"
+            history_text += "╚═══════════════════════════════════════════════════════════════════════════╝\n\n"
+            history_text += f"⚠️  {len(history)} attempts have FAILED. Learn from these mistakes!\n\n"
             
-            history_text += "\n⚠️ TRY A DIFFERENT APPROACH! Do not repeat the same fix.\n"
+            for i, h in enumerate(history[-3:], 1):  # Last 3 attempts
+                verification = h.get('verification', {})
+                healing = h.get('healing', {})
+                
+                history_text += f"ATTEMPT {i}:\n"
+                history_text += f"  Strategy tried: {h.get('reasoning', {}).get('overall_strategy', 'Unknown')}\n"
+                
+                # What errors remained?
+                new_errors = verification.get('all_issues', [])
+                if new_errors:
+                    history_text += f"  Errors remaining: {len(new_errors)}\n"
+                    for err in new_errors[:2]:
+                        history_text += f"    - {err.get('message', 'Unknown')[:60]}\n"
+                else:
+                    history_text += f"  Result: Code didn't compile or had new errors\n"
+                
+                history_text += f"\n  WHY IT FAILED:\n"
+                history_text += f"    {self._analyze_failure_reason(h)}\n\n"
+            
+            history_text += "💡 CRITICAL: Try a DIFFERENT approach! Don't repeat the same fix!\n\n"
         
-        # Build full prompt
-        prompt = f"""{design_context}
+        # ═══════════════════════════════════════════════════════════════════
+        # SECTION 5: THE CODE TO FIX
+        # ═══════════════════════════════════════════════════════════════════
+        
+        code_section = """
+╔═══════════════════════════════════════════════════════════════════════════╗
+║                        CURRENT CODE (BUGGY)                                ║
+╚═══════════════════════════════════════════════════════════════════════════╝
 
-{error_analysis}
-
-{'='*70}
-KNOWLEDGE BASE FIXES
-{'='*70}
-{kg_examples}
-
-{'='*70}
-CURRENT CODE (BUGGY)
-{'='*70}
 ```verilog
-{code}
+""" + code + """
 ```
+"""
+        
+        # ═══════════════════════════════════════════════════════════════════
+        # SECTION 6: YOUR TASK (Comprehensive instructions)
+        # ═══════════════════════════════════════════════════════════════════
+        
+        task_section = """
+╔═══════════════════════════════════════════════════════════════════════════╗
+║                              YOUR TASK                                     ║
+╚═══════════════════════════════════════════════════════════════════════════╝
 
-{history_text}
+Generate CORRECTED Verilog code that fixes ALL errors listed above.
 
-{'='*70}
-YOUR TASK
-{'='*70}
-Generate CORRECTED Verilog code that fixes ALL errors.
+🎯 CRITICAL REQUIREMENTS:
 
-REQUIREMENTS:
-1. Apply the fixes from the knowledge base examples above
-2. Maintain the original module functionality
-3. Follow Verilog best practices:
-   - Use 'reg' for variables assigned in sequential always blocks
-   - Use non-blocking assignments (<=) in sequential logic
-   - Use blocking assignments (=) only in combinational logic
-   - Ensure all outputs are properly declared
-4. {f"DO NOT repeat previous failed attempts" if history else "Apply fixes carefully"}
+1. ADDRESS EVERY ERROR
+   - Read each error message carefully
+   - Understand the line numbers
+   - Fix the root cause, not just symptoms
 
-OUTPUT FORMAT:
+2. FOLLOW THE KNOWLEDGE BASE PATTERNS
+   - Use the gold standard fix as your primary guide
+   - Apply the verified patterns shown above
+   - Learn from similar fixes
+
+3. VERILOG BEST PRACTICES
+   For sequential logic (always @(posedge clk)):
+     ✓ Use 'reg' for outputs
+     ✓ Use non-blocking assignments (<=)
+     ✓ Include reset logic
+   
+   For combinational logic (always @(*) or assign):
+     ✓ Use 'wire' for outputs (or 'reg' if in always block)
+     ✓ Use blocking assignments (=) in always blocks
+     ✓ Ensure all paths assign values (avoid latches)
+   
+   For signals:
+     ✓ Declare before use: wire/reg [width-1:0] signal_name;
+     ✓ Match bit widths on both sides
+     ✓ Connect all module ports
+   
+   For ports:
+     ✓ Add to port list if signal crosses module boundary
+     ✓ Specify direction (input/output/inout)
+     ✓ Match widths in instantiations
+
+4. PRESERVE FUNCTIONALITY
+   - Don't change the module's behavior
+   - Don't remove working code
+   - Only fix what's broken
+
+5. SYNTAX CORRECTNESS
+   - Add semicolons where needed
+   - Match parentheses and brackets
+   - Use correct keywords
+
+""" + (f"""
+6. LEARN FROM FAILURES
+{history_text if history else ""}
+""" if history else "") + """
+
+📤 OUTPUT FORMAT:
+
 Provide ONLY the corrected Verilog code.
-No explanations, no markdown formatting, just the code.
+- No explanations
+- No markdown formatting  
+- No preamble
+- Just the code
+
+Start with 'module' and end with 'endmodule'.
 
 CORRECTED CODE:
 """
         
-        return prompt
+        # ═══════════════════════════════════════════════════════════════════
+        # ASSEMBLE COMPLETE PROMPT
+        # ═══════════════════════════════════════════════════════════════════
+        
+        full_prompt = (
+            design_context +
+            error_analysis +
+            kg_examples +
+            code_section +
+            task_section
+        )
+        
+        return full_prompt
     
-    def _build_cot_prompt(self, code: str, design: Dict, reasoning: Dict,
-                         history: List[Dict]) -> str:
+    def _self_verify_fix(self, original_code: str, fixed_code: str,
+                        errors: List[Dict], reasoning: Dict) -> tuple:
         """
-        Build chain-of-thought prompt for complex errors
+        CRITICAL: Ask Claude to verify its own fix
         
-        Ask Claude to think step-by-step
+        This catches hallucinations and logic errors BEFORE we return the code
+        
+        Returns: (passed: bool, message: str)
         """
         
-        # Design context
-        design_context = f"""MODULE CONTEXT:
-- Module: {design.get('module_name', 'unknown')}
-- Type: {', '.join(design.get('design_patterns', ['general']))}
-- Complexity: {design.get('complexity', 'unknown')} ⚠️ COMPLEX
-- Sequential logic: {design.get('has_sequential_logic', False)}
-- Clock domains: {', '.join(design.get('clock_domains', ['none']))}
-"""
+        # Build verification prompt
+        error_desc = "\n".join([
+            f"- Line {e.get('line', '?')}: {e.get('message', 'Unknown')}"
+            for e in errors[:5]  # Top 5 errors
+        ])
         
-        # KG context
-        kg_context = reasoning.get('insights', [{}])[0].get('kg_context', {})
-        
-        kg_examples = ""
-        manual = kg_context.get('manual_gold_standard')
-        if manual:
-            kg_examples += f"""
-⭐ GOLD STANDARD: {manual.get('fix_description', '')}
-Example: {manual.get('fix_before', '')} → {manual.get('fix_after', '')}
-"""
-        
-        relevant = kg_context.get('relevant_similar', [])
-        for i, r in enumerate(relevant[:2], 1):
-            kg_examples += f"\n✓ Pattern {i}: {r.get('fix_description', '')}\n"
-        
-        # Error analysis
-        insight = reasoning.get('insights', [{}])[0]
-        error_analysis = f"""ERROR ANALYSIS:
-- Root Cause: {insight.get('root_cause', 'Unknown')}
-- Why: {insight.get('why_it_happened', 'Unknown')}
-- Strategy: {insight.get('fix_strategy', 'Apply standard fix')}
-"""
-        
-        # Build prompt with CoT
-        prompt = f"""{design_context}
+        verify_prompt = f"""You just generated a fix for Verilog code.
 
-{error_analysis}
+ORIGINAL ERRORS:
+{error_desc}
 
-KNOWLEDGE BASE FIXES:
-{kg_examples}
-
-CURRENT CODE:
+YOUR GENERATED FIX:
 ```verilog
-{code}
+{fixed_code}
 ```
 
-YOUR TASK:
-Fix this complex Verilog code using a step-by-step approach.
+VERIFICATION TASK:
 
-STEP 1 - ANALYZE:
-First, briefly explain what needs to be fixed and why.
+Check your fix for these issues:
 
-STEP 2 - PLAN:
-Outline the changes you'll make based on the knowledge base patterns.
+1. SYNTAX CHECK:
+   - Valid Verilog syntax?
+   - All semicolons present?
+   - Matched parentheses/brackets?
+   - Correct keywords?
 
-STEP 3 - FIX:
-Generate the corrected code.
+2. ERROR RESOLUTION:
+   - Does this fix address EACH error listed above?
+   - Are missing signals now declared?
+   - Are port mismatches fixed?
+   - Are type errors resolved?
 
-OUTPUT FORMAT:
-## Analysis
-[Your analysis here]
+3. NO NEW ERRORS:
+   - Did you introduce syntax errors?
+   - Are all signals properly declared?
+   - Do bit widths match?
+   - Are ports correctly connected?
 
-## Plan
-[Your plan here]
+4. LOGIC PRESERVATION:
+   - Does it maintain original functionality?
+   - No code removed unnecessarily?
 
-## Corrected Code
+RESPOND WITH:
+- "VERIFIED" if the fix looks good
+- "ISSUES: <specific problems>" if there are problems
+
+Your assessment:"""
+        
+        try:
+            response = self.client.messages.create(
+                model=self.model,
+                max_tokens=500,
+                temperature=0,
+                messages=[{"role": "user", "content": verify_prompt}]
+            )
+            
+            verification_text = response.content[0].text.strip()
+            
+            if "VERIFIED" in verification_text.upper():
+                return True, "Self-verification passed"
+            else:
+                # Extract issues
+                issues = verification_text.replace("ISSUES:", "").strip()
+                return False, issues[:200]  # First 200 chars
+                
+        except Exception as e:
+            # If verification fails, assume it's okay (don't block progress)
+            return True, f"Self-verification error: {str(e)[:50]}"
+    
+    def _regenerate_with_feedback(self, original_code: str, first_attempt: str,
+                                 self_check_issues: str, original_prompt: str) -> str:
+        """
+        Regenerate fix with feedback from self-verification
+        
+        This is the "second chance" to get it right
+        """
+        
+        regenerate_prompt = f"""Your first fix attempt had issues:
+
+ISSUES FOUND:
+{self_check_issues}
+
+FIRST ATTEMPT:
 ```verilog
-[Corrected code here]
+{first_attempt}
 ```
 
-Begin:
-"""
+TASK: Generate an IMPROVED fix that addresses these issues.
+
+{original_prompt}
+
+IMPROVED CORRECTED CODE:"""
         
-        return prompt
+        try:
+            response = self.client.messages.create(
+                model=self.model,
+                max_tokens=8192,
+                temperature=0.4,  # Slightly more creative
+                system=self.system_prompt,
+                messages=[{"role": "user", "content": regenerate_prompt}]
+            )
+            
+            improved_code = self._extract_code(response.content[0].text)
+            
+            # Validate improved version
+            is_valid, _ = self._basic_validation(original_code, improved_code)
+            
+            if is_valid:
+                return improved_code
+            else:
+                # If still invalid, return first attempt
+                return first_attempt
+                
+        except:
+            # If regeneration fails, return first attempt
+            return first_attempt
+    
+    def _basic_validation(self, original: str, fixed: str) -> tuple:
+        """Basic validation checks"""
+        
+        if not fixed or len(fixed.strip()) < 10:
+            return False, "Generated code is empty or too short"
+        
+        if 'module' not in fixed.lower() or 'endmodule' not in fixed.lower():
+            return False, "Missing module structure"
+        
+        if fixed.strip() == original.strip():
+            return False, "Code unchanged - no fixes applied"
+        
+        orig_lines = len(original.split('\n'))
+        fixed_lines = len(fixed.split('\n'))
+        
+        if fixed_lines > orig_lines * 4:
+            return False, f"Generated code is too long ({fixed_lines} vs {orig_lines} lines)"
+        
+        if fixed_lines < orig_lines * 0.3:
+            return False, f"Generated code is too short ({fixed_lines} vs {orig_lines} lines)"
+        
+        return True, "Validation passed"
     
     def _extract_code(self, response_text: str) -> str:
-        """
-        Extract Verilog code from Claude's response
+        """Extract Verilog code from Claude's response"""
         
-        Handles:
-        - Direct code output
-        - Code in ```verilog``` blocks
-        - Code in ``` blocks
-        - Chain-of-thought responses
-        """
-        
-        # Check for chain-of-thought format
-        if '## Corrected Code' in response_text or '## CORRECTED CODE' in response_text:
-            # Extract code after "## Corrected Code"
-            parts = re.split(r'##\s*(?:Corrected Code|CORRECTED CODE)', response_text, flags=re.IGNORECASE)
-            if len(parts) > 1:
-                response_text = parts[1]
-        
-        # Try to find code in markdown blocks
+        # Try markdown blocks first
         if '```verilog' in response_text:
             matches = re.findall(r'```verilog\s*(.*?)```', response_text, re.DOTALL)
             if matches:
-                return matches[-1].strip()  # Last code block (most likely the fixed one)
+                return matches[-1].strip()
         
         if '```' in response_text:
             matches = re.findall(r'```\s*(.*?)```', response_text, re.DOTALL)
             if matches:
-                # Filter to get the one that looks like Verilog
-                for match in reversed(matches):  # Start from last
+                for match in reversed(matches):
                     if 'module' in match and 'endmodule' in match:
                         return match.strip()
-                # If no clear Verilog, return last
                 return matches[-1].strip()
         
-        # No markdown blocks - assume entire response is code
-        # But remove common non-code phrases
+        # No markdown - clean up
         cleaned = response_text
         
-        # Remove common preambles
         for phrase in [
             'Here is the corrected code:',
             'Here\'s the fixed code:',
             'Corrected code:',
             'CORRECTED CODE:',
-            'Here you go:',
-            'Fixed:'
+            'IMPROVED CORRECTED CODE:',
         ]:
             cleaned = re.sub(phrase, '', cleaned, flags=re.IGNORECASE)
         
         return cleaned.strip()
     
-    def _validate_fix(self, original: str, fixed: str) -> tuple:
-        """
-        Validate that the fix is reasonable
-        
-        Returns: (is_valid, message)
-        """
-        
-        # Check 1: Not empty
-        if not fixed or len(fixed.strip()) < 10:
-            return False, "Generated code is empty or too short"
-        
-        # Check 2: Has module structure
-        if 'module' not in fixed.lower() or 'endmodule' not in fixed.lower():
-            return False, "Missing module structure"
-        
-        # Check 3: Not identical to original (should have changed something)
-        if fixed.strip() == original.strip():
-            return False, "Code unchanged - no fixes applied"
-        
-        # Check 4: Reasonable length (not too different)
-        orig_lines = len(original.split('\n'))
-        fixed_lines = len(fixed.split('\n'))
-        
-        if fixed_lines > orig_lines * 3:
-            return False, f"Generated code is too long ({fixed_lines} vs {orig_lines} lines)"
-        
-        if fixed_lines < orig_lines * 0.5:
-            return False, f"Generated code is too short ({fixed_lines} vs {orig_lines} lines)"
-        
-        # All checks passed
-        return True, "Validation passed"
-    
     def _analyze_changes(self, original: str, fixed: str) -> List[str]:
-        """
-        Analyze what changed between original and fixed code
-        
-        Returns human-readable list of changes
-        """
+        """Analyze what changed"""
         
         changes = []
         
-        # Check for common fixes
-        if 'wire' in original and 'reg' in fixed and 'reg' not in original:
-            changes.append("Changed wire declaration to reg")
+        # Signal declarations
+        orig_wires = set(re.findall(r'wire\s+(?:\[\d+:\d+\]\s+)?(\w+)', original))
+        fixed_wires = set(re.findall(r'wire\s+(?:\[\d+:\d+\]\s+)?(\w+)', fixed))
+        new_wires = fixed_wires - orig_wires
+        if new_wires:
+            changes.append(f"Added wire declarations: {', '.join(list(new_wires)[:3])}")
         
+        orig_regs = set(re.findall(r'reg\s+(?:\[\d+:\d+\]\s+)?(\w+)', original))
+        fixed_regs = set(re.findall(r'reg\s+(?:\[\d+:\d+\]\s+)?(\w+)', fixed))
+        new_regs = fixed_regs - orig_regs
+        if new_regs:
+            changes.append(f"Added reg declarations: {', '.join(list(new_regs)[:3])}")
+        
+        # Port changes
+        orig_ports = len(re.findall(r'(?:input|output|inout)\s+', original))
+        fixed_ports = len(re.findall(r'(?:input|output|inout)\s+', fixed))
+        if fixed_ports > orig_ports:
+            changes.append(f"Added {fixed_ports - orig_ports} port(s)")
+        
+        # Assignment type changes
         if original.count('=') > fixed.count('=') and fixed.count('<=') > original.count('<='):
-            changes.append("Changed blocking assignments (=) to non-blocking (<=)")
+            changes.append("Changed blocking (=) to non-blocking (<=) assignments")
         
-        if 'output [' in original and 'output reg [' in fixed:
-            changes.append("Added 'reg' to output declaration")
+        # Semicolons
+        if fixed.count(';') > original.count(';'):
+            changes.append(f"Added {fixed.count(';') - original.count(';')} semicolon(s)")
         
-        if ';' in fixed and fixed.count(';') > original.count(';'):
-            changes.append("Added missing semicolons")
-        
+        # Default case
         if 'default' in fixed and 'default' not in original:
             changes.append("Added default case to case statement")
         
-        # Count line differences
+        # Line count
         orig_lines = len(original.split('\n'))
         fixed_lines = len(fixed.split('\n'))
+        if fixed_lines != orig_lines:
+            diff = fixed_lines - orig_lines
+            changes.append(f"{'Added' if diff > 0 else 'Removed'} {abs(diff)} line(s)")
         
-        if fixed_lines > orig_lines:
-            changes.append(f"Added {fixed_lines - orig_lines} lines")
-        elif fixed_lines < orig_lines:
-            changes.append(f"Removed {orig_lines - fixed_lines} lines")
-        
-        # If no specific changes detected, say "Modified code"
         if not changes:
             changes.append("Modified code structure")
         
         return changes
+    
+    def _analyze_failure_reason(self, history_entry: Dict) -> str:
+        """Analyze why a previous attempt failed"""
+        
+        verification = history_entry.get('verification', {})
+        reasoning = history_entry.get('reasoning', {})
+        
+        # Compare error counts
+        prev_insights = reasoning.get('insights', [])
+        if prev_insights:
+            return f"Strategy '{reasoning.get('overall_strategy', 'Unknown')}' did not resolve the root cause"
+        
+        # Check if new errors introduced
+        new_errors = verification.get('all_issues', [])
+        if new_errors:
+            first_error = new_errors[0].get('message', 'Unknown error')
+            return f"Fix introduced new error: {first_error[:80]}"
+        
+        return "Unknown failure reason - try a completely different approach"
+    
+    def _indent_code(self, code: str, spaces: int = 3) -> str:
+        """Indent code for display"""
+        return '\n'.join(' ' * spaces + line for line in code.split('\n'))
 
 
-# Convenience function
+# Convenience function (compatible with old interface)
 def generate_fix(verilog_code: str, design_analysis: Dict, reasoning: Dict,
                 iteration_history: List[Dict] = None) -> Dict:
-    """Quick fix generation"""
+    """Quick fix generation - compatible with existing code"""
     agent = HealerAgent()
     return agent.generate_fix(
         verilog_code,

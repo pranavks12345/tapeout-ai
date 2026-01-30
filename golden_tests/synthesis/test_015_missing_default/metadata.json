@@ -1,0 +1,5 @@
+{
+  "name": "Missing default assignment",
+  "difficulty": "medium",
+  "bug_type": "LATCH"
+}

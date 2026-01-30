@@ -1,0 +1,5 @@
+{
+  "name": "Missing semicolon",
+  "difficulty": "easy",
+  "bug_type": "SYNTAX"
+}

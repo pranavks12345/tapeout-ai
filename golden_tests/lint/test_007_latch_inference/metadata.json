@@ -1,0 +1,5 @@
+{
+  "name": "Latch inference",
+  "difficulty": "medium",
+  "bug_type": "LATCH"
+}

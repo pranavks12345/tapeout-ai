@@ -1,0 +1,5 @@
+{
+  "name": "FSM wrong reset state",
+  "difficulty": "medium",
+  "bug_type": "FSM"
+}

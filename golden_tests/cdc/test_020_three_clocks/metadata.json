@@ -1,0 +1,5 @@
+{
+  "name": "Three clock domains",
+  "difficulty": "hard",
+  "bug_type": "CDC"
+}
