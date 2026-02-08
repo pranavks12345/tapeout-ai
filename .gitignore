@@ -26,3 +26,4 @@ test_results.json
 
 # Neo4j credentials
 Neo4j-*.txt
+test_neo4j.py
