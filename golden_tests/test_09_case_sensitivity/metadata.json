@@ -1,0 +1,8 @@
+{
+    "name": "Case Sensitivity Error",
+    "bug_type": "UNDECLARED_IDENTIFIER",
+    "difficulty": "easy",
+    "description": "Signal 'DataValid' used with wrong case as 'datavalid'",
+    "expected_error_type": "not declared",
+    "expected_fix": "Match the exact case: DataValid"
+}

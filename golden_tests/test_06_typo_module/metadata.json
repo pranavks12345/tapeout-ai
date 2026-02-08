@@ -1,0 +1,8 @@
+{
+    "name": "Module Name Typo",
+    "bug_type": "UNDECLARED_MODULE",
+    "difficulty": "easy",
+    "description": "Instantiation uses wrong module name (countr vs counter)",
+    "expected_error_type": "error: Unknown module type",
+    "expected_fix": "Fix typo in module instantiation"
+}

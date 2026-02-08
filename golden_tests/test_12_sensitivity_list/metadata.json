@@ -1,0 +1,7 @@
+{
+    "name": "Incomplete Sensitivity List",
+    "bug_type": "SENSITIVITY_LIST",
+    "difficulty": "medium",
+    "description": "Sensitivity list missing signals, should use @(*)",
+    "expected_fix": "Change @(a) to @(*) or @(a, b, c)"
+}

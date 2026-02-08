@@ -1,0 +1,7 @@
+{
+    "name": "Array Index Out of Bounds",
+    "bug_type": "INDEX_OUT_OF_BOUNDS",
+    "difficulty": "medium",
+    "description": "Array access with index that can exceed array size",
+    "expected_fix": "Use correct index within bounds"
+}
