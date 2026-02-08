@@ -501,7 +501,8 @@ class OpenROADClient:
         work_dir: Optional[str] = None,
         docker_image: str = DOCKER_IMAGE,
         timeout_seconds: int = 600,
-        verbose: bool = True
+        verbose: bool = True,
+        pdk_path: Optional[str] = None
     ):
         """
         Initialize the OpenROAD client.
@@ -524,6 +525,31 @@ class OpenROADClient:
         else:
             self._temp_dir = tempfile.mkdtemp(prefix="openroad_")
             self.work_dir = Path(self._temp_dir)
+        
+        # Set up PDK path
+        if pdk_path:
+            self.pdk_path = Path(pdk_path).expanduser().resolve()
+        else:
+            # Default: ~/rtl-autopilot/pdk
+            default_pdk = Path.home() / "rtl-autopilot" / "pdk"
+            if default_pdk.exists():
+                self.pdk_path = default_pdk
+            else:
+                self.pdk_path = None
+        
+        self.liberty_file = "sky130_fd_sc_hd__tt_025C_1v80.lib"
+        
+        # Set up PDK path
+        if pdk_path:
+            self.pdk_path = Path(pdk_path).expanduser().resolve()
+        else:
+            default_pdk = Path.home() / "rtl-autopilot" / "pdk"
+            if default_pdk.exists():
+                self.pdk_path = default_pdk
+            else:
+                self.pdk_path = None
+        
+        self.liberty_file = "sky130_fd_sc_hd__tt_025C_1v80.lib"
         
         # Initialize parsers
         self.yosys_parser = YosysSynthesisParser()
@@ -580,11 +606,16 @@ class OpenROADClient:
         Returns:
             Tuple of (stdout, stderr, return_code)
         """
-        docker_cmd = (
+        builder = (
             DockerCommandBuilder(image=self.docker_image, work_dir=self.CONTAINER_WORKSPACE)
             .add_volume(str(self.work_dir), self.CONTAINER_WORKSPACE)
-            .build(command)
         )
+        
+        # Mount PDK if available
+        if self.pdk_path and self.pdk_path.exists():
+            builder.add_volume(str(self.pdk_path), "/pdk")
+        
+        docker_cmd = builder.build(command)
         
         if self.verbose:
             logger.debug(f"Running: {command[:100]}...")
@@ -645,8 +676,23 @@ class OpenROADClient:
         # Write input files
         self._write_file("design.v", verilog_code)
         
-        # Build Yosys script
-        yosys_script = f"""
+        # Build Yosys script - map to Sky130 if PDK available
+        if self.pdk_path and (self.pdk_path / self.liberty_file).exists():
+            yosys_script = f"""
+read_verilog design.v
+hierarchy -check -top {top_module}
+proc
+flatten
+opt
+synth -top {top_module}
+dfflibmap -liberty /pdk/{self.liberty_file}
+abc -liberty /pdk/{self.liberty_file}
+opt_clean
+stat
+write_verilog -noattr {output_netlist}
+"""
+        else:
+            yosys_script = f"""
 read_verilog design.v
 hierarchy -check -top {top_module}
 proc
@@ -714,7 +760,19 @@ write_verilog -noattr {output_netlist}
         self._write_file("constraints.sdc", constraints.to_sdc())
         
         # Build OpenSTA script
-        sta_script = f"""
+        if self.pdk_path and (self.pdk_path / self.liberty_file).exists():
+            sta_script = f"""
+read_liberty /pdk/{self.liberty_file}
+read_verilog design.v
+link_design {top_module}
+read_sdc constraints.sdc
+report_checks -path_delay max -format full_clock_expanded
+report_checks -path_delay min -format full_clock_expanded  
+report_tns
+report_wns
+"""
+        else:
+            sta_script = f"""
 read_verilog design.v
 link_design {top_module}
 read_sdc constraints.sdc
