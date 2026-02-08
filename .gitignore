@@ -5,3 +5,4 @@ workspace/
 scraper_cache*/
 *.log
 .env
+.env
