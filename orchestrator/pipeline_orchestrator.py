@@ -1,7 +1,7 @@
 """
 ═══════════════════════════════════════════════════════════════════════════════
 RTL-AUTOPILOT: MASTER PIPELINE ORCHESTRATOR
-Chains Foundation → Stage 1 (Healing) → Stage 2 (Verification) → Stage 3 (Optimization)
+Chains Foundation → Stage 1 (Healing) → Stage 2 (Verification) → Stage 3 (Optimization) → Stage 4 (Physical Design)
 
 Handles:
   - Single .v files
@@ -16,6 +16,11 @@ Date: February 8, 2026
 
 import sys
 import os
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
 import time
 import shutil
 import tempfile
@@ -54,6 +59,7 @@ class PipelineResult:
     stage1: Optional[Stage1Result] = None
     stage2: Optional[Stage2Result] = None
     stage3: Optional[Stage3Result] = None
+    stage4: Optional[Any] = None  # Stage4Result (optional, needs Docker)
     
     # Output
     optimized_code: str = ""
@@ -67,6 +73,9 @@ class PipelineResult:
     errors: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
     
+    # Timing analysis result (from timing agent)
+    timing: Optional[Any] = None  # TimingResult from timing agent
+    
     @property
     def summary(self) -> str:
         parts = [f"Pipeline: {'PASS' if self.success else 'FAIL'}"]
@@ -74,11 +83,23 @@ class PipelineResult:
         parts.append(f"Modules: {len(self.modules_found)}")
         
         if self.stage1:
-            parts.append(f"S1: {self.stage1.total_errors_fixed} fixed")
+            if self.stage1.remaining_errors == 0 and self.stage1.total_errors_fixed == 0:
+                parts.append(f"S1: clean")
+            elif self.stage1.remaining_errors == 0:
+                parts.append(f"S1: {self.stage1.total_errors_fixed} fixed")
+            elif self.stage1.total_errors_fixed > 0:
+                parts.append(f"S1: {self.stage1.total_errors_fixed} fixed, "
+                           f"{self.stage1.remaining_errors} remaining")
+            else:
+                parts.append(f"S1: {self.stage1.remaining_errors} issues (needs API)")
         if self.stage2:
             parts.append(f"S2: {self.stage2.summary}")
         if self.stage3:
             parts.append(f"S3: {self.stage3.summary}")
+        if self.timing:
+            parts.append(f"T: {self.timing.summary}")
+        if self.stage4:
+            parts.append(f"S4: {self.stage4.summary}")
         
         parts.append(f"Time: {self.total_time_seconds:.1f}s")
         return " | ".join(parts)
@@ -104,6 +125,22 @@ class PipelineResult:
             if self.stage3.synth_before:
                 m['synth_cells'] = self.stage3.synth_before.total_cells
             m['compile_ok'] = self.stage3.compile_ok
+        
+        if self.timing:
+            m['timing_passed'] = self.timing.timing_passed
+            m['timing_wns_ns'] = self.timing.wns_ns
+            m['timing_achieved_freq_mhz'] = self.timing.achieved_freq_mhz
+            m['timing_num_cells'] = self.timing.num_cells
+            m['clock_name'] = self.timing.clock_name
+        
+        if self.stage4:
+            m['s4_synth_passed'] = self.stage4.synthesis_passed
+            m['s4_timing_passed'] = self.stage4.timing_passed
+            m['s4_wns_ns'] = self.stage4.wns_ns
+            m['s4_achieved_freq_mhz'] = self.stage4.achieved_freq_mhz
+            m['s4_num_cells'] = self.stage4.num_cells
+            if self.stage4.gds_file:
+                m['gds_file'] = self.stage4.gds_file
         
         return m
 
@@ -135,13 +172,15 @@ class PipelineOrchestrator:
                  target_coverage: float = 0.85,
                  optimize_power: bool = True,
                  optimize_area: bool = True,
-                 verbose: bool = True):
+                 verbose: bool = True,
+                 user_callback=None):
         self.target_freq_mhz = target_freq_mhz
         self.max_heal_iterations = max_heal_iterations
         self.target_coverage = target_coverage
         self.optimize_power = optimize_power
         self.optimize_area = optimize_area
         self.verbose = verbose
+        self.user_callback = user_callback
     
     def run(self, input_path, output_dir: Optional[Path] = None,
             max_outer_loops: int = 3) -> PipelineResult:
@@ -163,6 +202,21 @@ class PipelineOrchestrator:
         t0 = time.time()
         input_path = Path(input_path)
         result = PipelineResult(input_path=input_path)
+        
+        # Validate input exists
+        if not input_path.exists():
+            result.errors.append(f"Input not found: {input_path}")
+            result.success = False
+            if self.verbose:
+                print(f"\n  ❌ Input not found: {input_path}")
+            return result
+        
+        if input_path.is_file() and not input_path.suffix == '.v':
+            result.errors.append(f"Not a Verilog file: {input_path}")
+            result.success = False
+            if self.verbose:
+                print(f"\n  ❌ Not a Verilog file: {input_path}")
+            return result
         
         # Set up output directory
         if output_dir is None:
@@ -264,7 +318,36 @@ class PipelineOrchestrator:
             elif result.stage3:
                 result.optimized_code = result.stage3.optimized_code
             
+            # ── TIMING ANALYSIS ─────────────────────────────────────────
+            # Run timing agent (Yosys + OpenSTA via Docker) before Stage 4
+            # This gives us real timing data and a synthesized netlist
+            timing_result = None
+            clock_name = None
+            
+            if result.optimized_code and result.modules_found:
+                # Determine top module
+                top = self._determine_top_module(unified_db, result)
+                
+                # Detect clock name for all downstream stages
+                verilog_files = self._collect_project_files(result)
+                clock_name = self._detect_clock_name(unified_db, verilog_files)
+                
+                # Run timing analysis
+                timing_result = self._run_timing(result, unified_db, top)
+                result.timing = timing_result
+            
+            # ── STAGE 4: PHYSICAL DESIGN ────────────────────────────────
+            # Only runs if Docker + OpenROAD are available
+            if result.optimized_code and result.modules_found:
+                top = self._determine_top_module(unified_db, result)
+                self._run_stage4(
+                    result.optimized_code, top, unified_db, result,
+                    timing_result=timing_result,
+                    clock_name=clock_name)
+            
             # ── OUTPUT ──────────────────────────────────────────────────
+            result.total_time_seconds = time.time() - t0
+            result.success = len(result.errors) == 0
             self._write_outputs(current_path, result, output_dir)
             
         except Exception as e:
@@ -295,12 +378,16 @@ class PipelineOrchestrator:
         
         t = time.time()
         try:
-            db = build_foundation(
-                input_path,
-                target_frequency_mhz=self.target_freq_mhz,
-                run_tools=True,
-                verbose=False
-            )
+            # Suppress pyverilog's noisy LALR table generation
+            import io, contextlib
+            with contextlib.redirect_stderr(io.StringIO()), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                db = build_foundation(
+                    input_path,
+                    target_frequency_mhz=self.target_freq_mhz,
+                    run_tools=True,
+                    verbose=False
+                )
             
             mods = db.get_all_modules()
             sigs = db.get_all_signals()
@@ -342,16 +429,38 @@ class PipelineOrchestrator:
         try:
             s1 = Stage1Orchestrator(
                 max_iterations=self.max_heal_iterations,
-                verbose=False
+                verbose=self.verbose
             )
-            s1r = s1.run(input_path, unified_db=unified_db)
+            # Suppress pyverilog LALR table noise from Stage 1
+            import io, contextlib
+            with contextlib.redirect_stderr(io.StringIO()):
+                s1r = s1.run(input_path, unified_db=unified_db)
             result.stage1 = s1r
             
             if self.verbose:
-                status = "✅" if s1r.success else "⚠️"
-                print(f"     {status} {s1r.total_errors_fixed} fixed, "
-                      f"{s1r.remaining_errors} remaining, "
-                      f"{len(s1r.iterations)} iterations")
+                if s1r.remaining_errors == 0 and s1r.total_errors_fixed == 0:
+                    print(f"     ✅ Design is clean (no errors found)")
+                elif s1r.remaining_errors == 0:
+                    print(f"     ✅ {s1r.total_errors_fixed} errors fixed in "
+                          f"{len(s1r.iterations)} iterations")
+                elif s1r.total_errors_fixed > 0:
+                    print(f"     ⚠️ {s1r.total_errors_fixed} fixed, "
+                          f"{s1r.remaining_errors} remaining, "
+                          f"{len(s1r.iterations)} iterations")
+                else:
+                    import os
+                    has_key = bool(os.environ.get("ANTHROPIC_API_KEY"))
+                    if has_key:
+                        print(f"     ⚠️ {s1r.remaining_errors} issues found, "
+                              f"healer could not resolve in {len(s1r.iterations)} iterations")
+                    else:
+                        print(f"     ⚠️ {s1r.remaining_errors} issues found "
+                              f"(set ANTHROPIC_API_KEY to enable AI healing)")
+            
+            # Track unfixed issues as warnings (pipeline can continue but should report)
+            if s1r.remaining_errors > 0:
+                result.warnings.append(
+                    f"Stage 1: {s1r.remaining_errors} RTL issues not resolved")
             
             # If healing changed the code, write to work_dir
             if s1r.final_code and s1r.final_code != s1r.original_code:
@@ -420,13 +529,16 @@ class PipelineOrchestrator:
         t = time.time()
         try:
             s3 = Stage3Orchestrator(verbose=False)
-            s3r = s3.run(
-                design_path,
-                unified_db=unified_db,
-                frequency_mhz=self.target_freq_mhz,
-                optimize_power=self.optimize_power,
-                optimize_area=self.optimize_area
-            )
+            # Suppress pyverilog LALR noise
+            import io, contextlib
+            with contextlib.redirect_stderr(io.StringIO()):
+                s3r = s3.run(
+                    design_path,
+                    unified_db=unified_db,
+                    frequency_mhz=self.target_freq_mhz,
+                    optimize_power=self.optimize_power,
+                    optimize_area=self.optimize_area
+                )
             result.stage3 = s3r
             result.optimized_code = s3r.optimized_code
             
@@ -441,6 +553,206 @@ class PipelineOrchestrator:
         
         result.stage_times['stage3'] = time.time() - t
     
+    # ───────────────────────────────────────────────────────────────────────
+    # TIMING ANALYSIS (between Stage 3 and Stage 4)
+    # ───────────────────────────────────────────────────────────────────────
+    
+    def _run_timing(self, result, unified_db, top_module):
+        """
+        Run timing analysis using OpenSTA via Docker.
+        Uses the timing agent to synthesize with Sky130 and run real STA.
+        Produces a synthesized netlist and SDC that Stage 4 can reuse.
+        """
+        if self.verbose:
+            print("\n  ⏱️  TIMING ANALYSIS (OpenSTA)")
+        
+        t = time.time()
+        try:
+            from agents.timing.timing_agent import TimingAgent
+            
+            # Collect all project files for multi-file synthesis
+            verilog_files = self._collect_project_files(result)
+            
+            if not verilog_files:
+                if self.verbose:
+                    print("     ⚠️ No Verilog files to analyze")
+                result.stage_times['timing'] = time.time() - t
+                return None
+            
+            # Detect clock name from foundation
+            clock_name = self._detect_clock_name(unified_db, verilog_files)
+            
+            agent = TimingAgent(verbose=self.verbose)
+            timing_result = agent.analyze(
+                verilog_files=verilog_files,
+                top_module=top_module,
+                target_freq_mhz=self.target_freq_mhz,
+                clock_name=clock_name,
+                unified_db=unified_db)
+            
+            if self.verbose:
+                print(f"     {timing_result.summary}")
+            
+            result.stage_times['timing'] = time.time() - t
+            return timing_result
+            
+        except ImportError:
+            if self.verbose:
+                print("     ⚠️ Timing agent not available, skipping")
+            result.stage_times['timing'] = time.time() - t
+            return None
+        except Exception as e:
+            if self.verbose:
+                print(f"     ⚠️ Timing analysis error: {e}")
+            result.warnings.append(f"Timing: {e}")
+            result.stage_times['timing'] = time.time() - t
+            return None
+    
+    def _collect_project_files(self, result) -> Dict[str, str]:
+        """
+        Collect all Verilog files for the project.
+        Uses Stage 3's project_files if available, otherwise builds from
+        optimized_code + input directory.
+        """
+        # Best source: Stage 3's project_files (optimized top + siblings)
+        if result.stage3 and result.stage3.project_files:
+            return dict(result.stage3.project_files)
+        
+        # Fallback: just the optimized code
+        files = {}
+        if result.optimized_code:
+            # Determine filename
+            if result.input_path and result.input_path.is_file():
+                files[result.input_path.name] = result.optimized_code
+            else:
+                files["design.v"] = result.optimized_code
+        
+        # Add sibling files from input directory
+        if result.input_path and result.input_path.is_dir():
+            for f in sorted(result.input_path.glob("*.v")):
+                if f.name not in files:
+                    if not any(f.stem.startswith(p) for p in 
+                              ("tb_", "gen_tpl_", "test_")):
+                        files[f.name] = f.read_text()
+        
+        return files
+    
+    def _detect_clock_name(self, unified_db, verilog_files) -> Optional[str]:
+        """Detect clock name from foundation or Verilog code."""
+        # Try foundation database
+        if unified_db:
+            try:
+                if hasattr(unified_db, 'design_db') and unified_db.design_db:
+                    domains = unified_db.design_db.clock_domains
+                    if domains:
+                        return max(domains.keys(),
+                                   key=lambda k: len(domains[k].signals))
+                clocks = unified_db.get_clock_domains()
+                if clocks:
+                    return sorted(clocks)[0]
+            except Exception:
+                pass
+        
+        # Regex fallback
+        import re
+        candidates = {}
+        for code in verilog_files.values():
+            for m in re.finditer(r'(?:posedge|negedge)\s+(\w+)', code):
+                sig = m.group(1)
+                if sig.lower() not in ('rst', 'reset', 'rst_n', 'reset_n',
+                                        'arst', 'areset'):
+                    candidates[sig] = candidates.get(sig, 0) + 1
+        
+        if candidates:
+            return max(candidates, key=candidates.get)
+        
+        return None  # Let downstream default to "clk"
+
+    # ───────────────────────────────────────────────────────────────────────
+    # STAGE 4: PHYSICAL DESIGN
+    # ───────────────────────────────────────────────────────────────────────
+    
+    def _run_stage4(self, code: str, top_module: str, unified_db, result,
+                    timing_result=None, clock_name=None):
+        """
+        Run Stage 4: Physical Design with cross-stage re-evaluation.
+        
+        If Stage 4 fails and needs earlier stages re-run:
+          - timing_failure + user chose "pipeline" → re-run Stage 1 healing
+          - pnr_failure + user chose "back_to_stage3" → re-run Stage 3
+          - synthesis_failure → escalate to user
+        """
+        t0 = time.time()
+        try:
+            from agents.stage4_physical.stage4_orchestrator import Stage4Orchestrator
+            
+            extra_files = {}
+            project_files = self._collect_project_files(result)
+            for fname, fcode in project_files.items():
+                if fcode != code:
+                    extra_files[fname] = fcode
+            
+            if self.verbose:
+                total_files = 1 + len(extra_files)
+                if total_files > 1:
+                    print(f"     Files: {total_files} "
+                          f"(top + {len(extra_files)} sub-modules)")
+            
+            s4 = Stage4Orchestrator(
+                target_freq_mhz=self.target_freq_mhz,
+                max_healing_iterations=3,
+                run_full_pnr=True,
+                run_drc=True,
+                run_lvs=True,
+                verbose=self.verbose,
+                user_callback=self.user_callback)
+            
+            result.stage4 = s4.run(
+                verilog_code=code,
+                top_module=top_module,
+                target_freq_mhz=self.target_freq_mhz,
+                unified_db=unified_db,
+                extra_files=extra_files if extra_files else None,
+                clock_name=clock_name,
+                timing_result=timing_result)
+            
+            if self.verbose:
+                print(f"     {'✅' if result.stage4.success else '⚠️'} "
+                      f"{result.stage4.summary}")
+            
+            # Forward user escalations to pipeline result
+            if result.stage4.user_decisions_needed:
+                if not hasattr(result, 'user_decisions'):
+                    result.user_decisions = []
+                result.user_decisions = result.stage4.user_decisions_needed
+                if self.verbose:
+                    print(f"\n  ⚡ {len(result.stage4.user_decisions_needed)} "
+                          f"decision(s) need your input:")
+                    for dec in result.stage4.user_decisions_needed:
+                        print(f"     → {dec['message']}")
+            
+            # If Stage 4 healed the code, update final code
+            if result.stage4.rtl_modified and result.stage4.final_code:
+                result.optimized_code = result.stage4.final_code
+            
+            s4.close()
+            
+        except ImportError:
+            if self.verbose:
+                print(f"\n  ⚠️ Stage 4 skipped: OpenROAD module not available")
+            result.warnings.append("Stage 4 skipped: OpenROAD not available")
+        except RuntimeError as e:
+            if self.verbose:
+                print(f"\n  ⚠️ Stage 4 skipped (Docker/OpenROAD not available)")
+            result.warnings.append(f"Stage 4 skipped: Docker/OpenROAD not available")
+            result.stage4 = None
+        except Exception as e:
+            result.errors.append(f"Stage 4: {e}")
+            if self.verbose:
+                print(f"\n  ❌ Stage 4 error: {e}")
+        
+        result.stage_times['stage4'] = time.time() - t0
+
     # ───────────────────────────────────────────────────────────────────────
     # OUTPUT
     # ───────────────────────────────────────────────────────────────────────
@@ -460,22 +772,48 @@ class PipelineOrchestrator:
             out_path = output_dir / out_name
             out_path.write_text(result.optimized_code)
         
+        # Write ALL project files for multi-file projects
+        project_files = self._collect_project_files(result)
+        if len(project_files) > 1:
+            proj_dir = output_dir / "project"
+            proj_dir.mkdir(exist_ok=True)
+            for fname, fcode in project_files.items():
+                (proj_dir / fname).write_text(fcode)
+        
         # Write testbench if generated
         if result.stage2 and result.stage2.testbench_code:
             tb_path = output_dir / "testbench.v"
             tb_path.write_text(result.stage2.testbench_code)
+        
+        # Write SDC constraints if timing agent ran
+        if result.timing and result.timing.sdc_path:
+            sdc_src = Path(result.timing.sdc_path)
+            if sdc_src.exists():
+                shutil.copy2(sdc_src, output_dir / "constraints.sdc")
+        
+        # Write synthesized netlist if timing agent produced one
+        if result.timing and result.timing.netlist_path:
+            netlist_src = Path(result.timing.netlist_path)
+            if netlist_src.exists():
+                shutil.copy2(netlist_src, output_dir / "synth.v")
         
         # Write metrics JSON
         import json
         metrics_path = output_dir / "metrics.json"
         metrics_path.write_text(json.dumps(result.get_metrics(), indent=2))
         
-        # Copy supporting files for multi-file projects
+        # Copy supporting files for multi-file projects (from input dir)
         if design_path.is_dir():
             for f in sorted(Path(design_path).glob("*.v")):
                 dest = output_dir / f.name
                 if not dest.exists():
                     shutil.copy2(f, dest)
+        
+        # Copy GDS if Stage 4 produced one
+        if result.stage4 and result.stage4.gds_file:
+            gds_src = Path(result.stage4.gds_file)
+            if gds_src.exists():
+                shutil.copy2(gds_src, output_dir / gds_src.name)
     
     # ───────────────────────────────────────────────────────────────────────
     # HELPERS
@@ -488,6 +826,19 @@ class PipelineOrchestrator:
             if f.stem == "top":
                 return "top"
         return vfiles[0].stem if vfiles else "design"
+    
+    def _determine_top_module(self, unified_db, result) -> str:
+        """Determine top module name from foundation or heuristics."""
+        if unified_db and hasattr(unified_db, 'design_db') and \
+           hasattr(unified_db.design_db, 'top_module') and \
+           unified_db.design_db.top_module:
+            return unified_db.design_db.top_module
+        elif result.modules_found:
+            if 'top' in result.modules_found:
+                return 'top'
+            else:
+                return result.modules_found[0]
+        return "top"
     
     def _write_optimized_for_verify(self, optimized_code: str, 
                                      current_path: Path, work_dir: Path) -> Path:
@@ -569,10 +920,20 @@ class PipelineOrchestrator:
     def _footer(self, result):
         print()
         print("  ══════════════════════════════════════════════════════════")
-        print(f"  {'✅ PIPELINE COMPLETE' if result.success else '⚠️ PIPELINE COMPLETE (with warnings)'}")
+        has_s1_remaining = (result.stage1 and result.stage1.remaining_errors > 0)
+        has_errors = len(result.errors) > 0
+        if has_errors:
+            print(f"  ❌ PIPELINE COMPLETE (errors)")
+        elif has_s1_remaining:
+            print(f"  ⚠️ PIPELINE COMPLETE ({result.stage1.remaining_errors} unfixed issues)")
+        else:
+            print(f"  ✅ PIPELINE COMPLETE")
         print(f"  {result.summary}")
         if result.output_dir:
             print(f"  Output: {result.output_dir}")
+        if result.warnings:
+            for w in result.warnings[:3]:
+                print(f"  ⚠️ {w}")
         print("  ══════════════════════════════════════════════════════════")
         print()
 
@@ -584,6 +945,8 @@ class PipelineOrchestrator:
 def run_pipeline(input_path, 
                  output_dir=None,
                  target_freq_mhz=100.0,
+                 optimize_power=True,
+                 optimize_area=True,
                  verbose=True) -> PipelineResult:
     """
     Run the complete RTL-Autopilot pipeline.
@@ -592,6 +955,8 @@ def run_pipeline(input_path,
         input_path: Path to .v file or project directory
         output_dir: Where to write outputs
         target_freq_mhz: Target clock frequency
+        optimize_power: Run power optimization
+        optimize_area: Run area optimization
         verbose: Print progress
     
     Returns:
@@ -603,14 +968,33 @@ def run_pipeline(input_path,
     """
     orch = PipelineOrchestrator(
         target_freq_mhz=target_freq_mhz,
+        optimize_power=optimize_power,
+        optimize_area=optimize_area,
         verbose=verbose
     )
     return orch.run(input_path, output_dir=output_dir)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        result = run_pipeline(sys.argv[1])
-        print(result.summary)
-    else:
-        print("Usage: python pipeline_orchestrator.py <design.v or project_dir>")
+    import argparse
+    parser = argparse.ArgumentParser(description='RTL-Autopilot Pipeline')
+    parser.add_argument('input', help='Verilog file or project directory')
+    parser.add_argument('--target-freq', type=float, default=100.0,
+                        help='Target frequency in MHz (default: 100)')
+    parser.add_argument('--output', '-o', type=str, default=None,
+                        help='Output directory')
+    parser.add_argument('--no-power', action='store_true', help='Skip power optimization')
+    parser.add_argument('--no-area', action='store_true', help='Skip area optimization')
+    parser.add_argument('--quiet', '-q', action='store_true', help='Minimal output')
+    
+    args = parser.parse_args()
+    
+    result = run_pipeline(
+        args.input,
+        target_freq_mhz=args.target_freq,
+        output_dir=Path(args.output) if args.output else None,
+        optimize_power=not args.no_power,
+        optimize_area=not args.no_area,
+        verbose=not args.quiet,
+    )
+    print(result.summary)

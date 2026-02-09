@@ -5,6 +5,12 @@ Neo4j Client for RTL-Autopilot Knowledge Graph
 from neo4j import GraphDatabase
 from typing import List, Dict, Optional
 import re
+import logging
+
+# Suppress noisy neo4j driver logs (DNS resolution, connection retries)
+logging.getLogger('neo4j').setLevel(logging.ERROR)
+logging.getLogger('neo4j.io').setLevel(logging.ERROR)
+logging.getLogger('neo4j.pool').setLevel(logging.ERROR)
 
 
 class Neo4jKnowledgeGraph:
@@ -23,7 +29,7 @@ class Neo4jKnowledgeGraph:
         self.driver.close()
     
     def _sanitize_search_text(self, text: str) -> str:
-        """
+        r"""
         Sanitize text for Lucene full-text search
         
         Lucene special characters: + - && || ! ( ) { } [ ] ^ " ~ * ? : \ /
@@ -140,7 +146,8 @@ class Neo4jKnowledgeGraph:
         try:
             context['similar_errors'] = self.find_similar_errors(error_message, error_type, limit=5)
         except Exception as e:
-            print(f" [KG search failed: {str(e)[:50]}]", end="")
+            import logging
+            logging.getLogger('neo4j_client').debug(f"KG search failed: {e}")
             context['similar_errors'] = []
         
         # 2. Manual gold standard

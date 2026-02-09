@@ -22,6 +22,11 @@
 
 import subprocess
 import os
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
 import json
 import tempfile
 import shutil
@@ -526,30 +531,21 @@ class OpenROADClient:
             self._temp_dir = tempfile.mkdtemp(prefix="openroad_")
             self.work_dir = Path(self._temp_dir)
         
-        # Set up PDK path
+        # Set up PDK path: check ~/.volare first, then ~/rtl-autopilot/pdk
         if pdk_path:
             self.pdk_path = Path(pdk_path).expanduser().resolve()
         else:
-            # Default: ~/rtl-autopilot/pdk
-            default_pdk = Path.home() / "rtl-autopilot" / "pdk"
-            if default_pdk.exists():
-                self.pdk_path = default_pdk
+            volare_pdk = Path.home() / ".volare"
+            legacy_pdk = Path.home() / "rtl-autopilot" / "pdk"
+            if (volare_pdk / "sky130A").exists():
+                self.pdk_path = volare_pdk
+            elif legacy_pdk.exists():
+                self.pdk_path = legacy_pdk
             else:
                 self.pdk_path = None
         
-        self.liberty_file = "sky130_fd_sc_hd__tt_025C_1v80.lib"
-        
-        # Set up PDK path
-        if pdk_path:
-            self.pdk_path = Path(pdk_path).expanduser().resolve()
-        else:
-            default_pdk = Path.home() / "rtl-autopilot" / "pdk"
-            if default_pdk.exists():
-                self.pdk_path = default_pdk
-            else:
-                self.pdk_path = None
-        
-        self.liberty_file = "sky130_fd_sc_hd__tt_025C_1v80.lib"
+        # Liberty file path (relative to PDK root)
+        self.liberty_file = "sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"
         
         # Initialize parsers
         self.yosys_parser = YosysSynthesisParser()
@@ -657,15 +653,17 @@ class OpenROADClient:
         self,
         verilog_code: str,
         top_module: str,
-        output_netlist: str = "synth.v"
+        output_netlist: str = "synth.v",
+        extra_files: Optional[Dict[str, str]] = None
     ) -> SynthesisReport:
         """
         Run Yosys synthesis on Verilog code.
         
         Args:
-            verilog_code: Input Verilog source code
+            verilog_code: Input Verilog source code (top module)
             top_module: Name of top-level module
             output_netlist: Output netlist filename
+            extra_files: Optional dict of {filename: code} for sub-modules
             
         Returns:
             SynthesisReport with statistics and pass/fail status
@@ -676,10 +674,23 @@ class OpenROADClient:
         # Write input files
         self._write_file("design.v", verilog_code)
         
+        # Write extra files (sub-modules for multi-file projects)
+        if extra_files:
+            for fname, fcode in extra_files.items():
+                if fname != "design.v":  # Don't overwrite top
+                    self._write_file(fname, fcode)
+        
         # Build Yosys script - map to Sky130 if PDK available
+        # Build read commands for all files
+        read_cmds = "read_verilog design.v\n"
+        if extra_files:
+            for fname in extra_files.keys():
+                if fname != "design.v" and fname.endswith(".v"):
+                    read_cmds += f"read_verilog {fname}\n"
+        
         if self.pdk_path and (self.pdk_path / self.liberty_file).exists():
             yosys_script = f"""
-read_verilog design.v
+{read_cmds}
 hierarchy -check -top {top_module}
 proc
 flatten
@@ -693,7 +704,7 @@ write_verilog -noattr {output_netlist}
 """
         else:
             yosys_script = f"""
-read_verilog design.v
+{read_cmds}
 hierarchy -check -top {top_module}
 proc
 flatten
@@ -807,7 +818,8 @@ report_wns
         verilog_code: str,
         top_module: str,
         target_freq_mhz: float = 100.0,
-        constraints: Optional[DesignConstraints] = None
+        constraints: Optional[DesignConstraints] = None,
+        extra_files: Optional[Dict[str, str]] = None
     ) -> Tuple[SynthesisReport, TimingReport]:
         """
         Convenience method: synthesize then analyze timing.
@@ -817,12 +829,14 @@ report_wns
             top_module: Name of top-level module
             target_freq_mhz: Target clock frequency
             constraints: Optional design constraints
+            extra_files: Optional dict of {filename: code} for sub-modules
             
         Returns:
             Tuple of (SynthesisReport, TimingReport)
         """
         # Synthesize
-        synth_report = self.synthesize(verilog_code, top_module)
+        synth_report = self.synthesize(
+            verilog_code, top_module, extra_files=extra_files)
         
         if not synth_report.passed:
             # Return failed timing report
@@ -861,7 +875,8 @@ report_wns
         verilog_code: str,
         top_module: str,
         constraints: DesignConstraints,
-        stop_on_failure: bool = True
+        stop_on_failure: bool = True,
+        extra_files: Optional[Dict[str, str]] = None
     ) -> PhysicalDesignResult:
         """
         Run complete RTL-to-GDSII flow using OpenROAD.
@@ -891,15 +906,24 @@ report_wns
             design_name=top_module
         )
         
-        # Write design files
-        self._write_file("design.v", verilog_code)
+        # Step 1: Synthesize first (produces synth.v that the flow script reads)
+        synth_report = self.synthesize(
+            verilog_code, top_module, "synth.v", extra_files=extra_files)
+        if not synth_report.passed:
+            result.error_summary = f"Synthesis failed: {'; '.join(synth_report.errors[:3])}"
+            result.total_duration_seconds = time.time() - start_time
+            return result
+        
+        result.synthesis_report = synth_report
+        
+        # Write constraints
         self._write_file("constraints.sdc", constraints.to_sdc())
         
-        # Generate OpenROAD TCL script for full flow
+        # Generate OpenROAD TCL script for P&R (reads synth.v)
         flow_script = self._generate_flow_script(top_module, constraints)
         self._write_file("flow.tcl", flow_script)
         
-        # Run the flow
+        # Run the P&R flow
         stdout, stderr, returncode = self._run_docker_command(
             f"openroad -exit flow.tcl 2>&1",
             timeout=self.timeout * 3  # Allow more time for full flow
@@ -913,7 +937,6 @@ report_wns
         
         # Determine success
         result.success = (returncode == 0 and len(log_data['errors']) == 0)
-        result.total_duration_seconds = time.time() - start_time
         
         if not result.success:
             result.error_summary = "; ".join(log_data['errors'][:3])
@@ -921,10 +944,14 @@ report_wns
         # Try to parse individual stage results from log
         result = self._parse_flow_stages(result, stdout + stderr)
         
-        # Check for GDSII output
-        gds_path = self.work_dir / f"{top_module}.gds"
-        if gds_path.exists():
-            result.final_gds = str(gds_path)
+        # Step 2: Generate GDSII using Magic (if DEF was produced and full PDK available)
+        def_path = self.work_dir / f"{top_module}.def"
+        if def_path.exists() and self.pdk_path and (self.pdk_path / "sky130A").exists():
+            gds_path = self._generate_gdsii(top_module)
+            if gds_path:
+                result.final_gds = str(gds_path)
+        
+        result.total_duration_seconds = time.time() - start_time
         
         logger.info(
             f"Physical design flow complete | success={result.success} | "
@@ -940,46 +967,75 @@ report_wns
     ) -> str:
         """Generate OpenROAD TCL script for full flow"""
         
+        # Use actual Sky130 PDK paths (mounted at /pdk)
+        pdk_root = "/pdk/sky130A"
+        lib_file = f"{pdk_root}/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"
+        lef_file = f"{pdk_root}/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef"
+        tlef_file = f"{pdk_root}/libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef"
+        
+        # Use the liberty file from the standalone pdk dir if full PDK not available
+        if not self.pdk_path or not (self.pdk_path / "sky130A").exists():
+            # Fallback: can only do synthesis + STA, not full P&R
+            lib_file = f"/pdk/{self.liberty_file}"
+        
         script = f"""# OpenROAD Flow Script
 # Design: {top_module}
 # Target: {constraints.target_frequency_mhz} MHz
 
-# Initialize
-read_lef $::env(TECH_LEF)
-read_lef $::env(SC_LEF)
-read_verilog design.v
+# Read PDK
+read_liberty {lib_file}
+read_lef {tlef_file}
+read_lef {lef_file}
+
+# Read design
+read_verilog synth.v
 link_design {top_module}
 
 # Read constraints
 read_sdc constraints.sdc
 
-# Floorplan
-initialize_floorplan -utilization {constraints.target_utilization * 100:.0f} \\
-    -aspect_ratio 1.0 \\
-    -core_space 2
+# Floorplan — auto-sized from synthesis cell count
+# For small designs (<100 cells), use explicit minimum die area
+# For larger designs, let OpenROAD auto-size from utilization
+initialize_floorplan -utilization 40 -aspect_ratio 1 -site unithd
 
-# Global placement
-global_placement -timing_driven
+# Define tracks for Sky130
+make_tracks li1 -x_offset 0.23 -x_pitch 0.46 -y_offset 0.17 -y_pitch 0.34
+make_tracks met1 -x_offset 0.17 -x_pitch 0.34 -y_offset 0.17 -y_pitch 0.34
+make_tracks met2 -x_offset 0.23 -x_pitch 0.46 -y_offset 0.23 -y_pitch 0.46
+make_tracks met3 -x_offset 0.34 -x_pitch 0.68 -y_offset 0.34 -y_pitch 0.68
+make_tracks met4 -x_offset 0.46 -x_pitch 0.92 -y_offset 0.46 -y_pitch 0.92
+make_tracks met5 -x_offset 1.70 -x_pitch 3.40 -y_offset 1.70 -y_pitch 3.40
 
 # IO placement
 place_pins -hor_layers met3 -ver_layers met2
 
+# Global placement
+global_placement -density 0.6
+
 # Detailed placement
 detailed_placement
+check_placement
 
-# Clock tree synthesis
-clock_tree_synthesis -buf_list {{CLKBUF_X1 CLKBUF_X2 CLKBUF_X4}}
+# Clock (ideal for now — CTS with Sky130 buffers is fragile in OpenROAD)
+create_clock -period {1000.0 / constraints.target_frequency_mhz:.2f} [get_ports clk]
 
 # Global routing
+set_global_routing_layer_adjustment met1 0.8
+set_global_routing_layer_adjustment met2 0.7
+set_routing_layers -signal met1-met5 -clock met3-met5
 global_route -guide_file route.guide
 
 # Detailed routing
-detailed_route -output_drc route_drc.rpt
+detailed_route -output_drc route_drc.rpt -bottom_routing_layer met1 -top_routing_layer met5
 
 # Final timing
 report_checks -path_delay max
 report_tns
 report_wns
+
+# Report area
+report_design_area
 
 # Write outputs
 write_verilog {top_module}_final.v
@@ -989,6 +1045,51 @@ puts "Flow complete"
 """
         return script
     
+    def _generate_gdsii(self, top_module: str) -> Optional[Path]:
+        """Generate GDSII from DEF using Magic with Sky130 cell GDS library."""
+        try:
+            pdk_root = "/pdk/sky130A"
+            
+            magic_script = f"""# Load Sky130 technology
+tech load {pdk_root}/libs.tech/magic/sky130A.tech
+cif istyle sky130(vendor)
+gds readonly true
+gds flatten false
+
+# Read standard cell GDS (real cell layouts)
+gds read {pdk_root}/libs.ref/sky130_fd_sc_hd/gds/sky130_fd_sc_hd.gds
+
+# Read LEF for placement info
+lef read {pdk_root}/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef
+
+# Read placed & routed DEF
+def read {top_module}.def
+load {top_module}
+
+# Write GDSII
+gds write {top_module}.gds
+puts "GDSII generation complete"
+quit -noprompt
+"""
+            self._write_file("def2gds.tcl", magic_script)
+            
+            stdout, stderr, rc = self._run_docker_command(
+                f"magic -dnull -noconsole def2gds.tcl 2>&1",
+                timeout=120
+            )
+            
+            gds_path = self.work_dir / f"{top_module}.gds"
+            if gds_path.exists() and gds_path.stat().st_size > 100:
+                logger.info(f"GDSII generated: {gds_path} ({gds_path.stat().st_size} bytes)")
+                return gds_path
+            else:
+                logger.warning(f"GDSII generation failed or empty")
+                return None
+                
+        except Exception as e:
+            logger.warning(f"GDSII generation error: {e}")
+            return None
+
     def _parse_flow_stages(
         self,
         result: PhysicalDesignResult,

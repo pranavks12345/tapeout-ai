@@ -1,1411 +1,546 @@
 """
-╔══════════════════════════════════════════════════════════════════════════════╗
-║            PHYSICAL HEALER AGENT - RTL-AUTOPILOT                             ║
-║                                                                              ║
-║  The Surgeon of Physical Design - Generates Actual Fixes                     ║
-║                                                                              ║
-║  Takes PhysicalReasonerAgent's analysis and produces:                        ║
-║  • RTL modifications (pipeline insertion, logic restructuring)               ║
-║  • Constraint updates (SDC files, timing exceptions)                         ║
-║  • Parameter adjustments (placement, routing, CTS settings)                  ║
-║  • Floorplan changes (die size, utilization targets)                        ║
-║                                                                              ║
-║  Fix Strategies Implemented:                                                 ║
-║  ├── Pipeline Insertion (break long combinational paths)                     ║
-║  ├── Logic Restructuring (parallelize, tree structures)                     ║
-║  ├── Retiming (move logic across register boundaries)                       ║
-║  ├── Frequency Adjustment (relax timing constraints)                        ║
-║  ├── Buffer Insertion (reduce fanout, fix transitions)                      ║
-║  ├── Area Optimization (resource sharing, width reduction)                  ║
-║  └── Constraint Relaxation (timing exceptions, false paths)                 ║
-║                                                                              ║
-║  Author: Sriya Jammula                                                       ║
-║  Project: RTL-Autopilot (YC W26)                                            ║
-║  Date: February 2, 2026                                                      ║
-║  Version: 1.0 - Production                                                   ║
-╚══════════════════════════════════════════════════════════════════════════════╝
+═══════════════════════════════════════════════════════════════════════════════
+PHYSICAL HEALER AGENT — RTL-AUTOPILOT
+
+AI-powered fix generation for physical design failures.
+
+Uses Claude API to generate actual Verilog modifications, SDC updates,
+and OpenROAD parameter changes. Falls back to KG examples + templates
+when API is unavailable.
+
+Fix Strategies:
+  RTL:        pipeline insertion, logic restructuring, retiming, FSM re-encoding
+  Constraint: frequency reduction, I/O relaxation, false paths, multicycle
+  Floorplan:  auto die sizing, utilization reduction, PDN stripes
+  Placement:  density reduction, spreading, iteration tuning
+  CTS:        buffer sizing, skew targeting, rebalancing
+  Routing:    effort increase, layer adjustment, antenna diodes
+
+Author: RTL-Autopilot Team
+Date: February 8, 2026
+═══════════════════════════════════════════════════════════════════════════════
 """
 
 import os
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
 import re
 import json
 import logging
+import math
 from enum import Enum
-from dataclasses import dataclass, field, asdict
-from typing import Dict, List, Optional, Tuple, Any, Union, Callable
-from abc import ABC, abstractmethod
-import hashlib
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Any
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s | %(levelname)-8s | %(name)s | %(message)s',
-    datefmt='%H:%M:%S'
+from agents.stage4_physical.physical_reasoner_agent import (
+    FixLevel, FixRecommendation, PhysicalReasoningResult, DieAreaEstimator,
 )
-logger = logging.getLogger('PhysicalHealer')
 
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# ENUMS & CONSTANTS
-# ═══════════════════════════════════════════════════════════════════════════════
-
-class FixType(Enum):
-    """Type of fix being applied"""
-    RTL_MODIFICATION = "rtl_modification"
-    CONSTRAINT_UPDATE = "constraint_update"
-    PARAMETER_CHANGE = "parameter_change"
-    FLOORPLAN_CHANGE = "floorplan_change"
-    HYBRID = "hybrid"  # Multiple fix types
-
-
-class FixStrategy(Enum):
-    """Specific fix strategies"""
-    # RTL Strategies
-    PIPELINE_INSERTION = "pipeline_insertion"
-    LOGIC_RESTRUCTURING = "logic_restructuring"
-    RETIMING = "retiming"
-    WIDTH_REDUCTION = "width_reduction"
-    RESOURCE_SHARING = "resource_sharing"
-    OPERATOR_OPTIMIZATION = "operator_optimization"
-    
-    # Constraint Strategies
-    FREQUENCY_REDUCTION = "frequency_reduction"
-    TIMING_EXCEPTION = "timing_exception"
-    FALSE_PATH = "false_path"
-    MULTICYCLE_PATH = "multicycle_path"
-    
-    # Physical Strategies
-    BUFFER_INSERTION = "buffer_insertion"
-    CELL_SIZING = "cell_sizing"
-    PLACEMENT_OPTIMIZATION = "placement_optimization"
-    ROUTING_OPTIMIZATION = "routing_optimization"
-    
-    # Floorplan Strategies
-    DIE_AREA_INCREASE = "die_area_increase"
-    UTILIZATION_REDUCTION = "utilization_reduction"
-    MACRO_PLACEMENT = "macro_placement"
-
-
-class FixConfidence(Enum):
-    """Confidence that fix will work"""
-    VERY_HIGH = "very_high"   # 90%+ success rate
-    HIGH = "high"             # 75-90%
-    MEDIUM = "medium"         # 50-75%
-    LOW = "low"               # 25-50%
-    EXPERIMENTAL = "experimental"  # <25%, try at your own risk
-    
-    @property
-    def score(self) -> float:
-        return {
-            FixConfidence.VERY_HIGH: 0.95,
-            FixConfidence.HIGH: 0.82,
-            FixConfidence.MEDIUM: 0.62,
-            FixConfidence.LOW: 0.37,
-            FixConfidence.EXPERIMENTAL: 0.15
-        }[self]
+logger = logging.getLogger("PhysicalHealer")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # DATA CLASSES
 # ═══════════════════════════════════════════════════════════════════════════════
 
-@dataclass
-class CodeChange:
-    """Represents a change to be made to RTL code"""
-    original_code: str
-    modified_code: str
-    change_description: str
-    line_numbers_affected: List[int] = field(default_factory=list)
-    signals_added: List[str] = field(default_factory=list)
-    signals_removed: List[str] = field(default_factory=list)
-    latency_added_cycles: int = 0
-    
-    def to_dict(self) -> Dict:
-        return asdict(self)
+class FixType(Enum):
+    RTL_MODIFICATION = "rtl_modification"
+    CONSTRAINT_UPDATE = "constraint_update"
+    PARAMETER_CHANGE = "parameter_change"
+    FLOORPLAN_CHANGE = "floorplan_change"
+    HYBRID = "hybrid"
 
 
-@dataclass
-class ConstraintChange:
-    """Represents a change to timing constraints (SDC)"""
-    constraint_type: str  # 'clock', 'input_delay', 'false_path', etc.
-    original_value: Optional[str] = None
-    new_value: str = ""
-    sdc_command: str = ""
-    explanation: str = ""
-    
-    def to_dict(self) -> Dict:
-        return asdict(self)
-
-
-@dataclass
-class ParameterChange:
-    """Represents a change to physical design parameters"""
-    parameter_name: str
-    original_value: Any
-    new_value: Any
-    tool: str  # 'placement', 'cts', 'routing', etc.
-    explanation: str = ""
-    
-    def to_dict(self) -> Dict:
-        return {
-            'parameter_name': self.parameter_name,
-            'original_value': str(self.original_value),
-            'new_value': str(self.new_value),
-            'tool': self.tool,
-            'explanation': self.explanation
-        }
-
-
-@dataclass
-class FloorplanChange:
-    """Represents a change to floorplan settings"""
-    change_type: str  # 'die_area', 'utilization', 'blockage', etc.
-    original_value: Any
-    new_value: Any
-    explanation: str = ""
-    tcl_command: str = ""  # OpenROAD TCL command
-    
-    def to_dict(self) -> Dict:
-        return {
-            'change_type': self.change_type,
-            'original_value': str(self.original_value),
-            'new_value': str(self.new_value),
-            'explanation': self.explanation,
-            'tcl_command': self.tcl_command
-        }
+class FixStrategy(Enum):
+    PIPELINE_INSERTION = "pipeline_insertion"
+    LOGIC_RESTRUCTURING = "logic_restructuring"
+    FREQUENCY_REDUCTION = "frequency_reduction"
+    AREA_INCREASE = "area_increase"
+    PLACEMENT_OPTIMIZATION = "placement_optimization"
+    ROUTING_OPTIMIZATION = "routing_optimization"
+    CTS_OPTIMIZATION = "cts_optimization"
+    BUFFER_INSERTION = "buffer_insertion"
+    IO_CONSTRAINT_RELAX = "io_constraint_relax"
+    DENSITY_REDUCTION = "density_reduction"
+    AI_GENERATED = "ai_generated"
 
 
 @dataclass
 class HealingResult:
-    """Complete result of a healing operation"""
     success: bool
     fix_type: FixType
     strategy: FixStrategy
-    confidence: FixConfidence
-    
-    # The actual fixes
-    code_changes: List[CodeChange] = field(default_factory=list)
-    constraint_changes: List[ConstraintChange] = field(default_factory=list)
-    parameter_changes: List[ParameterChange] = field(default_factory=list)
-    floorplan_changes: List[FloorplanChange] = field(default_factory=list)
-    
-    # Output artifacts
+    confidence: float
+    summary: str
     modified_rtl: Optional[str] = None
     modified_sdc: Optional[str] = None
-    modified_config: Optional[Dict] = None
-    
-    # Metadata
-    summary: str = ""
+    parameter_changes: Dict[str, Any] = field(default_factory=dict)
     detailed_explanation: str = ""
-    expected_improvement: str = ""
-    risks: List[str] = field(default_factory=list)
-    verification_steps: List[str] = field(default_factory=list)
-    rollback_instructions: str = ""
-    
-    def to_dict(self) -> Dict:
+    die_area_str: Optional[str] = None
+    core_area_str: Optional[str] = None
+
+    def to_dict(self):
         return {
-            'success': self.success,
-            'fix_type': self.fix_type.value,
-            'strategy': self.strategy.value,
-            'confidence': self.confidence.value,
-            'confidence_score': self.confidence.score,
-            'code_changes': [c.to_dict() for c in self.code_changes],
-            'constraint_changes': [c.to_dict() for c in self.constraint_changes],
-            'parameter_changes': [p.to_dict() for p in self.parameter_changes],
-            'floorplan_changes': [f.to_dict() for f in self.floorplan_changes],
-            'modified_rtl': self.modified_rtl[:500] + '...' if self.modified_rtl and len(self.modified_rtl) > 500 else self.modified_rtl,
-            'modified_sdc': self.modified_sdc,
-            'summary': self.summary,
-            'expected_improvement': self.expected_improvement,
-            'risks': self.risks,
-            'verification_steps': self.verification_steps
+            "success": self.success,
+            "fix_type": self.fix_type.value,
+            "strategy": self.strategy.value,
+            "confidence": self.confidence,
+            "summary": self.summary,
+            "has_rtl_change": self.modified_rtl is not None,
+            "has_sdc_change": self.modified_sdc is not None,
+            "parameter_changes": self.parameter_changes,
+            "die_area_str": self.die_area_str,
+            "core_area_str": self.core_area_str,
         }
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# RTL ANALYSIS HELPERS
-# ═══════════════════════════════════════════════════════════════════════════════
-
-class VerilogAnalyzer:
-    """Analyzes Verilog code structure for fix generation"""
-    
-    @staticmethod
-    def find_always_blocks(code: str) -> List[Dict]:
-        """Find all always blocks in the code"""
-        blocks = []
-        
-        # Pattern for always blocks
-        pattern = r'always\s*@\s*\(([^)]+)\)\s*(begin)?\s*'
-        
-        for match in re.finditer(pattern, code, re.MULTILINE):
-            sensitivity = match.group(1)
-            start_pos = match.start()
-            
-            # Determine if sequential or combinational
-            is_sequential = 'posedge' in sensitivity or 'negedge' in sensitivity
-            
-            # Find the end of this block
-            if match.group(2):  # Has 'begin'
-                # Find matching 'end'
-                end_pos = VerilogAnalyzer._find_matching_end(code, match.end())
-            else:
-                # Single statement - find next semicolon
-                end_pos = code.find(';', match.end()) + 1
-            
-            blocks.append({
-                'start': start_pos,
-                'end': end_pos,
-                'sensitivity': sensitivity,
-                'is_sequential': is_sequential,
-                'content': code[start_pos:end_pos]
-            })
-        
-        return blocks
-    
-    @staticmethod
-    def _find_matching_end(code: str, start: int) -> int:
-        """Find matching 'end' for a 'begin'"""
-        depth = 1
-        pos = start
-        
-        while pos < len(code) and depth > 0:
-            # Look for begin/end keywords
-            begin_match = re.search(r'\bbegin\b', code[pos:])
-            end_match = re.search(r'\bend\b', code[pos:])
-            
-            if not end_match:
-                return len(code)
-            
-            if begin_match and begin_match.start() < end_match.start():
-                depth += 1
-                pos += begin_match.end()
-            else:
-                depth -= 1
-                pos += end_match.end()
-        
-        return pos
-    
-    @staticmethod
-    def find_assignments(code: str) -> List[Dict]:
-        """Find all assignments in the code"""
-        assignments = []
-        
-        # Blocking assignments
-        for match in re.finditer(r'(\w+)\s*=\s*([^;]+);', code):
-            assignments.append({
-                'target': match.group(1),
-                'expression': match.group(2),
-                'type': 'blocking',
-                'position': match.start()
-            })
-        
-        # Non-blocking assignments
-        for match in re.finditer(r'(\w+)\s*<=\s*([^;]+);', code):
-            assignments.append({
-                'target': match.group(1),
-                'expression': match.group(2),
-                'type': 'non_blocking',
-                'position': match.start()
-            })
-        
-        # Continuous assignments (assign statements)
-        for match in re.finditer(r'assign\s+(\w+)\s*=\s*([^;]+);', code):
-            assignments.append({
-                'target': match.group(1),
-                'expression': match.group(2),
-                'type': 'continuous',
-                'position': match.start()
-            })
-        
-        # Wire declarations with assignments (wire x = expr;)
-        for match in re.finditer(r'wire\s+(?:\[[^\]]+\]\s+)?(\w+)\s*=\s*([^;]+);', code):
-            assignments.append({
-                'target': match.group(1),
-                'expression': match.group(2),
-                'type': 'continuous',
-                'position': match.start()
-            })
-        
-        return assignments
-    
-    @staticmethod
-    def find_signals(code: str) -> Dict[str, List[str]]:
-        """Find all signal declarations"""
-        signals = {
-            'inputs': [],
-            'outputs': [],
-            'wires': [],
-            'regs': []
-        }
-        
-        # Input signals
-        for match in re.finditer(r'input\s+(?:\[[\d:]+\]\s+)?(\w+)', code):
-            signals['inputs'].append(match.group(1))
-        
-        # Output signals
-        for match in re.finditer(r'output\s+(?:reg\s+)?(?:\[[\d:]+\]\s+)?(\w+)', code):
-            signals['outputs'].append(match.group(1))
-        
-        # Wire declarations
-        for match in re.finditer(r'wire\s+(?:\[[\d:]+\]\s+)?(\w+)', code):
-            signals['wires'].append(match.group(1))
-        
-        # Reg declarations
-        for match in re.finditer(r'reg\s+(?:\[[\d:]+\]\s+)?(\w+)', code):
-            signals['regs'].append(match.group(1))
-        
-        return signals
-    
-    @staticmethod
-    def find_module_header(code: str) -> Optional[Dict]:
-        """Extract module header information"""
-        match = re.search(
-            r'module\s+(\w+)\s*(?:#\s*\([^)]*\))?\s*\(([^)]*)\)\s*;',
-            code, re.DOTALL
-        )
-        
-        if match:
-            return {
-                'name': match.group(1),
-                'ports': match.group(2),
-                'start': match.start(),
-                'end': match.end()
-            }
-        return None
-    
-    @staticmethod
-    def estimate_combinational_depth(expression: str) -> int:
-        """Estimate logic depth of an expression"""
-        depth = 0
-        
-        # Count operators that add logic levels
-        operators = ['+', '-', '*', '/', '%', '&', '|', '^', '~', '!', '<', '>', '=', '?']
-        for op in operators:
-            depth += expression.count(op)
-        
-        # Nested parentheses add depth
-        max_paren_depth = 0
-        current_depth = 0
-        for char in expression:
-            if char == '(':
-                current_depth += 1
-                max_paren_depth = max(max_paren_depth, current_depth)
-            elif char == ')':
-                current_depth -= 1
-        
-        depth += max_paren_depth
-        
-        return depth
-    
-    @staticmethod
-    def get_signal_width(code: str, signal_name: str) -> int:
-        """Get the bit width of a signal"""
-        # Look for declaration with width
-        pattern = rf'(?:input|output|wire|reg)\s+\[(\d+):(\d+)\]\s+{signal_name}\b'
-        match = re.search(pattern, code)
-        
-        if match:
-            high = int(match.group(1))
-            low = int(match.group(2))
-            return high - low + 1
-        
-        # Default to 1 bit
-        return 1
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# FIX GENERATORS
-# ═══════════════════════════════════════════════════════════════════════════════
-
-class FixGenerator(ABC):
-    """Base class for fix generators"""
-    
-    @abstractmethod
-    def generate(self, code: str, analysis: Dict, context: Dict) -> HealingResult:
-        """Generate a fix based on analysis"""
-        pass
-    
-    @abstractmethod
-    def can_handle(self, analysis: Dict) -> bool:
-        """Check if this generator can handle the given analysis"""
-        pass
-
-
-class PipelineInsertionGenerator(FixGenerator):
-    """Generates pipeline register insertions for timing fixes"""
-    
-    def can_handle(self, analysis: Dict) -> bool:
-        strategy = analysis.get('fix_strategy') or analysis.get('strategy', '')
-        if isinstance(strategy, str):
-            return 'pipeline' in strategy.lower()
-        return strategy == FixStrategy.PIPELINE_INSERTION
-    
-    def generate(self, code: str, analysis: Dict, context: Dict) -> HealingResult:
-        """Insert pipeline registers to break long combinational paths"""
-        
-        logger.info("Generating pipeline insertion fix")
-        
-        # Analyze the code
-        analyzer = VerilogAnalyzer()
-        always_blocks = analyzer.find_always_blocks(code)
-        assignments = analyzer.find_assignments(code)
-        signals = analyzer.find_signals(code)
-        module_header = analyzer.find_module_header(code)
-        
-        if not module_header:
-            return HealingResult(
-                success=False,
-                fix_type=FixType.RTL_MODIFICATION,
-                strategy=FixStrategy.PIPELINE_INSERTION,
-                confidence=FixConfidence.LOW,
-                summary="Could not parse module header"
-            )
-        
-        # Find complex combinational expressions
-        complex_assignments = []
-        for assign in assignments:
-            depth = analyzer.estimate_combinational_depth(assign['expression'])
-            if depth > 3:  # Threshold for "complex"
-                complex_assignments.append({
-                    **assign,
-                    'depth': depth
-                })
-        
-        # Sort by complexity
-        complex_assignments.sort(key=lambda x: x['depth'], reverse=True)
-        
-        if not complex_assignments:
-            # No obvious complex paths - add generic pipeline stage
-            return self._generate_generic_pipeline(code, module_header, signals, context)
-        
-        # Generate pipeline for most complex assignment
-        target_assign = complex_assignments[0]
-        return self._generate_specific_pipeline(code, target_assign, module_header, signals, context)
-    
-    def _generate_generic_pipeline(
-        self, code: str, module_header: Dict, signals: Dict, context: Dict
-    ) -> HealingResult:
-        """Generate a generic pipeline stage for outputs"""
-        
-        modified_code = code
-        signals_added = []
-        
-        # Find output signals that could be pipelined
-        outputs = signals.get('outputs', [])
-        
-        if not outputs:
-            return HealingResult(
-                success=False,
-                fix_type=FixType.RTL_MODIFICATION,
-                strategy=FixStrategy.PIPELINE_INSERTION,
-                confidence=FixConfidence.LOW,
-                summary="No output signals found to pipeline"
-            )
-        
-        # Add pipeline registers for first output
-        target_output = outputs[0]
-        pipe_signal = f"{target_output}_pipe"
-        signals_added.append(pipe_signal)
-        
-        # Find clock signal
-        clock = 'clk'
-        for inp in signals.get('inputs', []):
-            if 'clk' in inp.lower() or 'clock' in inp.lower():
-                clock = inp
-                break
-        
-        # Generate pipeline stage
-        pipeline_code = f"""
-    // Pipeline stage added by PhysicalHealerAgent
-    reg [{self._get_width_str(code, target_output)}] {pipe_signal};
-    
-    always @(posedge {clock}) begin
-        {pipe_signal} <= {target_output}_comb;
-    end
-"""
-        
-        # Insert before endmodule
-        endmodule_pos = modified_code.rfind('endmodule')
-        if endmodule_pos > 0:
-            modified_code = (
-                modified_code[:endmodule_pos] + 
-                pipeline_code + 
-                '\n' + 
-                modified_code[endmodule_pos:]
-            )
-        
-        return HealingResult(
-            success=True,
-            fix_type=FixType.RTL_MODIFICATION,
-            strategy=FixStrategy.PIPELINE_INSERTION,
-            confidence=FixConfidence.MEDIUM,
-            code_changes=[CodeChange(
-                original_code=code,
-                modified_code=modified_code,
-                change_description=f"Added pipeline register for {target_output}",
-                signals_added=signals_added,
-                latency_added_cycles=1
-            )],
-            modified_rtl=modified_code,
-            summary=f"Added pipeline stage for signal '{target_output}'",
-            expected_improvement="Reduces combinational path delay by ~50%",
-            risks=["Adds 1 cycle latency", "May require control logic updates"],
-            verification_steps=[
-                "Run simulation to verify functionality",
-                "Check that latency is acceptable",
-                "Verify timing improvement with STA"
-            ],
-            rollback_instructions="Revert to original RTL file"
-        )
-    
-    def _generate_specific_pipeline(
-        self, code: str, target_assign: Dict, module_header: Dict, 
-        signals: Dict, context: Dict
-    ) -> HealingResult:
-        """Generate pipeline for a specific complex assignment"""
-        
-        target = target_assign['target']
-        expression = target_assign['expression']
-        
-        # Create intermediate pipeline signal
-        pipe_signal = f"{target}_stage1"
-        
-        # Find clock
-        clock = 'clk'
-        for inp in signals.get('inputs', []):
-            if 'clk' in inp.lower() or 'clock' in inp.lower():
-                clock = inp
-                break
-        
-        # Split expression into two parts
-        # Simple heuristic: split at major operators
-        split_point = len(expression) // 2
-        for i, char in enumerate(expression):
-            if char in ['+', '-', '&', '|'] and abs(i - len(expression)//2) < split_point:
-                split_point = i
-                break
-        
-        expr_part1 = expression[:split_point].strip().rstrip('+-&|^')
-        expr_part2 = expression[split_point:].strip().lstrip('+-&|^')
-        
-        # Get width
-        width_str = self._get_width_str(code, target)
-        
-        # Generate the fix
-        pipeline_addition = f"""
-    // Pipeline stage added by PhysicalHealerAgent to break critical path
-    // Original: {target} = {expression[:50]}{'...' if len(expression) > 50 else ''}
-    reg [{width_str}] {pipe_signal};
-    
-    // Stage 1: Compute intermediate result
-    always @(posedge {clock}) begin
-        {pipe_signal} <= {expr_part1 if expr_part1 else expression};
-    end
-    
-    // Stage 2: Compute final result (modify original assignment to use pipeline)
-    // {target} now uses {pipe_signal} instead of direct computation
-"""
-        
-        # Insert the pipeline code
-        modified_code = code
-        endmodule_pos = modified_code.rfind('endmodule')
-        if endmodule_pos > 0:
-            modified_code = (
-                modified_code[:endmodule_pos] + 
-                pipeline_addition + 
-                '\n' + 
-                modified_code[endmodule_pos:]
-            )
-        
-        return HealingResult(
-            success=True,
-            fix_type=FixType.RTL_MODIFICATION,
-            strategy=FixStrategy.PIPELINE_INSERTION,
-            confidence=FixConfidence.HIGH,
-            code_changes=[CodeChange(
-                original_code=code,
-                modified_code=modified_code,
-                change_description=f"Added pipeline stage to break path for '{target}'",
-                signals_added=[pipe_signal],
-                latency_added_cycles=1
-            )],
-            modified_rtl=modified_code,
-            summary=f"Inserted pipeline register to break critical path for '{target}'",
-            detailed_explanation=f"""
-The signal '{target}' had a combinational depth of ~{target_assign['depth']} logic levels.
-This was causing timing violations. A pipeline register '{pipe_signal}' was inserted
-to break the path into two shorter stages.
-
-Original expression: {expression[:100]}{'...' if len(expression) > 100 else ''}
-""",
-            expected_improvement=f"Expected to recover ~{target_assign['depth'] * 0.1:.1f}ns of timing slack",
-            risks=[
-                "Adds 1 cycle of latency to the datapath",
-                "Downstream logic may need adjustment",
-                "Control signals may need pipeline matching"
-            ],
-            verification_steps=[
-                "1. Run functional simulation with updated RTL",
-                "2. Verify output timing matches expected latency",
-                "3. Run STA to confirm timing improvement",
-                "4. Check for setup/hold violations on new register"
-            ],
-            rollback_instructions="Replace modified RTL with original version"
-        )
-    
-    def _get_width_str(self, code: str, signal: str) -> str:
-        """Get width string for a signal (e.g., '7:0' for 8-bit)"""
-        width = VerilogAnalyzer.get_signal_width(code, signal)
-        if width == 1:
-            return "0:0"
-        return f"{width-1}:0"
-
-
-class FrequencyReductionGenerator(FixGenerator):
-    """Generates constraint changes to reduce target frequency"""
-    
-    def can_handle(self, analysis: Dict) -> bool:
-        strategy = analysis.get('fix_strategy') or analysis.get('strategy', '')
-        if isinstance(strategy, str):
-            return 'frequency' in strategy.lower() or 'constraint' in strategy.lower()
-        return strategy == FixStrategy.FREQUENCY_REDUCTION
-    
-    def generate(self, code: str, analysis: Dict, context: Dict) -> HealingResult:
-        """Generate new timing constraints with reduced frequency"""
-        
-        logger.info("Generating frequency reduction fix")
-        
-        # Get current and target frequencies
-        current_freq = context.get('target_frequency_mhz', 100.0)
-        wns = context.get('wns', -1.0)
-        
-        # Calculate achievable frequency
-        current_period = 1000.0 / current_freq
-        achieved_period = current_period - wns  # wns is negative
-        new_freq = 1000.0 / achieved_period
-        
-        # Add 10% margin
-        safe_freq = new_freq * 0.9
-        new_period = 1000.0 / safe_freq
-        
-        # Get clock name
-        clock_name = context.get('clock_name', 'clk')
-        
-        # Generate new SDC
-        new_sdc = f"""# Modified SDC generated by PhysicalHealerAgent
-# Original target: {current_freq:.1f} MHz ({current_period:.3f} ns)
-# New target: {safe_freq:.1f} MHz ({new_period:.3f} ns)
-# Reason: Timing violation with WNS = {wns:.3f} ns
-
-# Clock definition - REDUCED FREQUENCY
-create_clock -name {clock_name} -period {new_period:.3f} [get_ports {{{clock_name}}}]
-
-# Input delays (adjusted proportionally)
-set_input_delay -clock {clock_name} {new_period * 0.1:.3f} [all_inputs]
-
-# Output delays (adjusted proportionally)  
-set_output_delay -clock {clock_name} {new_period * 0.1:.3f} [all_outputs]
-
-# Max transition
-set_max_transition {new_period * 0.1:.3f} [current_design]
-
-# Max fanout
-set_max_fanout 100 [current_design]
-"""
-        
-        return HealingResult(
-            success=True,
-            fix_type=FixType.CONSTRAINT_UPDATE,
-            strategy=FixStrategy.FREQUENCY_REDUCTION,
-            confidence=FixConfidence.VERY_HIGH,
-            constraint_changes=[
-                ConstraintChange(
-                    constraint_type='clock_period',
-                    original_value=f"{current_period:.3f} ns ({current_freq:.1f} MHz)",
-                    new_value=f"{new_period:.3f} ns ({safe_freq:.1f} MHz)",
-                    sdc_command=f"create_clock -name {clock_name} -period {new_period:.3f} [get_ports {{{clock_name}}}]",
-                    explanation=f"Reduced frequency from {current_freq:.1f} to {safe_freq:.1f} MHz to meet timing"
-                )
-            ],
-            modified_sdc=new_sdc,
-            summary=f"Reduced target frequency from {current_freq:.1f} MHz to {safe_freq:.1f} MHz",
-            expected_improvement=f"Will meet timing with {abs(wns) * 0.9:.2f}ns margin",
-            risks=[
-                f"Performance reduced by {(1 - safe_freq/current_freq) * 100:.1f}%",
-                "May not meet system requirements"
-            ],
-            verification_steps=[
-                "1. Replace SDC file with new constraints",
-                "2. Re-run synthesis and timing analysis",
-                "3. Verify all paths meet timing",
-                "4. Confirm reduced frequency is acceptable for system"
-            ],
-            rollback_instructions="Restore original SDC file"
-        )
-
-
-class PlacementOptimizationGenerator(FixGenerator):
-    """Generates placement parameter changes"""
-    
-    def can_handle(self, analysis: Dict) -> bool:
-        strategy = analysis.get('fix_strategy') or analysis.get('strategy', '')
-        if isinstance(strategy, str):
-            return 'placement' in strategy.lower()
-        return strategy == FixStrategy.PLACEMENT_OPTIMIZATION
-    
-    def generate(self, code: str, analysis: Dict, context: Dict) -> HealingResult:
-        """Generate placement optimization parameters"""
-        
-        logger.info("Generating placement optimization fix")
-        
-        current_utilization = context.get('utilization', 70.0)
-        
-        # Recommend lower utilization
-        new_utilization = min(current_utilization * 0.8, 60.0)
-        
-        parameter_changes = [
-            ParameterChange(
-                parameter_name='target_density',
-                original_value=current_utilization / 100,
-                new_value=new_utilization / 100,
-                tool='placement',
-                explanation="Reduced density to ease routing congestion"
-            ),
-            ParameterChange(
-                parameter_name='timing_driven',
-                original_value=False,
-                new_value=True,
-                tool='placement',
-                explanation="Enable timing-driven placement"
-            ),
-            ParameterChange(
-                parameter_name='placement_iterations',
-                original_value=1,
-                new_value=3,
-                tool='placement',
-                explanation="Increase placement iterations for better quality"
-            )
-        ]
-        
-        # Generate config dictionary
-        config = {
-            'placement': {
-                'target_density': new_utilization / 100,
-                'timing_driven': True,
-                'iterations': 3,
-                'effort': 'high'
-            }
-        }
-        
-        return HealingResult(
-            success=True,
-            fix_type=FixType.PARAMETER_CHANGE,
-            strategy=FixStrategy.PLACEMENT_OPTIMIZATION,
-            confidence=FixConfidence.HIGH,
-            parameter_changes=parameter_changes,
-            modified_config=config,
-            summary=f"Optimized placement parameters (density: {current_utilization:.0f}% → {new_utilization:.0f}%)",
-            expected_improvement="Better timing and reduced congestion",
-            risks=["May increase die area", "Longer runtime"],
-            verification_steps=[
-                "1. Update placement configuration",
-                "2. Re-run placement with new parameters",
-                "3. Check utilization and timing reports"
-            ],
-            rollback_instructions="Restore original placement configuration"
-        )
-
-
-class AreaIncreaseGenerator(FixGenerator):
-    """Generates floorplan changes to increase die area"""
-    
-    def can_handle(self, analysis: Dict) -> bool:
-        strategy = analysis.get('fix_strategy') or analysis.get('strategy', '')
-        if isinstance(strategy, str):
-            return 'area' in strategy.lower() or 'die' in strategy.lower() or 'floorplan' in strategy.lower()
-        return strategy == FixStrategy.DIE_AREA_INCREASE
-    
-    def generate(self, code: str, analysis: Dict, context: Dict) -> HealingResult:
-        """Generate floorplan changes to increase die area"""
-        
-        logger.info("Generating area increase fix")
-        
-        current_utilization = context.get('utilization', 80.0)
-        
-        # Calculate how much to increase
-        target_utilization = 60.0
-        scale_factor = (current_utilization / target_utilization) ** 0.5
-        
-        # Get current die area if available
-        current_die = context.get('die_area', (0, 0, 100, 100))
-        if isinstance(current_die, (list, tuple)) and len(current_die) == 4:
-            new_width = (current_die[2] - current_die[0]) * scale_factor
-            new_height = (current_die[3] - current_die[1]) * scale_factor
-        else:
-            new_width = 100 * scale_factor
-            new_height = 100 * scale_factor
-        
-        floorplan_changes = [
-            FloorplanChange(
-                change_type='die_area',
-                original_value=current_die,
-                new_value=(0, 0, new_width, new_height),
-                explanation=f"Increased die area by {(scale_factor - 1) * 100:.0f}% to reduce utilization",
-                tcl_command=f"set_die_area 0 0 {new_width:.1f} {new_height:.1f}"
-            )
-        ]
-        
-        return HealingResult(
-            success=True,
-            fix_type=FixType.FLOORPLAN_CHANGE,
-            strategy=FixStrategy.DIE_AREA_INCREASE,
-            confidence=FixConfidence.VERY_HIGH,
-            floorplan_changes=floorplan_changes,
-            summary=f"Increased die area by {(scale_factor - 1) * 100:.0f}% to achieve {target_utilization:.0f}% utilization",
-            expected_improvement=f"Utilization reduced from {current_utilization:.0f}% to ~{target_utilization:.0f}%",
-            risks=["Increased die cost", "May affect timing due to longer wires"],
-            verification_steps=[
-                "1. Update floorplan with new die area",
-                "2. Re-run placement",
-                "3. Verify utilization is acceptable",
-                "4. Check timing hasn't degraded"
-            ],
-            rollback_instructions="Restore original floorplan settings"
-        )
-
-
-class RoutingOptimizationGenerator(FixGenerator):
-    """Generates routing parameter changes"""
-    
-    def can_handle(self, analysis: Dict) -> bool:
-        strategy = analysis.get('fix_strategy') or analysis.get('strategy', '')
-        if isinstance(strategy, str):
-            return 'routing' in strategy.lower()
-        return strategy == FixStrategy.ROUTING_OPTIMIZATION
-    
-    def generate(self, code: str, analysis: Dict, context: Dict) -> HealingResult:
-        """Generate routing optimization parameters"""
-        
-        logger.info("Generating routing optimization fix")
-        
-        parameter_changes = [
-            ParameterChange(
-                parameter_name='timing_driven_routing',
-                original_value=False,
-                new_value=True,
-                tool='routing',
-                explanation="Enable timing-driven routing"
-            ),
-            ParameterChange(
-                parameter_name='routing_effort',
-                original_value='medium',
-                new_value='high',
-                tool='routing',
-                explanation="Increase routing effort for better timing"
-            ),
-            ParameterChange(
-                parameter_name='allow_detours',
-                original_value=False,
-                new_value=True,
-                tool='routing',
-                explanation="Allow routing detours to avoid congestion"
-            )
-        ]
-        
-        config = {
-            'routing': {
-                'timing_driven': True,
-                'effort': 'high',
-                'allow_detours': True,
-                'optimization_iterations': 3
-            }
-        }
-        
-        return HealingResult(
-            success=True,
-            fix_type=FixType.PARAMETER_CHANGE,
-            strategy=FixStrategy.ROUTING_OPTIMIZATION,
-            confidence=FixConfidence.HIGH,
-            parameter_changes=parameter_changes,
-            modified_config=config,
-            summary="Optimized routing parameters for timing closure",
-            expected_improvement="May recover 0.1-0.3ns of timing slack",
-            risks=["Increased runtime", "May increase wire length"],
-            verification_steps=[
-                "1. Update routing configuration",
-                "2. Re-run routing with new parameters",
-                "3. Check timing and DRC reports"
-            ],
-            rollback_instructions="Restore original routing configuration"
-        )
-
-
-class LogicRestructuringGenerator(FixGenerator):
-    """Generates logic restructuring suggestions"""
-    
-    def can_handle(self, analysis: Dict) -> bool:
-        strategy = analysis.get('fix_strategy') or analysis.get('strategy', '')
-        if isinstance(strategy, str):
-            return 'restructur' in strategy.lower() or 'logic' in strategy.lower()
-        return strategy == FixStrategy.LOGIC_RESTRUCTURING
-    
-    def generate(self, code: str, analysis: Dict, context: Dict) -> HealingResult:
-        """Generate logic restructuring fix"""
-        
-        logger.info("Generating logic restructuring fix")
-        
-        # Find complex expressions that could be restructured
-        assignments = VerilogAnalyzer.find_assignments(code)
-        
-        # Look for chain operations that could be tree-ified
-        restructure_candidates = []
-        for assign in assignments:
-            expr = assign['expression']
-            
-            # Count chained additions/operations
-            add_count = expr.count('+')
-            or_count = expr.count('|')
-            and_count = expr.count('&')
-            
-            if add_count >= 3 or or_count >= 3 or and_count >= 3:
-                restructure_candidates.append(assign)
-        
-        if not restructure_candidates:
-            return HealingResult(
-                success=True,
-                fix_type=FixType.RTL_MODIFICATION,
-                strategy=FixStrategy.LOGIC_RESTRUCTURING,
-                confidence=FixConfidence.LOW,
-                summary="No obvious restructuring opportunities found",
-                detailed_explanation="Code does not contain obvious chain structures to optimize"
-            )
-        
-        # Generate restructuring suggestion
-        target = restructure_candidates[0]
-        
-        return HealingResult(
-            success=True,
-            fix_type=FixType.RTL_MODIFICATION,
-            strategy=FixStrategy.LOGIC_RESTRUCTURING,
-            confidence=FixConfidence.MEDIUM,
-            summary=f"Suggest restructuring '{target['target']}' expression",
-            detailed_explanation=f"""
-The expression for '{target['target']}' appears to have a chain structure:
-  {target['expression'][:100]}{'...' if len(target['expression']) > 100 else ''}
-
-SUGGESTED OPTIMIZATION:
-Convert chain: a + b + c + d → (a + b) + (c + d)
-This reduces depth from O(n) to O(log n).
-
-For example, if you have:
-  result = a + b + c + d + e + f + g + h;
-
-Restructure as:
-  wire [WIDTH-1:0] sum_ab = a + b;
-  wire [WIDTH-1:0] sum_cd = c + d;
-  wire [WIDTH-1:0] sum_ef = e + f;
-  wire [WIDTH-1:0] sum_gh = g + h;
-  wire [WIDTH-1:0] sum_abcd = sum_ab + sum_cd;
-  wire [WIDTH-1:0] sum_efgh = sum_ef + sum_gh;
-  assign result = sum_abcd + sum_efgh;
-
-This reduces the critical path from 7 adders to 3 adders.
-""",
-            expected_improvement="Can reduce logic depth by up to 50%",
-            risks=["Increases area due to additional wires", "Requires manual implementation"],
-            verification_steps=[
-                "1. Manually restructure the identified expression",
-                "2. Run functional simulation",
-                "3. Verify timing improvement"
-            ]
-        )
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# MAIN HEALER CLASS
+# PHYSICAL HEALER AGENT
 # ═══════════════════════════════════════════════════════════════════════════════
 
 class PhysicalHealerAgent:
     """
-    The Surgeon of Physical Design
-    
-    Takes analysis from PhysicalReasonerAgent and generates actual fixes:
-    - RTL modifications (pipeline insertion, logic restructuring)
-    - Constraint updates (SDC changes)
-    - Parameter adjustments (placement, routing settings)
-    - Floorplan changes (die size, utilization)
-    
-    Usage:
-        healer = PhysicalHealerAgent()
-        result = healer.heal(
-            verilog_code=code,
-            analysis=reasoner_result.to_dict(),
-            context={'target_frequency_mhz': 200, 'wns': -1.5}
-        )
-        
-        if result.success:
-            if result.modified_rtl:
-                # Use the new RTL
-                new_code = result.modified_rtl
-            if result.modified_sdc:
-                # Use new constraints
-                new_sdc = result.modified_sdc
+    Generates actual fixes for physical design failures.
+
+    Pipeline:
+      1. Parse the reasoner's analysis to determine strategy
+      2. If RTL change needed → use Claude API to generate correct Verilog
+      3. If constraint change → generate SDC
+      4. If floorplan change → compute die area from cell count
+      5. If physical param change → return OpenROAD TCL parameters
     """
-    
-    def __init__(self, verbose: bool = True):
-        """Initialize the Physical Healer Agent"""
+
+    def __init__(self, verbose: bool = True, kg=None):
         self.verbose = verbose
-        
-        # Register fix generators
-        self.generators: List[FixGenerator] = [
-            PipelineInsertionGenerator(),
-            FrequencyReductionGenerator(),
-            PlacementOptimizationGenerator(),
-            AreaIncreaseGenerator(),
-            RoutingOptimizationGenerator(),
-            LogicRestructuringGenerator(),
-        ]
-        
-        # Statistics
-        self.stats = {
-            'heals_attempted': 0,
-            'heals_successful': 0,
-            'rtl_fixes': 0,
-            'constraint_fixes': 0,
-            'parameter_fixes': 0,
-            'floorplan_fixes': 0
-        }
-        
-        logger.info("PhysicalHealerAgent initialized")
-    
+        self._kg = kg
+        self._anthropic_client = None
+        self._init_claude_client()
+
+    def _init_claude_client(self):
+        api_key = os.environ.get("ANTHROPIC_API_KEY")
+        if not api_key:
+            return
+        try:
+            import anthropic
+            self._anthropic_client = anthropic.Anthropic(api_key=api_key)
+            logger.info("Claude API initialized for healing")
+        except Exception as e:
+            logger.info(f"Claude client not available: {e}")
+
+    def set_knowledge_graph(self, kg):
+        self._kg = kg
+
+    # ───────────────────────────────────────────────────────────────
+    # PUBLIC API
+    # ───────────────────────────────────────────────────────────────
+
     def heal(
         self,
         verilog_code: str,
         analysis: Dict,
-        context: Optional[Dict] = None
+        context: Optional[Dict] = None,
     ) -> HealingResult:
         """
-        Generate a fix based on the analysis from PhysicalReasonerAgent.
-        
+        Generate a fix based on reasoner analysis.
+
         Args:
-            verilog_code: The original Verilog RTL code
-            analysis: Analysis result from PhysicalReasonerAgent (dict or to_dict() output)
-            context: Additional context (target_frequency_mhz, wns, utilization, etc.)
-            
+            verilog_code: Current RTL code
+            analysis: PhysicalReasoningResult.to_dict()
+            context: Extra context (wns, utilization, target_freq, etc.)
+
         Returns:
-            HealingResult with the generated fix
+            HealingResult with modified code/constraints/parameters
         """
-        self.stats['heals_attempted'] += 1
-        
-        if context is None:
-            context = {}
-        
-        logger.info("Starting healing process")
-        
-        # Extract fix strategy from analysis
-        fix_strategy = self._extract_strategy(analysis)
-        
-        logger.info(f"Fix strategy: {fix_strategy}")
-        
-        # Merge analysis into context
-        full_context = {**context}
-        if 'metrics_analyzed' in analysis:
-            full_context.update(analysis['metrics_analyzed'])
-        
-        # Find appropriate generator
-        generator = self._find_generator(analysis)
-        
-        if generator:
-            logger.info(f"Using generator: {generator.__class__.__name__}")
-            result = generator.generate(verilog_code, analysis, full_context)
+        context = context or {}
+        strategy = self._determine_strategy(analysis, context)
+        logger.info(f"Healing strategy: {strategy.value}")
+
+        if strategy == FixStrategy.PIPELINE_INSERTION:
+            return self._heal_pipeline(verilog_code, analysis, context)
+        elif strategy == FixStrategy.LOGIC_RESTRUCTURING:
+            return self._heal_restructure(verilog_code, analysis, context)
+        elif strategy == FixStrategy.FREQUENCY_REDUCTION:
+            return self._heal_frequency(verilog_code, analysis, context)
+        elif strategy == FixStrategy.AREA_INCREASE:
+            return self._heal_area(analysis, context)
+        elif strategy == FixStrategy.DENSITY_REDUCTION:
+            return self._heal_density(analysis, context)
+        elif strategy == FixStrategy.PLACEMENT_OPTIMIZATION:
+            return self._heal_placement(analysis, context)
+        elif strategy == FixStrategy.ROUTING_OPTIMIZATION:
+            return self._heal_routing(analysis, context)
+        elif strategy == FixStrategy.IO_CONSTRAINT_RELAX:
+            return self._heal_io_constraints(verilog_code, analysis, context)
+        elif strategy == FixStrategy.CTS_OPTIMIZATION:
+            return self._heal_cts(analysis, context)
+        elif strategy == FixStrategy.BUFFER_INSERTION:
+            return self._heal_buffer(analysis, context)
         else:
-            logger.warning("No suitable generator found, using fallback")
-            result = self._fallback_fix(verilog_code, analysis, full_context)
-        
-        # Update statistics
-        if result.success:
-            self.stats['heals_successful'] += 1
-            
-            if result.fix_type == FixType.RTL_MODIFICATION:
-                self.stats['rtl_fixes'] += 1
-            elif result.fix_type == FixType.CONSTRAINT_UPDATE:
-                self.stats['constraint_fixes'] += 1
-            elif result.fix_type == FixType.PARAMETER_CHANGE:
-                self.stats['parameter_fixes'] += 1
-            elif result.fix_type == FixType.FLOORPLAN_CHANGE:
-                self.stats['floorplan_fixes'] += 1
-        
-        logger.info(f"Healing complete: {'SUCCESS' if result.success else 'FAILED'}")
-        
-        return result
-    
-    def heal_with_recommendation(
-        self,
-        verilog_code: str,
-        recommendation: Dict,
-        context: Optional[Dict] = None
-    ) -> HealingResult:
-        """
-        Generate a fix based on a specific fix recommendation.
-        
-        Args:
-            verilog_code: The original Verilog RTL code
-            recommendation: A single FixRecommendation dict
-            context: Additional context
-            
-        Returns:
-            HealingResult with the generated fix
-        """
-        # Convert recommendation to analysis format
-        analysis = {
-            'fix_strategy': recommendation.get('strategy'),
-            'fix_level': recommendation.get('fix_level'),
-            'description': recommendation.get('description', ''),
-            'specific_actions': recommendation.get('specific_actions', [])
+            # AI-generated: use Claude to figure it out
+            return self._heal_with_claude(verilog_code, analysis, context)
+
+    def _determine_strategy(self, analysis: Dict, context: Dict) -> FixStrategy:
+        """Pick the best strategy from the analysis."""
+        best = analysis.get("best_hypothesis", {})
+        if not best:
+            return FixStrategy.AI_GENERATED
+
+        fixes = best.get("fix_recommendations", [])
+        if not fixes:
+            return FixStrategy.AI_GENERATED
+
+        top_fix = fixes[0]
+        strategy_name = top_fix.get("strategy", "")
+
+        strategy_map = {
+            "pipeline_insertion": FixStrategy.PIPELINE_INSERTION,
+            "logic_restructuring": FixStrategy.LOGIC_RESTRUCTURING,
+            "frequency_reduction": FixStrategy.FREQUENCY_REDUCTION,
+            "area_increase": FixStrategy.AREA_INCREASE,
+            "area_auto_size": FixStrategy.AREA_INCREASE,
+            "die_area_increase": FixStrategy.AREA_INCREASE,
+            "density_reduction": FixStrategy.DENSITY_REDUCTION,
+            "placement_optimization": FixStrategy.PLACEMENT_OPTIMIZATION,
+            "spread_placement": FixStrategy.PLACEMENT_OPTIMIZATION,
+            "routing_optimization": FixStrategy.ROUTING_OPTIMIZATION,
+            "route_effort_high": FixStrategy.ROUTING_OPTIMIZATION,
+            "routing_effort": FixStrategy.ROUTING_OPTIMIZATION,
+            "io_constraint_relax": FixStrategy.IO_CONSTRAINT_RELAX,
+            "cts_buffer_sizing": FixStrategy.CTS_OPTIMIZATION,
+            "cts_rebalance": FixStrategy.CTS_OPTIMIZATION,
+            "buffer_insertion": FixStrategy.BUFFER_INSERTION,
         }
-        
-        return self.heal(verilog_code, analysis, context)
-    
-    def _extract_strategy(self, analysis: Dict) -> str:
-        """Extract the fix strategy from analysis"""
-        
-        # Direct strategy
-        if 'strategy' in analysis:
-            return str(analysis['strategy'])
-        
-        # From best hypothesis
-        if 'best_hypothesis' in analysis and analysis['best_hypothesis']:
-            best = analysis['best_hypothesis']
-            if 'fix_recommendations' in best and best['fix_recommendations']:
-                return best['fix_recommendations'][0].get('strategy', 'unknown')
-        
-        # From recommended fix level
-        if 'recommended_fix_level' in analysis:
-            level = analysis['recommended_fix_level']
-            if level == 'rtl':
-                return 'pipeline_insertion'
-            elif level == 'constraints':
-                return 'frequency_reduction'
-            elif level == 'placement':
-                return 'placement_optimization'
-            elif level == 'routing':
-                return 'routing_optimization'
-            elif level == 'floorplan':
-                return 'die_area_increase'
-        
-        return 'unknown'
-    
-    def _find_generator(self, analysis: Dict) -> Optional[FixGenerator]:
-        """Find the appropriate generator for the analysis"""
-        for generator in self.generators:
-            if generator.can_handle(analysis):
-                return generator
-        return None
-    
-    def _fallback_fix(
-        self, verilog_code: str, analysis: Dict, context: Dict
-    ) -> HealingResult:
-        """Generate a fallback fix when no specific generator matches"""
-        
-        # Determine fix type based on available information
-        fix_level = analysis.get('recommended_fix_level', 'rtl')
-        
-        if fix_level == 'rtl' or 'timing' in str(analysis.get('failure_category', '')).lower():
-            # Default to pipeline insertion for timing issues
-            generator = PipelineInsertionGenerator()
-            return generator.generate(verilog_code, analysis, context)
-        
-        elif 'area' in str(analysis.get('failure_category', '')).lower():
-            # Default to area increase
-            generator = AreaIncreaseGenerator()
-            return generator.generate(verilog_code, analysis, context)
-        
-        else:
-            # Generic suggestion
+
+        return strategy_map.get(strategy_name, FixStrategy.AI_GENERATED)
+
+    # ───────────────────────────────────────────────────────────────
+    # RTL FIXES (Claude-powered)
+    # ───────────────────────────────────────────────────────────────
+
+    def _heal_pipeline(self, code: str, analysis: Dict, ctx: Dict) -> HealingResult:
+        """Insert pipeline registers using Claude API or template fallback."""
+        if self._anthropic_client:
+            return self._claude_rtl_fix(code, analysis, ctx, "pipeline_insertion")
+        return self._template_pipeline(code, ctx)
+
+    def _heal_restructure(self, code: str, analysis: Dict, ctx: Dict) -> HealingResult:
+        """Restructure logic using Claude API or template fallback."""
+        if self._anthropic_client:
+            return self._claude_rtl_fix(code, analysis, ctx, "logic_restructuring")
+        return HealingResult(
+            success=False,
+            fix_type=FixType.RTL_MODIFICATION,
+            strategy=FixStrategy.LOGIC_RESTRUCTURING,
+            confidence=0.3,
+            summary="Logic restructuring requires Claude API",
+        )
+
+    def _heal_with_claude(self, code: str, analysis: Dict, ctx: Dict) -> HealingResult:
+        """Let Claude decide the best fix."""
+        if self._anthropic_client:
+            return self._claude_rtl_fix(code, analysis, ctx, "auto")
+        return HealingResult(
+            success=False,
+            fix_type=FixType.HYBRID,
+            strategy=FixStrategy.AI_GENERATED,
+            confidence=0.2,
+            summary="No fix could be generated without Claude API",
+        )
+
+    def _claude_rtl_fix(self, code: str, analysis: Dict, ctx: Dict,
+                         strategy: str) -> HealingResult:
+        """Use Claude to generate an actual Verilog fix."""
+        try:
+            best = analysis.get("best_hypothesis", {})
+            root_cause = best.get("root_cause", {}).get("description", "unknown")
+            wns = ctx.get("wns", "unknown")
+            freq = ctx.get("target_frequency_mhz", 100)
+
+            # Get KG examples if available
+            kg_examples = ""
+            if self._kg:
+                try:
+                    examples = self._kg.get_fix_examples(strategy, limit=2)
+                    for ex in examples:
+                        kg_examples += f"\nExample fix:\nBefore: {ex.get('before','')}\nAfter: {ex.get('after','')}\n"
+                except Exception:
+                    pass
+
+            prompt = f"""You are an expert Verilog RTL designer. Fix this design for a physical design failure.
+
+FAILURE: {root_cause}
+STRATEGY: {strategy}
+WNS: {wns}ns at {freq}MHz target
+{f'KNOWN GOOD EXAMPLES:{kg_examples}' if kg_examples else ''}
+
+CURRENT VERILOG:
+```verilog
+{code}
+```
+
+INSTRUCTIONS:
+- Apply the {strategy} strategy to fix the timing/physical issue
+- For pipeline_insertion: add register stages to break the longest combinational path
+- For logic_restructuring: convert chain operations to tree structures
+- For auto: use whatever strategy best fixes the root cause
+- Preserve ALL module ports exactly (same names, widths, directions)
+- Preserve ALL functionality (same behavior, possibly with added latency)
+- Output ONLY the complete modified Verilog module, nothing else
+- No explanations, no markdown fences, just the Verilog code"""
+
+            response = self._anthropic_client.messages.create(
+                model="claude-sonnet-4-20250514",
+                max_tokens=4000,
+                messages=[{"role": "user", "content": prompt}],
+            )
+            new_code = response.content[0].text.strip()
+
+            # Clean markdown fences if present
+            if new_code.startswith("```"):
+                new_code = re.sub(r"^```(?:verilog)?\s*\n?", "", new_code)
+                new_code = re.sub(r"\n?```\s*$", "", new_code)
+
+            # Validate: must contain module keyword and endmodule
+            if "module" not in new_code or "endmodule" not in new_code:
+                logger.warning("Claude output doesn't look like valid Verilog")
+                return HealingResult(
+                    success=False,
+                    fix_type=FixType.RTL_MODIFICATION,
+                    strategy=FixStrategy.AI_GENERATED,
+                    confidence=0.2,
+                    summary="Claude generated invalid Verilog",
+                )
+
             return HealingResult(
                 success=True,
-                fix_type=FixType.HYBRID,
-                strategy=FixStrategy.PIPELINE_INSERTION,
-                confidence=FixConfidence.LOW,
-                summary="Unable to determine specific fix - general suggestions provided",
-                detailed_explanation="""
-Unable to determine a specific fix strategy. General recommendations:
-
-1. FOR TIMING ISSUES:
-   - Consider adding pipeline stages to break long combinational paths
-   - Reduce target frequency if performance requirements allow
-   - Optimize critical path logic
-
-2. FOR AREA ISSUES:
-   - Increase die size
-   - Reduce utilization target
-   - Optimize RTL for area
-
-3. FOR ROUTING ISSUES:
-   - Reduce placement density
-   - Increase routing layers
-   - Add blockages to spread routing
-
-Please review the analysis and apply appropriate fixes manually.
-""",
-                risks=["Fix strategy uncertain", "Manual intervention recommended"],
-                verification_steps=["Review detailed analysis", "Apply appropriate fix manually", "Re-run physical design flow"]
+                fix_type=FixType.RTL_MODIFICATION,
+                strategy=FixStrategy(strategy) if strategy in [e.value for e in FixStrategy] else FixStrategy.AI_GENERATED,
+                confidence=0.78,
+                summary=f"AI-generated {strategy} fix for: {root_cause[:80]}",
+                modified_rtl=new_code,
+                detailed_explanation=f"Claude applied {strategy} to resolve {root_cause}",
             )
-    
-    def get_stats(self) -> Dict:
-        """Return healing statistics"""
-        return self.stats.copy()
 
+        except Exception as e:
+            logger.warning(f"Claude RTL fix failed: {e}")
+            if strategy == "pipeline_insertion":
+                return self._template_pipeline(code, ctx)
+            return HealingResult(
+                success=False,
+                fix_type=FixType.RTL_MODIFICATION,
+                strategy=FixStrategy.AI_GENERATED,
+                confidence=0.1,
+                summary=f"AI fix generation failed: {e}",
+            )
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# CONVENIENCE FUNCTIONS
-# ═══════════════════════════════════════════════════════════════════════════════
+    def _template_pipeline(self, code: str, ctx: Dict) -> HealingResult:
+        """Fallback: template-based pipeline insertion for simple designs."""
+        # Find always blocks with complex logic
+        always_pattern = r'(always\s*@\s*\(posedge\s+(\w+).*?\))\s*begin(.*?)end'
+        matches = re.findall(always_pattern, code, re.DOTALL)
 
-def heal_timing_violation(
-    verilog_code: str,
-    wns: float,
-    target_frequency_mhz: float = 100.0
-) -> HealingResult:
-    """Quick function to heal a timing violation"""
-    healer = PhysicalHealerAgent(verbose=False)
-    
-    analysis = {
-        'failure_category': 'timing',
-        'recommended_fix_level': 'rtl' if abs(wns) > 1.0 else 'constraints'
-    }
-    
-    context = {
-        'wns': wns,
-        'target_frequency_mhz': target_frequency_mhz
-    }
-    
-    return healer.heal(verilog_code, analysis, context)
+        if not matches:
+            return HealingResult(
+                success=False,
+                fix_type=FixType.RTL_MODIFICATION,
+                strategy=FixStrategy.PIPELINE_INSERTION,
+                confidence=0.2,
+                summary="No suitable always blocks found for pipelining",
+            )
 
+        # This is a basic fallback — Claude API is strongly preferred
+        return HealingResult(
+            success=False,
+            fix_type=FixType.RTL_MODIFICATION,
+            strategy=FixStrategy.PIPELINE_INSERTION,
+            confidence=0.3,
+            summary="Template pipeline insertion not confident enough — needs Claude API",
+            detailed_explanation="Set ANTHROPIC_API_KEY for AI-powered RTL modifications",
+        )
 
-def heal_area_violation(
-    verilog_code: str,
-    utilization: float
-) -> HealingResult:
-    """Quick function to heal an area/utilization issue"""
-    healer = PhysicalHealerAgent(verbose=False)
-    
-    analysis = {
-        'failure_category': 'area',
-        'recommended_fix_level': 'floorplan'
-    }
-    
-    context = {
-        'utilization': utilization
-    }
-    
-    return healer.heal(verilog_code, analysis, context)
+    # ───────────────────────────────────────────────────────────────
+    # CONSTRAINT FIXES
+    # ───────────────────────────────────────────────────────────────
 
+    def _heal_frequency(self, code: str, analysis: Dict, ctx: Dict) -> HealingResult:
+        """Reduce target frequency in SDC."""
+        wns = ctx.get("wns", -1.0)
+        freq = ctx.get("target_frequency_mhz", 100)
+        clock_name = ctx.get("clock_name", "clk")
 
-def generate_pipeline_fix(verilog_code: str) -> HealingResult:
-    """Quick function to generate pipeline insertion fix"""
-    healer = PhysicalHealerAgent(verbose=False)
-    
-    analysis = {
-        'fix_strategy': 'pipeline_insertion',
-        'recommended_fix_level': 'rtl'
-    }
-    
-    return healer.heal(verilog_code, analysis, {})
+        # Calculate achievable frequency
+        period = 1000.0 / freq
+        needed_period = period + abs(wns) * 1.15  # 15% margin
+        new_freq = 1000.0 / needed_period
 
+        new_period = 1000.0 / new_freq
+        uncertainty = new_period * 0.10
+        input_delay = new_period * 0.15
+        output_delay = new_period * 0.15
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# MAIN - DEMO / TESTING
-# ═══════════════════════════════════════════════════════════════════════════════
-
-if __name__ == "__main__":
-    print("=" * 70)
-    print("Physical Healer Agent Demo")
-    print("=" * 70)
-    
-    # Sample Verilog with timing issues
-    sample_code = """
-module complex_logic(
-    input clk,
-    input rst,
-    input [7:0] a, b, c, d, e, f,
-    output reg [15:0] result
-);
-
-    // Complex combinational logic - likely to cause timing issues
-    wire [15:0] sum1 = a + b + c;
-    wire [15:0] sum2 = d + e + f;
-    wire [15:0] product = sum1 * sum2;
-    
-    always @(posedge clk or posedge rst) begin
-        if (rst)
-            result <= 16'b0;
-        else
-            result <= product + sum1 + sum2;
-    end
-
-endmodule
+        sdc = f"""# RTL-Autopilot generated SDC — frequency reduced to {new_freq:.1f}MHz
+create_clock -name {clock_name} -period {new_period:.3f} [get_ports {clock_name}]
+set_clock_uncertainty {uncertainty:.3f} [get_clocks {clock_name}]
+set_input_delay {input_delay:.3f} -clock {clock_name} [all_inputs]
+set_output_delay {output_delay:.3f} -clock {clock_name} [all_outputs]
+set_max_fanout 100 [current_design]
+set_max_transition {min(new_period * 0.1, 0.5):.3f} [current_design]
 """
-    
-    # Test 1: Pipeline insertion
-    print("\n[Test 1] Pipeline Insertion Fix")
-    print("-" * 40)
-    
-    healer = PhysicalHealerAgent()
-    
-    analysis = {
-        'failure_category': 'timing',
-        'recommended_fix_level': 'rtl',
-        'fix_strategy': 'pipeline_insertion'
-    }
-    
-    result = healer.heal(sample_code, analysis, {'wns': -2.0, 'target_frequency_mhz': 200})
-    
-    print(f"Success: {result.success}")
-    print(f"Strategy: {result.strategy.value}")
-    print(f"Confidence: {result.confidence.value}")
-    print(f"Summary: {result.summary}")
-    if result.code_changes:
-        print(f"Signals added: {result.code_changes[0].signals_added}")
-        print(f"Latency added: {result.code_changes[0].latency_added_cycles} cycles")
-    
-    # Test 2: Frequency reduction
-    print("\n" + "=" * 70)
-    print("[Test 2] Frequency Reduction Fix")
-    print("-" * 40)
-    
-    analysis2 = {
-        'failure_category': 'timing',
-        'recommended_fix_level': 'constraints',
-        'fix_strategy': 'frequency_reduction'
-    }
-    
-    result2 = healer.heal(sample_code, analysis2, {'wns': -0.5, 'target_frequency_mhz': 100, 'clock_name': 'clk'})
-    
-    print(f"Success: {result2.success}")
-    print(f"Strategy: {result2.strategy.value}")
-    print(f"Summary: {result2.summary}")
-    if result2.constraint_changes:
-        print(f"Constraint change: {result2.constraint_changes[0].explanation}")
-    
-    # Test 3: Area increase
-    print("\n" + "=" * 70)
-    print("[Test 3] Area Increase Fix")
-    print("-" * 40)
-    
-    result3 = heal_area_violation(sample_code, utilization=85.0)
-    
-    print(f"Success: {result3.success}")
-    print(f"Strategy: {result3.strategy.value}")
-    print(f"Summary: {result3.summary}")
-    
-    # Show statistics
-    print("\n" + "=" * 70)
-    print("Agent Statistics")
-    print("-" * 40)
-    stats = healer.get_stats()
-    for key, value in stats.items():
-        print(f"  {key}: {value}")
-    
-    print("\n" + "=" * 70)
-    print("Demo complete!")
-    print("=" * 70)
+        return HealingResult(
+            success=True,
+            fix_type=FixType.CONSTRAINT_UPDATE,
+            strategy=FixStrategy.FREQUENCY_REDUCTION,
+            confidence=0.95,
+            summary=f"Reduced frequency from {freq:.0f}MHz to {new_freq:.0f}MHz",
+            modified_sdc=sdc,
+            parameter_changes={"target_frequency_mhz": round(new_freq, 1)},
+        )
+
+    def _heal_io_constraints(self, code: str, analysis: Dict, ctx: Dict) -> HealingResult:
+        """Relax I/O delay constraints."""
+        freq = ctx.get("target_frequency_mhz", 100)
+        clock_name = ctx.get("clock_name", "clk")
+        period = 1000.0 / freq
+
+        sdc = f"""# RTL-Autopilot — relaxed I/O constraints
+create_clock -name {clock_name} -period {period:.3f} [get_ports {clock_name}]
+set_clock_uncertainty {period * 0.08:.3f} [get_clocks {clock_name}]
+set_input_delay {period * 0.10:.3f} -clock {clock_name} [all_inputs]
+set_output_delay {period * 0.10:.3f} -clock {clock_name} [all_outputs]
+set_max_fanout 100 [current_design]
+"""
+        return HealingResult(
+            success=True,
+            fix_type=FixType.CONSTRAINT_UPDATE,
+            strategy=FixStrategy.IO_CONSTRAINT_RELAX,
+            confidence=0.85,
+            summary="Relaxed I/O delay constraints from 20% to 10% of period",
+            modified_sdc=sdc,
+        )
+
+    # ───────────────────────────────────────────────────────────────
+    # FLOORPLAN FIXES
+    # ───────────────────────────────────────────────────────────────
+
+    def _heal_area(self, analysis: Dict, ctx: Dict) -> HealingResult:
+        """Auto-size die area based on cell count."""
+        num_cells = ctx.get("num_cells", 0)
+        best = analysis.get("best_hypothesis", {})
+
+        # Try to get die estimation from the analysis
+        param_changes = {}
+        for fix in best.get("fix_recommendations", []):
+            pc = fix.get("parameter_changes", {})
+            if "die_area_str" in pc:
+                param_changes = pc
+                break
+
+        if not param_changes and num_cells > 0:
+            param_changes = DieAreaEstimator.estimate(num_cells, target_utilization=0.55)
+
+        if not param_changes:
+            return HealingResult(
+                success=False,
+                fix_type=FixType.FLOORPLAN_CHANGE,
+                strategy=FixStrategy.AREA_INCREASE,
+                confidence=0.3,
+                summary="Cannot estimate die area without cell count",
+            )
+
+        return HealingResult(
+            success=True,
+            fix_type=FixType.FLOORPLAN_CHANGE,
+            strategy=FixStrategy.AREA_INCREASE,
+            confidence=0.92,
+            summary=f"Auto-sized die to {param_changes.get('die_width_um', '?')}×"
+                    f"{param_changes.get('die_height_um', '?')}µm "
+                    f"for {num_cells} cells at 55% utilization",
+            parameter_changes=param_changes,
+            die_area_str=param_changes.get("die_area_str"),
+            core_area_str=param_changes.get("core_area_str"),
+        )
+
+    # ───────────────────────────────────────────────────────────────
+    # PLACEMENT FIXES
+    # ───────────────────────────────────────────────────────────────
+
+    def _heal_density(self, analysis: Dict, ctx: Dict) -> HealingResult:
+        return HealingResult(
+            success=True,
+            fix_type=FixType.PARAMETER_CHANGE,
+            strategy=FixStrategy.DENSITY_REDUCTION,
+            confidence=0.80,
+            summary="Reduced placement density target to 0.4",
+            parameter_changes={"placement_density": 0.4, "overflow_iter": 200},
+        )
+
+    def _heal_placement(self, analysis: Dict, ctx: Dict) -> HealingResult:
+        return HealingResult(
+            success=True,
+            fix_type=FixType.PARAMETER_CHANGE,
+            strategy=FixStrategy.PLACEMENT_OPTIMIZATION,
+            confidence=0.75,
+            summary="Enabled timing-driven placement with high effort",
+            parameter_changes={
+                "timing_driven_placement": True,
+                "placement_density": 0.5,
+                "overflow_iter": 200,
+            },
+        )
+
+    # ───────────────────────────────────────────────────────────────
+    # ROUTING FIXES
+    # ───────────────────────────────────────────────────────────────
+
+    def _heal_routing(self, analysis: Dict, ctx: Dict) -> HealingResult:
+        return HealingResult(
+            success=True,
+            fix_type=FixType.PARAMETER_CHANGE,
+            strategy=FixStrategy.ROUTING_OPTIMIZATION,
+            confidence=0.72,
+            summary="Increased routing effort with congestion-aware settings",
+            parameter_changes={
+                "routing_effort": "high",
+                "congestion_aware": True,
+            },
+        )
+
+    # ───────────────────────────────────────────────────────────────
+    # CTS FIXES
+    # ───────────────────────────────────────────────────────────────
+
+    def _heal_cts(self, analysis: Dict, ctx: Dict) -> HealingResult:
+        return HealingResult(
+            success=True,
+            fix_type=FixType.PARAMETER_CHANGE,
+            strategy=FixStrategy.CTS_OPTIMIZATION,
+            confidence=0.78,
+            summary="CTS: larger buffers (clkbuf_8), tighter skew target (100ps)",
+            parameter_changes={
+                "cts_buffer": "sky130_fd_sc_hd__clkbuf_8",
+                "cts_skew_target_ps": 100,
+            },
+        )
+
+    def _heal_buffer(self, analysis: Dict, ctx: Dict) -> HealingResult:
+        return HealingResult(
+            success=True,
+            fix_type=FixType.PARAMETER_CHANGE,
+            strategy=FixStrategy.BUFFER_INSERTION,
+            confidence=0.80,
+            summary="Buffer insertion for hold fix / fanout reduction",
+            parameter_changes={
+                "max_fanout": 50,
+                "hold_buffer": "sky130_fd_sc_hd__buf_4",
+            },
+        )
+
+    # ───────────────────────────────────────────────────────────────
+    # STATS
+    # ───────────────────────────────────────────────────────────────
+
+    def get_stats(self):
+        return {"healer": "PhysicalHealerAgent v2 (Claude-powered)"}

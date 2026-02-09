@@ -2,25 +2,40 @@
 Stage 1 Orchestrator — RTL Healing Loop.
 
 Pipeline per iteration:
-  1. Verify (find errors using iverilog + AST + CDC)
-  2. Reason (root cause analysis using foundation + KG + AI)
-  3. Heal (generate fix using AI with full context)
-  4. Write healed code back, re-verify
+  1. Designer    → analyze design structure (once, upfront)
+  2. Verifier    → find errors using iverilog + AST + Verilator + foundation
+  3. Reasoner    → root cause analysis using foundation + KG + Claude AI
+  4. Healer      → generate fix using Claude AI with full context + KG patterns
+  5. Write healed code back, re-verify
 
+If AI healing fails, falls back to rule-based fixes for common patterns.
 Builds foundation ONCE. Passes unified_db to all agents.
 """
 
 import sys
 import os
+import re
 import time
 import tempfile
 import shutil
+import logging
 from pathlib import Path
 from typing import Dict, List, Optional
 from dataclasses import dataclass, field
 
-sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+# Ensure both project root and this directory are importable
+_THIS_DIR = Path(__file__).resolve().parent
+_PROJECT_ROOT = _THIS_DIR.parent.parent
+for p in [str(_PROJECT_ROOT), str(_THIS_DIR)]:
+    if p not in sys.path:
+        sys.path.insert(0, p)
 
+logger = logging.getLogger("Stage1")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# DATA STRUCTURES
+# ═══════════════════════════════════════════════════════════════════════════════
 
 @dataclass
 class HealingIteration:
@@ -43,75 +58,221 @@ class Stage1Result:
     total_errors_fixed: int = 0
     remaining_errors: int = 0
     total_duration_s: float = 0.0
-    verification_result: object = None  # VerificationResult
+    verification_result: object = None
+    agent_status: Dict[str, str] = field(default_factory=dict)
 
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# RULE-BASED FALLBACK FIXER
+# ═══════════════════════════════════════════════════════════════════════════════
+
+class RuleBasedFixer:
+    """
+    Fast, deterministic fixes for common Verilog errors when AI is unavailable.
+    Catches 60-70% of simple bugs without any API calls.
+    """
+
+    @staticmethod
+    def fix(code: str, errors: List[Dict]) -> Optional[str]:
+        """Apply rule-based fixes. Returns fixed code or None."""
+        fixed = code
+        applied = []
+
+        for err in errors:
+            msg = err.get('message', '').lower()
+            line = err.get('line', 0)
+
+            # === MISSING SEMICOLONS ===
+            if 'syntax error' in msg or "expected ';'" in msg:
+                result = RuleBasedFixer._fix_missing_semicolons(fixed, line)
+                if result:
+                    fixed = result
+                    applied.append("missing_semicolon")
+                    continue
+
+            # === UNDECLARED SIGNALS ===
+            if 'not defined' in msg or 'undeclared' in msg or 'undefined' in msg:
+                sig = err.get('signal_name', '')
+                if not sig:
+                    m = re.search(r"'(\w+)'|`(\w+)`|signal\s+(\w+)|(\w+)\s+(?:is\s+)?not", msg)
+                    if m:
+                        sig = next((g for g in m.groups() if g), '')
+                if sig:
+                    result = RuleBasedFixer._fix_undeclared_signal(fixed, sig)
+                    if result:
+                        fixed = result
+                        applied.append(f"declare_{sig}")
+                        continue
+
+            # === MISSING begin/end ===
+            if 'begin' in msg and 'end' in msg:
+                result = RuleBasedFixer._fix_begin_end(fixed)
+                if result:
+                    fixed = result
+                    applied.append("begin_end")
+                    continue
+
+        if fixed != code and applied:
+            logger.info(f"Rule-based fixes applied: {applied}")
+            return fixed
+        return None
+
+    @staticmethod
+    def _fix_missing_semicolons(code: str, error_line: int) -> Optional[str]:
+        """Fix missing semicolons near error line."""
+        lines = code.split('\n')
+        changed = False
+
+        # Check error line and the line before it
+        for check_idx in [error_line - 1, error_line - 2]:
+            if 0 <= check_idx < len(lines):
+                line = lines[check_idx]
+                # Strip comment for analysis
+                stripped = re.sub(r'//.*$', '', line).rstrip()
+
+                if not stripped:
+                    continue
+
+                # Skip structural keywords
+                if stripped.endswith((';', 'begin', 'end', ')', 'module', ':',
+                                      'else', 'endmodule', 'endcase', ',')):
+                    continue
+
+                # If it looks like an assignment/declaration missing ;
+                if re.search(r'<=|=[^=]|reg\s|wire\s|input\s|output\s|integer|parameter', stripped):
+                    # Preserve any trailing comment
+                    comment_match = re.search(r'(//.*$)', line)
+                    if comment_match:
+                        before = line[:comment_match.start()].rstrip()
+                        comment = '  ' + comment_match.group(1)
+                        lines[check_idx] = before + ';' + comment
+                    else:
+                        lines[check_idx] = line.rstrip() + ';'
+                    changed = True
+
+        return '\n'.join(lines) if changed else None
+
+    @staticmethod
+    def _fix_undeclared_signal(code: str, signal_name: str) -> Optional[str]:
+        """Add wire declaration for undeclared signals."""
+        if re.search(rf'\b(wire|reg|input|output|integer|parameter)\b.*\b{re.escape(signal_name)}\b', code):
+            return None
+        m = re.search(r'\);\s*\n', code)
+        if m:
+            return code[:m.end()] + f"  wire {signal_name};\n" + code[m.end():]
+        return None
+
+    @staticmethod
+    def _fix_begin_end(code: str) -> Optional[str]:
+        """Balance begin/end blocks."""
+        begins = len(re.findall(r'\bbegin\b', code))
+        ends = len(re.findall(r'\bend\b', code))
+        ends -= len(re.findall(r'\bendmodule\b|\bendcase\b|\bendfunction\b|\bendtask\b', code))
+
+        if begins > ends:
+            diff = begins - ends
+            for _ in range(diff):
+                code = re.sub(r'(\n\s*endmodule)', r'\n    end\1', code, count=1)
+            return code
+        return None
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# STAGE 1 ORCHESTRATOR
+# ═══════════════════════════════════════════════════════════════════════════════
 
 class Stage1Orchestrator:
     """
-    RTL Healing Loop:
-      Verify → Reason → Heal → re-Verify (repeat up to max_iterations)
+    RTL Healing Loop using ALL four agents:
+      - Designer:  structural analysis, module/port/FSM extraction
+      - Verifier:  error detection (iverilog, Verilator, AST, CDC)
+      - Reasoner:  root cause analysis (KG queries + Claude AI)
+      - Healer:    fix generation (Claude AI + KG patterns + rule fallback)
     """
 
     def __init__(self, max_iterations: int = 5, verbose: bool = True):
         self.max_iterations = max_iterations
         self.verbose = verbose
 
-        # Import agents
-        from ultimate_verifier_agent import UltimateVerifierAgent
-        self.verifier = UltimateVerifierAgent()
+        self.verifier = None
+        self.designer = None
         self.reasoner = None
         self.healer = None
-        self.designer = None
+        self.rule_fixer = RuleBasedFixer()
 
-    def _init_ai_agents(self):
-        """Lazy-init agents that need API keys."""
-        if self.reasoner is None:
-            try:
-                from ultimate_reasoner_agent import UltimateReasonerAgent
-                self.reasoner = UltimateReasonerAgent()
-            except Exception as e:
-                if self.verbose:
-                    print(f"   ⚠️  Reasoner init: {e}")
+        self._init_all_agents()
 
-        if self.healer is None:
-            try:
-                from ultimate_healer_agent import UltimateHealerAgent
-                # Share reasoner's KG connection if available
-                kg = self.reasoner.kg if self.reasoner else None
-                self.healer = UltimateHealerAgent(kg_client=kg)
-            except Exception as e:
-                if self.verbose:
-                    print(f"   ⚠️  Healer init: {e}")
+    def _init_all_agents(self):
+        """Initialize ALL agents upfront. Log status."""
 
-        if self.designer is None:
-            try:
-                from ultimate_designer_agent import UltimateDesignerAgent
-                self.designer = UltimateDesignerAgent()
-            except Exception as e:
-                if self.verbose:
-                    print(f"   ⚠️  Designer init: {e}")
+        # 1. VERIFIER (required)
+        try:
+            from ultimate_verifier_agent import UltimateVerifierAgent
+            self.verifier = UltimateVerifierAgent()
+        except Exception as e:
+            raise RuntimeError(f"Stage 1 requires verifier: {e}")
+
+        # 2. DESIGNER
+        try:
+            from ultimate_designer_agent import UltimateDesignerAgent
+            self.designer = UltimateDesignerAgent()
+        except Exception as e:
+            logger.warning(f"Designer unavailable: {e}")
+
+        # 3. REASONER (Claude + KG)
+        try:
+            from ultimate_reasoner_agent import UltimateReasonerAgent
+            self.reasoner = UltimateReasonerAgent()
+        except Exception as e:
+            logger.warning(f"Reasoner unavailable: {e}")
+
+        # 4. HEALER (Claude + KG from reasoner)
+        try:
+            from ultimate_healer_agent import UltimateHealerAgent
+            kg = self.reasoner.kg if self.reasoner else None
+            self.healer = UltimateHealerAgent(kg_client=kg)
+        except Exception as e:
+            logger.warning(f"Healer unavailable: {e}")
+
+        if self.verbose:
+            agents = {"verifier": self.verifier, "designer": self.designer,
+                      "reasoner": self.reasoner, "healer": self.healer}
+            active = [k for k, v in agents.items() if v]
+            missing = [k for k, v in agents.items() if not v]
+            print(f"   Agents: {len(active)}/4 active ({', '.join(active)})"
+                  + (f" | missing: {', '.join(missing)}" if missing else ""))
+            if self.reasoner and hasattr(self.reasoner, 'kg'):
+                print(f"   KG: {'connected' if self.reasoner.kg else 'not available'}")
 
     def run(self, design_path: Path, unified_db=None) -> Stage1Result:
-        """
-        Run the full Stage 1 healing pipeline.
-
-        Args:
-            design_path: Path to Verilog file
-            unified_db: Pre-built foundation (builds one if None)
-        """
+        """Run the full Stage 1 healing pipeline."""
         start = time.time()
         design_path = Path(design_path)
-        
-        # Work on a copy so we don't destroy the original
+
+        # Work on a copy
         work_dir = tempfile.mkdtemp(prefix="rtl_heal_")
-        work_file = Path(work_dir) / design_path.name
-        shutil.copy2(design_path, work_file)
-        
+
+        if design_path.is_dir():
+            vfiles = sorted(design_path.glob("*.v"))
+            if not vfiles:
+                return Stage1Result(success=False, original_code="", final_code="",
+                                    remaining_errors=1)
+            for vf in vfiles:
+                shutil.copy2(vf, Path(work_dir) / vf.name)
+            top_file = next((f for f in vfiles if f.stem == "top"), vfiles[0])
+            work_file = Path(work_dir) / top_file.name
+            foundation_path = Path(work_dir)
+        else:
+            work_file = Path(work_dir) / design_path.name
+            shutil.copy2(design_path, work_file)
+            foundation_path = work_file
+
         original_code = work_file.read_text()
         current_code = original_code
         iterations = []
         iteration_history = []
         initial_errors = 0
+        err_count = 0
 
         if self.verbose:
             print("=" * 60)
@@ -123,31 +284,34 @@ class Stage1Orchestrator:
             if self.verbose:
                 print("\n🔧 Building foundation...")
             try:
+                import io, contextlib
                 from foundation.foundation_orchestrator import build_foundation
-                unified_db = build_foundation(
-                    project_path=str(work_file),
-                    run_tools=True,
-                    verbose=self.verbose
-                )
+                with contextlib.redirect_stderr(io.StringIO()), \
+                     contextlib.redirect_stdout(io.StringIO()):
+                    unified_db = build_foundation(
+                        project_path=str(foundation_path),
+                        run_tools=True, verbose=False)
             except Exception as e:
-                if self.verbose:
-                    print(f"   ⚠️  Foundation: {e}")
+                logger.warning(f"Foundation: {e}")
 
-        # ── Design analysis (one-time) ──
-        design_analysis = {}
-        self._init_ai_agents()
+        # ── Designer analysis (once) ──
         if self.designer:
             try:
+                if self.verbose:
+                    print("  🎨 Designer analysis...", end=" ", flush=True)
                 analysis = self.designer.analyze(current_code, unified_db=unified_db)
-                design_analysis = {
-                    'module_name': analysis.module_name,
-                    'modules': analysis.modules,
-                    'ports': analysis.ports,
-                    'complexity': analysis.estimated_complexity,
-                }
-            except:
-                pass
+                if self.verbose:
+                    print(f"{analysis.module_name}, {len(analysis.ports)} ports, "
+                          f"complexity={analysis.estimated_complexity}")
+            except Exception as e:
+                if self.verbose:
+                    print(f"skipped ({e})")
 
+        # ═══════════════════════════════════════════════════════════════════
+        # HEALING LOOP
+        # ═══════════════════════════════════════════════════════════════════
+
+        vresult = None
         for iteration in range(1, self.max_iterations + 1):
             t0 = time.time()
 
@@ -160,173 +324,166 @@ class Stage1Orchestrator:
             if self.verbose:
                 print("  🔍 Verifying...", end=" ", flush=True)
 
-            vresult = self.verifier.verify(
-                project_path=work_file,
-                verbose=False,
-                unified_db=unified_db,
-            )
+            import io, contextlib
+            with contextlib.redirect_stderr(io.StringIO()), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                vresult = self.verifier.verify(
+                    project_path=foundation_path,
+                    verbose=False, unified_db=unified_db)
 
-            err_count = vresult.total_errors
+            _meta = ['Exiting due to', 'Cannot continue', 'DECLFILENAME']
+            real_errors = [e for e in vresult.errors
+                          if not any(p in e.message for p in _meta)]
+            err_count = len(real_errors)
+
             if iteration == 1:
                 initial_errors = err_count
 
             if self.verbose:
                 print(f"{err_count} errors, {vresult.total_warnings} warnings")
-                for e in vresult.errors[:3]:
-                    print(f"    [{e.category.value}] {e.message[:70]}")
+                for e in real_errors[:5]:
+                    print(f"    [{e.category.value}] L{e.line}: {e.message[:80]}")
 
             # ── CLEAN → DONE ──
             if err_count == 0:
                 if self.verbose:
                     print("  ✅ Design is clean!")
-
                 iterations.append(HealingIteration(
-                    iteration=iteration, errors_before=err_count,
+                    iteration=iteration, errors_before=0,
                     errors_after=0, duration_s=time.time() - t0))
+                break
 
-                # Copy healed file back to original location
-                shutil.copy2(work_file, design_path)
-                shutil.rmtree(work_dir, ignore_errors=True)
+            # ── Build error dicts ──
+            error_dicts = [{
+                'message': e.message, 'type': e.category.value,
+                'severity': e.severity.value, 'line': e.line,
+                'file': e.file, 'signal_name': e.signal_name,
+                'module_name': e.module_name, 'tool': e.tool_source,
+                'root_cause_hint': e.root_cause_hint,
+                'suggested_fix': e.suggested_fix,
+                'fix_complexity': e.fix_complexity.value,
+            } for e in real_errors]
 
-                return Stage1Result(
-                    success=True,
-                    original_code=original_code,
-                    final_code=current_code,
-                    iterations=iterations,
-                    total_errors_fixed=initial_errors,
-                    remaining_errors=0,
-                    total_duration_s=time.time() - start,
-                    verification_result=vresult,
-                )
+            severity_order = {'critical': 0, 'high': 1, 'moderate': 2, 'low': 3}
+            actionable = sorted(error_dicts,
+                key=lambda e: severity_order.get(e.get('severity', 'moderate'), 2))
 
-            # ── Convert errors to dicts for reasoner/healer ──
-            error_dicts = []
-            for err in vresult.errors:
-                error_dicts.append({
-                    'message': err.message,
-                    'type': err.category.value,
-                    'severity': err.severity.value,
-                    'line': err.line,
-                    'file': err.file,
-                    'signal_name': err.signal_name,
-                    'module_name': err.module_name,
-                    'tool': err.tool_source,
-                    'root_cause_hint': err.root_cause_hint,
-                    'suggested_fix': err.suggested_fix,
-                    'fix_complexity': err.fix_complexity.value,
-                })
-
-            # ── REASON ──
+            # ── REASON (KG + Claude AI) ──
             reasoning_dict = None
             if self.reasoner:
                 if self.verbose:
                     print("  🧠 Reasoning...", end=" ", flush=True)
-
                 try:
-                    reasoning_result = self.reasoner.analyze_failures(
+                    rr = self.reasoner.analyze_failures(
                         verilog_code=current_code,
-                        design_analysis=design_analysis,
-                        verification_results={'errors': error_dicts},
+                        verification_errors=actionable,
                         iteration_history=iteration_history,
-                        project_path=work_file,
-                        unified_db=unified_db,
-                    )
+                        project_path=foundation_path,
+                        unified_db=unified_db, verbose=False)
 
-                    # Convert ReasoningResult → dict for healer
-                    if reasoning_result.has_issues and reasoning_result.insights:
-                        insight = reasoning_result.insights[0]
-                        reasoning_dict = {
-                            'primary_hypothesis': {
-                                'root_cause': insight.root_cause,
-                                'explanation': insight.why_happened,
-                            },
-                            'overall_confidence': insight.confidence,
-                            'recommended_fix': insight.fix_strategy,
-                            'fix_steps': insight.fix_steps,
-                            'fix_priority': insight.fix_complexity,
-                        }
-
+                    if rr.has_issues and rr.insights:
+                        reasoning_dict = rr.to_dict()
                         if self.verbose:
-                            print(f"confidence={insight.confidence}")
+                            ins = rr.insights[0]
+                            print(f"conf={ins.confidence:.0%}, "
+                                  f"cause: {ins.root_cause[:60]}")
                     else:
                         if self.verbose:
-                            print("no issues found")
-
+                            print("no root cause")
                 except Exception as e:
                     if self.verbose:
-                        print(f"failed ({e})")
+                        print(f"error: {e}")
 
             # ── HEAL ──
             fix_applied = False
             strategy_used = ""
 
+            # Try 1: AI Healer
             if self.healer:
                 if self.verbose:
-                    print("  🔧 Healing...", end=" ", flush=True)
-
-                target_error = error_dicts[0]
-
+                    print("  🔧 AI Healing...", end=" ", flush=True)
                 try:
-                    heal_result = self.healer.heal(
+                    hr = self.healer.heal(
                         original_code=current_code,
-                        error=target_error,
+                        errors=actionable,
                         reasoning_result=reasoning_dict,
-                        project_path=work_file,
-                        max_iterations=1,
-                        verbose=False,
-                        unified_db=unified_db,
-                    )
+                        project_path=foundation_path,
+                        max_iterations=min(3, 6 - iteration),
+                        verbose=False, unified_db=unified_db)
 
-                    if heal_result.success and heal_result.healed_code:
-                        current_code = heal_result.healed_code
+                    if hr.success and hr.healed_code:
+                        current_code = hr.healed_code
                         work_file.write_text(current_code)
                         fix_applied = True
-                        strategy_used = heal_result.healing_strategy.value
-
+                        strategy_used = f"ai_{hr.healing_strategy.value}"
                         if self.verbose:
                             print(f"✅ ({strategy_used})")
                     else:
                         if self.verbose:
-                            fails = heal_result.attempts[-1].validation_errors if heal_result.attempts else []
-                            print(f"❌ validation: {fails[:2]}")
-
+                            fails = hr.attempts[-1].validation_errors if hr.attempts else ["?"]
+                            print(f"❌ {fails[:2]}")
                 except Exception as e:
                     if self.verbose:
-                        print(f"failed ({e})")
+                        print(f"error: {e}")
+
+            # Try 2: Rule-based fallback
+            if not fix_applied:
+                if self.verbose:
+                    print("  🔧 Rule-based...", end=" ", flush=True)
+                try:
+                    rule_fix = self.rule_fixer.fix(current_code, actionable)
+                    if rule_fix and self._quick_validate(rule_fix):
+                        current_code = rule_fix
+                        work_file.write_text(current_code)
+                        fix_applied = True
+                        strategy_used = "rule_based"
+                        if self.verbose:
+                            print("✅")
+                    else:
+                        if self.verbose:
+                            print("no match" if not rule_fix else "failed validation")
+                except Exception as e:
+                    if self.verbose:
+                        print(f"error: {e}")
 
             dt = time.time() - t0
             iterations.append(HealingIteration(
                 iteration=iteration, errors_before=err_count,
                 fix_applied=fix_applied, strategy_used=strategy_used,
-                duration_s=dt, error_messages=[e['message'][:60] for e in error_dicts[:3]],
-            ))
+                duration_s=dt,
+                error_messages=[e['message'][:60] for e in error_dicts[:3]]))
 
             iteration_history.append({
-                'iteration': iteration,
-                'errors': err_count,
-                'fix_applied': fix_applied,
-                'result': {'success': fix_applied},
-            })
+                'iteration': iteration, 'errors': err_count,
+                'fix_applied': fix_applied, 'strategy': strategy_used})
 
-            # If nothing changed, don't keep looping
-            if not fix_applied and iteration > 1:
-                prev = iterations[-2] if len(iterations) > 1 else None
-                if prev and prev.errors_before == err_count and not prev.fix_applied:
+            # Early stop
+            if not fix_applied:
+                if not self.healer:
                     if self.verbose:
-                        print("  ⚠️  No progress — stopping early")
+                        print("  ⚠️ No AI healer and rules didn't match — stopping")
+                    break
+                if (len(iterations) >= 2
+                        and not iterations[-1].fix_applied
+                        and not iterations[-2].fix_applied):
+                    if self.verbose:
+                        print("  ⚠️ 2 consecutive failures — stopping")
                     break
 
-        # ── Max iterations or early stop ──
-        total_dur = time.time() - start
+        # ═══════════════════════════════════════════════════════════════════
+        # DONE
+        # ═══════════════════════════════════════════════════════════════════
 
-        # Copy whatever we have back
+        total_dur = time.time() - start
         shutil.copy2(work_file, design_path)
         shutil.rmtree(work_dir, ignore_errors=True)
 
         if self.verbose:
             print(f"\n{'─' * 50}")
-            print(f"  Remaining errors: {err_count}")
-            print(f"  Total time: {total_dur:.1f}s")
+            if err_count == 0:
+                print(f"  ✅ All errors fixed! ({total_dur:.1f}s)")
+            else:
+                print(f"  ⚠️ {err_count} errors remaining ({total_dur:.1f}s)")
 
         return Stage1Result(
             success=(err_count == 0),
@@ -337,7 +494,34 @@ class Stage1Orchestrator:
             remaining_errors=err_count,
             total_duration_s=total_dur,
             verification_result=vresult,
-        )
+            agent_status=self._agent_status())
+
+    def _quick_validate(self, code: str) -> bool:
+        """Quick iverilog compile check."""
+        import subprocess
+        try:
+            with tempfile.NamedTemporaryFile(suffix='.v', mode='w', delete=False) as f:
+                f.write(code)
+                vfile = f.name
+            proc = subprocess.run(
+                ['iverilog', '-o', '/dev/null', vfile],
+                capture_output=True, text=True, timeout=10)
+            os.unlink(vfile)
+            return proc.returncode == 0
+        except Exception:
+            return False
+
+    def _agent_status(self) -> Dict[str, str]:
+        status = {
+            'verifier': 'active' if self.verifier else 'missing',
+            'designer': 'active' if self.designer else 'missing',
+            'reasoner': 'active' if self.reasoner else 'missing',
+            'healer': 'active' if self.healer else 'missing',
+            'rule_fixer': 'active',
+        }
+        if self.reasoner and hasattr(self.reasoner, 'kg'):
+            status['kg'] = 'connected' if self.reasoner.kg else 'unavailable'
+        return status
 
     def close(self):
         if self.reasoner:

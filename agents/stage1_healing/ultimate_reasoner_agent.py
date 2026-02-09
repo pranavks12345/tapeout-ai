@@ -34,7 +34,7 @@ try:
     _HAS_KG = True
 except ImportError:
     try:
-        from neo4j_client import Neo4jKnowledgeGraph
+        from utils.neo4j_client import Neo4jKnowledgeGraph
         _HAS_KG = True
     except ImportError:
         _HAS_KG = False

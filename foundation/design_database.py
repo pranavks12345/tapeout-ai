@@ -17,6 +17,15 @@ from enum import Enum
 import re
 import sys
 import os
+import logging
+
+# Suppress Pyverilog/PLY parser noise (LALR table generation, shift/reduce conflicts)
+for _logger_name in ['pyverilog', 'pyverilog.vparser', 'pyverilog.vparser.parser',
+                      'pyverilog.vparser.lexer', 'ply', 'ply.yacc', 'ply.lex']:
+    logging.getLogger(_logger_name).setLevel(logging.ERROR)
+# Also suppress the "Generating LALR tables" print from PLY
+import io as _io
+_ply_stderr = _io.StringIO()  # will be used below
 
 # Pyverilog full stack
 HAS_PYVERILOG = False
@@ -310,7 +319,11 @@ class DesignDatabase:
     def _parse_ast_pyverilog(self, file_paths):
         str_paths = [str(p) for p in file_paths]
         try:
-            ast, directives = pyverilog_parse(str_paths)
+            # Suppress pyverilog's noisy LALR table generation warnings
+            import io, contextlib
+            with contextlib.redirect_stderr(io.StringIO()), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                ast, directives = pyverilog_parse(str_paths)
         except Exception as e:
             # Pyverilog can't parse (syntax errors, unsupported constructs)
             # Fall back to regex parser which is more tolerant
@@ -605,8 +618,11 @@ class DesignDatabase:
     
     def _run_dataflow_analysis(self, file_paths):
         str_paths = [str(p) for p in file_paths]
-        analyzer = VerilogDataflowAnalyzer(str_paths, self.top_module)
-        analyzer.generate()
+        import io, contextlib
+        with contextlib.redirect_stderr(io.StringIO()), \
+             contextlib.redirect_stdout(io.StringIO()):
+            analyzer = VerilogDataflowAnalyzer(str_paths, self.top_module)
+            analyzer.generate()
         
         self.dataflow_terms = analyzer.getTerms()
         self.dataflow_bindings = analyzer.getBinddict()
@@ -647,15 +663,18 @@ class DesignDatabase:
     # ───────────────────────────────────────────────────────────────────
     
     def _run_controlflow_analysis(self):
+        import io, contextlib
         optimizer = VerilogDataflowOptimizer(self.dataflow_terms, self.dataflow_bindings)
         optimizer.resolveConstant()
         
-        cfa = VerilogControlflowAnalyzer(
-            self.top_module, self.dataflow_terms, self.dataflow_bindings,
-            optimizer.getResolvedTerms(), optimizer.getResolvedBinddict(),
-            optimizer.getConstlist())
-        
-        pv_fsms = cfa.getFiniteStateMachines()
+        with contextlib.redirect_stderr(io.StringIO()), \
+             contextlib.redirect_stdout(io.StringIO()):
+            cfa = VerilogControlflowAnalyzer(
+                self.top_module, self.dataflow_terms, self.dataflow_bindings,
+                optimizer.getResolvedTerms(), optimizer.getResolvedBinddict(),
+                optimizer.getConstlist())
+            
+            pv_fsms = cfa.getFiniteStateMachines()
         
         for signame, pv_fsm in pv_fsms.items():
             sig_str = str(signame)

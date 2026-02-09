@@ -1,0 +1,23 @@
+{
+  "success": true,
+  "total_time_s": 94.71,
+  "input_files": 1,
+  "modules": 1,
+  "s1_errors_fixed": 0,
+  "s1_errors_remaining": 3,
+  "power_mw": 0.0,
+  "area_gates": 24,
+  "synth_cells": 24,
+  "compile_ok": true,
+  "timing_passed": true,
+  "timing_wns_ns": 0.0,
+  "timing_achieved_freq_mhz": 100,
+  "timing_num_cells": 24,
+  "clock_name": "clk",
+  "s4_synth_passed": true,
+  "s4_timing_passed": true,
+  "s4_wns_ns": 0.0,
+  "s4_achieved_freq_mhz": 100,
+  "s4_num_cells": 24,
+  "gds_file": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/openroad_2up7ttfs/simple_counter.gds"
+}

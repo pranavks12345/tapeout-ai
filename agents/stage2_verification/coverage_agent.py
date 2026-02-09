@@ -10,6 +10,7 @@ Uses REAL data:
   - AI-powered gap reasoning and targeted test generation
 """
 
+import json
 from typing import Dict, List, Optional, Tuple
 from pathlib import Path
 from dataclasses import dataclass, field

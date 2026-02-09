@@ -30,6 +30,10 @@ class Stage3Result:
     compile_ok: bool = False
     total_time_seconds: float = 0.0
     errors: list = field(default_factory=list)
+    # Multi-file support: all project files after optimization
+    # Dict of {filename: code} — includes optimized top + untouched sub-modules
+    project_files: dict = field(default_factory=dict)
+    top_module_name: str = ""
 
     @property
     def summary(self) -> str:
@@ -101,7 +105,10 @@ class Stage3Orchestrator:
             from foundation.foundation_orchestrator import build_foundation
             if self.verbose:
                 print("   📊 Building foundation...", flush=True)
-            unified_db = build_foundation(design_path, run_tools=True, verbose=False)
+            import io, contextlib
+            with contextlib.redirect_stderr(io.StringIO()), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                unified_db = build_foundation(design_path, run_tools=True, verbose=False)
 
         if self.verbose:
             print("   🔨 Synthesizing...", end=" ", flush=True)
@@ -113,7 +120,8 @@ class Stage3Orchestrator:
                       f"{result.synth_before.total_comb} comb)")
             else:
                 print(f"⚠️ {result.synth_before.errors[:1]}")
-        print()
+        if self.verbose:
+            print()
 
         current_code = result.original_code
         # For multi-file: optimizers work on the top file in work dir, synthesis uses all files
@@ -185,6 +193,33 @@ class Stage3Orchestrator:
 
         result.total_time_seconds = time.time() - t0
         result.success = len(result.errors) == 0
+
+        # Populate project_files for downstream stages (timing agent, Stage 4)
+        # This includes the optimized top file + all untouched sub-modules
+        top_name = getattr(self, '_top_name', None)
+        result.top_module_name = top_name or ""
+        
+        if result.optimized_code:
+            # Add optimized top file
+            top_filename = f"{top_name}.v" if top_name else "design.v"
+            result.project_files[top_filename] = result.optimized_code
+        
+        # Add sibling files from work dir
+        work = getattr(self, '_work_dir', None)
+        if work and work.is_dir():
+            for f in sorted(work.glob("*.v")):
+                if f.name not in result.project_files:
+                    # Skip testbenches and temp files
+                    if not any(f.stem.startswith(p) for p in 
+                              ("tb_", "gen_tpl_", "test_", "optimized_")):
+                        result.project_files[f.name] = f.read_text()
+        elif design_path.is_dir():
+            # Fallback: read from original directory
+            for f in sorted(design_path.glob("*.v")):
+                if f.name not in result.project_files:
+                    if not any(f.stem.startswith(p) for p in 
+                              ("tb_", "gen_tpl_", "test_", "optimized_")):
+                        result.project_files[f.name] = f.read_text()
 
         if self.verbose:
             print(f"\n   ── Stage 3 Complete ({result.total_time_seconds:.1f}s) ──")
