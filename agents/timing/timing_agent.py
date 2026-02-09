@@ -484,9 +484,6 @@ report_wns
 
 # Hold analysis
 report_checks -path_delay min -format full_clock_expanded
-
-# Summary
-report_design_area
 """
         (work_dir / "timing.tcl").write_text(sta_script)
 
@@ -512,20 +509,46 @@ report_design_area
         if tns_m:
             result.tns_ns = float(tns_m.group(1))
 
-        # Parse slack from path reports
-        slack_matches = re.findall(
-            r'slack\s*\((MET|VIOLATED)\)\s*([-\d.]+)', stdout)
-        for met_violated, slack_str in slack_matches:
+        # Split log into setup and hold sections using Path Type markers
+        # Setup = path_delay max, Hold = path_delay min
+        setup_section = ""
+        hold_section = ""
+        current_section = "setup"  # default to setup
+        for line in stdout.split('\n'):
+            if 'Path Type: max' in line or 'path_delay max' in line:
+                current_section = "setup"
+            elif 'Path Type: min' in line or 'path_delay min' in line:
+                current_section = "hold"
+            if current_section == "setup":
+                setup_section += line + '\n'
+            else:
+                hold_section += line + '\n'
+
+        # Parse setup slacks only from setup section
+        # OpenSTA format: "  3.63   slack (MET)" — value BEFORE slack keyword
+        setup_slacks = []
+        setup_slack_matches = re.findall(
+            r'([-\d.]+)\s+slack\s*\((MET|VIOLATED)\)', setup_section)
+        for slack_str, met_violated in setup_slack_matches:
             slack = float(slack_str)
-            if met_violated == "VIOLATED":
+            if met_violated == "VIOLATED" and slack < 0:
                 result.num_setup_violations += 1
                 if slack < result.wns_ns:
                     result.wns_ns = slack
+            setup_slacks.append(slack)
 
-        # Parse critical paths
+        # Parse hold slacks from hold section
+        hold_slacks = []
+        hold_slack_matches = re.findall(
+            r'([-\d.]+)\s+slack\s*\((MET|VIOLATED)\)', hold_section)
+        for slack_str, met_violated in hold_slack_matches:
+            slack = float(slack_str)
+            hold_slacks.append(slack)
+
+        # Parse critical paths from full log
         path_blocks = re.findall(
             r'Startpoint:\s*(\S+).*?Endpoint:\s*(\S+).*?'
-            r'slack\s*\((?:MET|VIOLATED)\)\s*([-\d.]+)',
+            r'([-\d.]+)\s+slack\s*\((?:MET|VIOLATED)\)',
             stdout, re.DOTALL)
         for start, end, slack in path_blocks[:5]:
             path = TimingPath(
@@ -536,12 +559,28 @@ report_design_area
                 is_violation=(float(slack) < 0))
             result.critical_paths.append(path)
 
-        # Calculate achieved frequency
+        # Calculate achieved frequency from SETUP slack only
         if result.wns_ns < 0:
+            # Setup violations: freq limited by worst path
             effective_period = result.clock_period_ns - result.wns_ns
             result.achieved_freq_mhz = 1000.0 / effective_period if effective_period > 0 else 0
+        elif setup_slacks:
+            # Timing met: compute max achievable freq from tightest SETUP slack
+            min_setup_slack = min(setup_slacks)
+            min_period = result.clock_period_ns - min_setup_slack
+            if min_period > 0:
+                result.achieved_freq_mhz = 1000.0 / min_period
+            else:
+                result.achieved_freq_mhz = result.target_freq_mhz
+            # Store actual setup slack as WNS (positive = margin)
+            result.wns_ns = min_setup_slack
         else:
             result.achieved_freq_mhz = result.target_freq_mhz
+
+        # Count hold violations separately
+        result.num_hold_violations = sum(1 for s in hold_slacks if s < 0)
+        if hold_slacks:
+            result.whs_ns = min(hold_slacks)
 
         if self.verbose:
             if result.timing_passed:

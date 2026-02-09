@@ -60,10 +60,10 @@ def get_top_module(unified_db) -> str:
         if hasattr(unified_db, 'enriched') and hasattr(unified_db.enriched, 'db'):
             top = unified_db.enriched.db.top_module
             if top:
-                return top
+                return top.name if hasattr(top, "name") else str(top)
         if hasattr(unified_db, 'design_db') and hasattr(unified_db.design_db, 'top_module'):
             if unified_db.design_db.top_module:
-                return unified_db.design_db.top_module
+                t = unified_db.design_db.top_module; return t.name if hasattr(t, "name") else str(t)
     except:
         pass
     return "top"
@@ -212,7 +212,8 @@ def run_single(test_file: Path, stages: str = "123t",
 
                 # Handle both old and new field names
                 result.t_cells = getattr(tr, 'num_cells', 0) or getattr(tr, 'cell_count', 0) or 0
-                result.t_wns = getattr(tr, 'wns_ns', 0) or 0
+                wns = getattr(tr, 'wns_ns', None)
+                result.t_wns = wns if wns is not None else 0.0
                 result.t_freq = getattr(tr, 'achieved_freq_mhz', 0) or 0
                 result.t_pass = getattr(tr, 'timing_passed', False) or getattr(tr, 'timing_met', False)
 
@@ -264,7 +265,7 @@ def print_report(results: List[TestResult], stages: str):
     if "1" in stages: hdr += "  FIX REM ITER  S1"
     if "2" in stages: hdr += "         TB    SIM   COV  S2"
     if "3" in stages: hdr += "           PWR         AREA  S3"
-    if "t" in stages: hdr += "  CELLS   WNS  FREQ   T"
+    if "t" in stages: hdr += "  CELLS     WNS  FREQ   T"
     if "4" in stages: hdr += "  SYN P&R GDS  S4"
     hdr += "  TIME  ERRORS"
     print(hdr)
@@ -301,7 +302,8 @@ def print_report(results: List[TestResult], stages: str):
 
         if "t" in stages:
             icon = "✅" if r.t_pass else "❌"
-            line += f"  {r.t_cells:>5} {r.t_wns:>5.2f} {r.t_freq:>5.0f}  {icon}"
+            wns_str = f"+{r.t_wns:.2f}" if r.t_wns >= 0 else f"{r.t_wns:.2f}"
+            line += f"  {r.t_cells:>5} {wns_str:>7} {r.t_freq:>5.0f}  {icon}"
             counts.setdefault("T", 0)
             if r.t_pass: counts["T"] += 1
 
