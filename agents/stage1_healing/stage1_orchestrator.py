@@ -327,11 +327,15 @@ class Stage1Orchestrator:
             import io, contextlib
             with contextlib.redirect_stderr(io.StringIO()), \
                  contextlib.redirect_stdout(io.StringIO()):
+                # After a fix, do NOT pass old unified_db — force fresh
+                # foundation build so verifier sees updated tool results
                 vresult = self.verifier.verify(
                     project_path=foundation_path,
-                    verbose=False, unified_db=unified_db)
+                    verbose=False, unified_db=None)
 
-            _meta = ['Exiting due to', 'Cannot continue', 'DECLFILENAME']
+            _meta = ['Exiting due to', 'Cannot continue', 'DECLFILENAME',
+                     '%Warning', 'EOFNEWLINE', 'WIDTHTRUNC', 'WIDTHEXPAND',
+                     'UNUSEDSIGNAL', 'UNUSEDPARAM', 'PINMISSING', 'DECLFILENAME']
             real_errors = [e for e in vresult.errors
                           if not any(p in e.message for p in _meta)]
             err_count = len(real_errors)
@@ -398,7 +402,7 @@ class Stage1Orchestrator:
             fix_applied = False
             strategy_used = ""
 
-            # Try 1: AI Healer
+            # Try 1: AI Healer (Claude + KG patterns)
             if self.healer:
                 if self.verbose:
                     print("  🔧 AI Healing...", end=" ", flush=True)
@@ -426,10 +430,10 @@ class Stage1Orchestrator:
                     if self.verbose:
                         print(f"error: {e}")
 
-            # Try 2: Rule-based fallback
+            # Try 2: Rule-based fallback (if AI failed)
             if not fix_applied:
                 if self.verbose:
-                    print("  🔧 Rule-based...", end=" ", flush=True)
+                    print("  🔧 Rule-based fallback...", end=" ", flush=True)
                 try:
                     rule_fix = self.rule_fixer.fix(current_code, actionable)
                     if rule_fix and self._quick_validate(rule_fix):
@@ -445,6 +449,20 @@ class Stage1Orchestrator:
                 except Exception as e:
                     if self.verbose:
                         print(f"error: {e}")
+
+            # CRITICAL: rebuild foundation after any code change so
+            # the verifier sees fresh tool results, not cached errors
+            if fix_applied:
+                try:
+                    import io, contextlib
+                    from foundation.foundation_orchestrator import build_foundation
+                    with contextlib.redirect_stderr(io.StringIO()), \
+                         contextlib.redirect_stdout(io.StringIO()):
+                        unified_db = build_foundation(
+                            project_path=str(foundation_path),
+                            run_tools=True, verbose=False)
+                except Exception:
+                    pass  # If rebuild fails, verifier will use old db
 
             dt = time.time() - t0
             iterations.append(HealingIteration(

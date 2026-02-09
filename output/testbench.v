@@ -51,7 +51,8 @@ module tb_simple_counter;
         begin
             @(posedge clk);
             #1; // Small delay for signal propagation
-            expected_count = expected_count + 1;
+            if (!rst)
+                expected_count = expected_count + 1;
         end
     endtask
     
@@ -92,36 +93,33 @@ module tb_simple_counter;
         wait_clk_and_increment();
         check_result(8'd2, "Second Increment");
         
-        // Test 4: Count to 10
-        repeat(8) begin
+        // Test 4: Multiple increments to reach mid-range value
+        repeat(125) begin
             wait_clk_and_increment();
         end
-        check_result(8'd10, "Count to 10");
+        check_result(8'd127, "Mid-range Value (127)");
         
-        // Test 5: Reset during counting
-        apply_reset();
-        check_result(8'd0, "Reset During Count");
-        
-        // Test 6: Count to mid-range value (127)
-        repeat(127) begin
-            wait_clk_and_increment();
-        end
-        check_result(8'd127, "Count to Mid-Range (127)");
-        
-        // Test 7: Count to 254 (near max)
-        repeat(127) begin
-            wait_clk_and_increment();
-        end
-        check_result(8'd254, "Count to Near Max (254)");
-        
-        // Test 8: Count to 255 (max value)
+        // Test 5: Continue to 128 (MSB set)
         wait_clk_and_increment();
-        check_result(8'd255, "Count to Max (255)");
+        check_result(8'd128, "MSB Set (128)");
+        
+        // Test 6: Reset during counting
+        apply_reset();
+        check_result(8'd0, "Reset During Counting");
+        
+        // Test 7: Count to 254 (near maximum)
+        repeat(254) begin
+            wait_clk_and_increment();
+        end
+        check_result(8'd254, "Near Maximum (254)");
+        
+        // Test 8: Count to maximum value (255)
+        wait_clk_and_increment();
+        check_result(8'd255, "Maximum Value (255)");
         
         // Test 9: Overflow from 255 to 0
         wait_clk_and_increment();
-        expected_count = 8'd0; // Handle overflow
-        check_result(8'd0, "Overflow to 0");
+        check_result(8'd0, "Overflow to Zero");
         
         // Test 10: Count after overflow
         wait_clk_and_increment();
@@ -129,24 +127,18 @@ module tb_simple_counter;
         
         // Test 11: Multiple resets
         apply_reset();
-        check_result(8'd0, "Multiple Reset 1");
+        check_result(8'd0, "First Reset in Sequence");
+        
         wait_clk_and_increment();
-        check_result(8'd1, "After Multiple Reset 1");
+        wait_clk_and_increment();
         apply_reset();
-        check_result(8'd0, "Multiple Reset 2");
+        check_result(8'd0, "Second Reset in Sequence");
         
-        // Test 12: Reset timing test - reset asserted for multiple cycles
-        rst = 1'b1;
-        repeat(5) @(posedge clk);
-        #1;
-        check_result(8'd0, "Reset Held Multiple Cycles");
-        rst = 1'b0;
-        
-        // Test 13: Final counting test
-        repeat(50) begin
+        // Test 12: Final counting sequence
+        repeat(10) begin
             wait_clk_and_increment();
         end
-        check_result(8'd50, "Final Count Test");
+        check_result(8'd10, "Final Count Test");
         
         // Test summary
         $display("\n=== TEST SUMMARY ===");

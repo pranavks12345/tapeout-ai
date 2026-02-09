@@ -1,10 +1,10 @@
 {
   "success": true,
-  "total_time_s": 94.71,
+  "total_time_s": 96.17,
   "input_files": 1,
   "modules": 1,
-  "s1_errors_fixed": 0,
-  "s1_errors_remaining": 3,
+  "s1_errors_fixed": 2,
+  "s1_errors_remaining": 1,
   "power_mw": 0.0,
   "area_gates": 24,
   "synth_cells": 24,
@@ -19,5 +19,5 @@
   "s4_wns_ns": 0.0,
   "s4_achieved_freq_mhz": 100,
   "s4_num_cells": 24,
-  "gds_file": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/openroad_2up7ttfs/simple_counter.gds"
+  "gds_file": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/openroad_h__gs0mr/simple_counter.gds"
 }
