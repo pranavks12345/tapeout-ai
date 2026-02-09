@@ -51,18 +51,49 @@ _CELL_MAP = {
 }
 
 
-def run_synthesis(design_path: Path, top_module: Optional[str] = None,
+def run_synthesis(design_path, top_module: Optional[str] = None,
+                  extra_files: Optional[List[Path]] = None,
                   timeout: int = 30) -> SynthResult:
-    """Run Yosys synthesis and extract real cell counts."""
+    """Run Yosys synthesis and extract real cell counts.
+    
+    Args:
+        design_path: Single .v file OR directory of .v files
+        top_module: Optional top module name
+        extra_files: Optional additional .v files to include
+        timeout: Synthesis timeout in seconds
+        
+    IMPORTANT: Single file = ONLY that file. No sibling auto-discovery.
+    """
     if not shutil.which("yosys"):
         return SynthResult(errors=["yosys not found"])
+
+    # Resolve file list — STRICT: only what's explicitly given
+    if isinstance(design_path, (list, tuple)):
+        verilog_files = [Path(f) for f in design_path]
+    else:
+        design_path = Path(design_path)
+        if design_path.is_dir():
+            verilog_files = sorted(design_path.glob("*.v"))
+            if not verilog_files:
+                return SynthResult(errors=[f"No .v files in {design_path}"])
+        else:
+            # Single file: ONLY this file. No sibling discovery.
+            verilog_files = [design_path]
+    
+    # Add extra files if provided
+    if extra_files:
+        existing = set(str(f) for f in verilog_files)
+        for ef in extra_files:
+            if str(ef) not in existing:
+                verilog_files.append(Path(ef))
 
     with tempfile.TemporaryDirectory() as tmpdir:
         tmpdir = Path(tmpdir)
         json_out = tmpdir / "stats.json"
 
         top_cmd = f"-top {top_module}" if top_module else ""
-        script = f"read_verilog {design_path}\nsynth {top_cmd}\nstat\nwrite_json {json_out}\n"
+        read_cmds = "\n".join(f"read_verilog {f}" for f in verilog_files)
+        script = f"{read_cmds}\nsynth {top_cmd}\nstat\nwrite_json {json_out}\n"
         script_path = tmpdir / "synth.ys"
         script_path.write_text(script)
 

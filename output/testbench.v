@@ -1,156 +1,280 @@
 `timescale 1ns/1ps
 
-module tb_simple_counter;
+module tb_uart_tx;
+
     // Testbench signals
-    reg clk;
-    reg rst;
-    wire [7:0] count;
+    reg        clk;
+    reg        rst_n;
+    reg        tx_start;
+    reg  [7:0] tx_data;
+    wire       tx_out;
+    wire       tx_busy;
     
-    // Test tracking variables
+    // Test control variables
     integer test_count;
     integer pass_count;
     integer fail_count;
+    integer i;
     
-    // Expected value tracking
-    reg [7:0] expected_count;
+    // Expected values
+    reg expected_tx_out;
+    reg expected_tx_busy;
     
     // DUT instantiation
-    simple_counter dut(
+    uart_tx dut (
         .clk(clk),
-        .rst(rst),
-        .count(count)
+        .rst_n(rst_n),
+        .tx_start(tx_start),
+        .tx_data(tx_data),
+        .tx_out(tx_out),
+        .tx_busy(tx_busy)
     );
     
     // Clock generation
-    always #5 clk = ~clk;
+    initial begin
+        clk = 0;
+        forever #5 clk = ~clk;
+    end
     
     // VCD dump
     initial begin
         $dumpfile("dump.vcd");
-        $dumpvars(0, tb_simple_counter);
+        $dumpvars(0, tb_uart_tx);
     end
     
-    // Task to check results
-    task check_result;
-        input [7:0] expected;
-        input [255:0] test_name;
+    // Test stimulus
+    initial begin
+        // Initialize counters
+        test_count = 0;
+        pass_count = 0;
+        fail_count = 0;
+        
+        // Initialize inputs
+        rst_n = 0;
+        tx_start = 0;
+        tx_data = 8'h00;
+        
+        // Reset sequence
+        #100;
+        rst_n = 1;
+        #20;
+        
+        $display("Starting UART TX testbench");
+        
+        // Test 1: Initial state after reset
+        test_idle_state();
+        
+        // Test 2: Start transmission with 0x00
+        test_transmission(8'h00);
+        
+        // Test 3: Start transmission with 0xFF
+        test_transmission(8'hFF);
+        
+        // Test 4: Start transmission with 0x55
+        test_transmission(8'h55);
+        
+        // Test 5: Start transmission with 0xAA
+        test_transmission(8'hAA);
+        
+        // Test 6: Back-to-back transmissions
+        test_back_to_back();
+        
+        // Test 7: Start signal during transmission
+        test_start_during_tx();
+        
+        // Test 8: Multiple edge case values
+        test_transmission(8'h01);
+        test_transmission(8'hFE);
+        test_transmission(8'h80);
+        
+        // Test summary
+        $display("PASS: %0d  FAIL: %0d", pass_count, fail_count);
+        $finish;
+    end
+    
+    // Task to test idle state
+    task test_idle_state;
         begin
             test_count = test_count + 1;
-            if (count === expected) begin
+            $display("Test %0d: Testing IDLE state", test_count);
+            
+            // Wait a few cycles
+            repeat(10) @(posedge clk);
+            
+            // Check state
+            $display("STATE: %0d", dut.state);
+            if (dut.state == 4'b0000) begin
+                $display("PASS: IDLE state correct");
                 pass_count = pass_count + 1;
-                $display("PASS: %s - Expected: %d, Got: %d", test_name, expected, count);
             end else begin
+                $display("FAIL: Expected IDLE state 0000, got %b", dut.state);
                 fail_count = fail_count + 1;
-                $display("FAIL: %s - Expected: %d, Got: %d", test_name, expected, count);
             end
         end
     endtask
     
-    // Task to wait for clock edges and update expected value
-    task wait_clk_and_increment;
+    // Task to test complete transmission
+    task test_transmission;
+        input [7:0] data;
         begin
-            @(posedge clk);
-            #1; // Small delay for signal propagation
-            if (!rst)
-                expected_count = expected_count + 1;
-        end
-    endtask
-    
-    // Task to apply reset
-    task apply_reset;
-        begin
-            rst = 1'b1;
-            expected_count = 8'b0;
-            @(posedge clk);
-            #1;
-            rst = 1'b0;
-        end
-    endtask
-    
-    // Main test sequence
-    initial begin
-        // Initialize
-        clk = 1'b0;
-        rst = 1'b0;
-        test_count = 0;
-        pass_count = 0;
-        fail_count = 0;
-        expected_count = 8'b0;
-        
-        // Test 1: Initial reset sequence
-        rst = 1'b1;
-        #100;
-        @(posedge clk);
-        #1;
-        check_result(8'b0, "Initial Reset");
-        rst = 1'b0;
-        
-        // Test 2: First increment after reset
-        wait_clk_and_increment();
-        check_result(8'd1, "First Increment");
-        
-        // Test 3: Second increment
-        wait_clk_and_increment();
-        check_result(8'd2, "Second Increment");
-        
-        // Test 4: Multiple increments to reach mid-range value
-        repeat(125) begin
-            wait_clk_and_increment();
-        end
-        check_result(8'd127, "Mid-range Value (127)");
-        
-        // Test 5: Continue to 128 (MSB set)
-        wait_clk_and_increment();
-        check_result(8'd128, "MSB Set (128)");
-        
-        // Test 6: Reset during counting
-        apply_reset();
-        check_result(8'd0, "Reset During Counting");
-        
-        // Test 7: Count to 254 (near maximum)
-        repeat(254) begin
-            wait_clk_and_increment();
-        end
-        check_result(8'd254, "Near Maximum (254)");
-        
-        // Test 8: Count to maximum value (255)
-        wait_clk_and_increment();
-        check_result(8'd255, "Maximum Value (255)");
-        
-        // Test 9: Overflow from 255 to 0
-        wait_clk_and_increment();
-        check_result(8'd0, "Overflow to Zero");
-        
-        // Test 10: Count after overflow
-        wait_clk_and_increment();
-        check_result(8'd1, "Count After Overflow");
-        
-        // Test 11: Multiple resets
-        apply_reset();
-        check_result(8'd0, "First Reset in Sequence");
-        
-        wait_clk_and_increment();
-        wait_clk_and_increment();
-        apply_reset();
-        check_result(8'd0, "Second Reset in Sequence");
-        
-        // Test 12: Final counting sequence
-        repeat(10) begin
-            wait_clk_and_increment();
-        end
-        check_result(8'd10, "Final Count Test");
-        
-        // Test summary
-        $display("\n=== TEST SUMMARY ===");
-        $display("PASS: %0d  FAIL: %0d", pass_count, fail_count);
-        $display("Total Tests: %0d", test_count);
-        
-        if (fail_count == 0)
-            $display("ALL TESTS PASSED!");
-        else
-            $display("SOME TESTS FAILED!");
+            test_count = test_count + 1;
+            $display("Test %0d: Testing transmission of 0x%02h", test_count, data);
             
-        $finish;
-    end
+            // Start transmission
+            tx_data = data;
+            tx_start = 1;
+            @(posedge clk);
+            tx_start = 0;
+            
+            // Wait for START state
+            wait_for_state(4'b0011);
+            $display("STATE: %0d", dut.state);
+            
+            // Wait through START bit
+            repeat(868) @(posedge clk);
+            
+            // Should be in DATA state
+            wait_for_state(4'b0101);
+            $display("STATE: %0d", dut.state);
+            
+            // Wait through all 8 data bits
+            repeat(868 * 8) @(posedge clk);
+            
+            // Should be in STOP state
+            wait_for_state(4'b1111);
+            $display("STATE: %0d", dut.state);
+            
+            // Wait through STOP bit
+            repeat(868) @(posedge clk);
+            
+            // Should return to IDLE
+            wait_for_state(4'b0000);
+            $display("STATE: %0d", dut.state);
+            
+            if (dut.state == 4'b0000) begin
+                $display("PASS: Transmission completed successfully");
+                pass_count = pass_count + 1;
+            end else begin
+                $display("FAIL: Did not return to IDLE state");
+                fail_count = fail_count + 1;
+            end
+        end
+    endtask
     
+    // Task to wait for specific state
+    task wait_for_state;
+        input [3:0] expected_state;
+        begin
+            while (dut.state != expected_state) begin
+                @(posedge clk);
+            end
+        end
+    endtask
+    
+    // Task to test back-to-back transmissions
+    task test_back_to_back;
+        begin
+            test_count = test_count + 1;
+            $display("Test %0d: Testing back-to-back transmissions", test_count);
+            
+            // First transmission
+            tx_data = 8'h33;
+            tx_start = 1;
+            @(posedge clk);
+            tx_start = 0;
+            
+            // Wait for completion
+            wait_for_state(4'b0011); // START
+            $display("STATE: %0d", dut.state);
+            repeat(868) @(posedge clk);
+            
+            wait_for_state(4'b0101); // DATA
+            $display("STATE: %0d", dut.state);
+            repeat(868 * 8) @(posedge clk);
+            
+            wait_for_state(4'b1111); // STOP
+            $display("STATE: %0d", dut.state);
+            repeat(868) @(posedge clk);
+            
+            wait_for_state(4'b0000); // IDLE
+            $display("STATE: %0d", dut.state);
+            
+            // Immediate second transmission
+            tx_data = 8'hCC;
+            tx_start = 1;
+            @(posedge clk);
+            tx_start = 0;
+            
+            wait_for_state(4'b0011); // START
+            $display("STATE: %0d", dut.state);
+            repeat(868) @(posedge clk);
+            
+            wait_for_state(4'b0101); // DATA
+            $display("STATE: %0d", dut.state);
+            repeat(868 * 8) @(posedge clk);
+            
+            wait_for_state(4'b1111); // STOP
+            $display("STATE: %0d", dut.state);
+            repeat(868) @(posedge clk);
+            
+            wait_for_state(4'b0000); // IDLE
+            $display("STATE: %0d", dut.state);
+            
+            if (dut.state == 4'b0000) begin
+                $display("PASS: Back-to-back transmissions completed");
+                pass_count = pass_count + 1;
+            end else begin
+                $display("FAIL: Back-to-back transmissions failed");
+                fail_count = fail_count + 1;
+            end
+        end
+    endtask
+    
+    // Task to test start signal during transmission
+    task test_start_during_tx;
+        begin
+            test_count = test_count + 1;
+            $display("Test %0d: Testing start signal during transmission", test_count);
+            
+            // Start transmission
+            tx_data = 8'h77;
+            tx_start = 1;
+            @(posedge clk);
+            tx_start = 0;
+            
+            // Wait for DATA state
+            wait_for_state(4'b0011); // START
+            $display("STATE: %0d", dut.state);
+            repeat(868) @(posedge clk);
+            
+            wait_for_state(4'b0101); // DATA
+            $display("STATE: %0d", dut.state);
+            repeat(868 * 4) @(posedge clk); // Wait for 4 data bits
+            
+            // Try to start another transmission (should be ignored)
+            tx_data = 8'h88;
+            tx_start = 1;
+            @(posedge clk);
+            tx_start = 0;
+            
+            // Continue waiting for current transmission to complete
+            repeat(868 * 4) @(posedge clk); // Remaining 4 data bits
+            
+            wait_for_state(4'b1111); // STOP
+            $display("STATE: %0d", dut.state);
+            repeat(868) @(posedge clk);
+            
+            wait_for_state(4'b0000); // IDLE
+            $display("STATE: %0d", dut.state);
+            
+            if (dut.state == 4'b0000) begin
+                $display("PASS: Start during transmission handled correctly");
+                pass_count = pass_count + 1;
+            end else begin
+                $display("FAIL: Start during transmission not handled correctly");
+                fail_count = fail_count + 1;
+            end
+        end
+    endtask
+
 endmodule

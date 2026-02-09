@@ -1,0 +1,65 @@
+{
+  "results": [
+    {
+      "test_name": "Test 01: Missing Semicolon",
+      "success": true,
+      "iterations": 2,
+      "error": null
+    },
+    {
+      "test_name": "Test 02: Undefined Signal",
+      "success": true,
+      "iterations": 2,
+      "error": null
+    },
+    {
+      "test_name": "Test 04: Wire in Always Block",
+      "success": true,
+      "iterations": 2,
+      "error": null
+    },
+    {
+      "test_name": "Test 05: Missing Begin/End",
+      "success": true,
+      "iterations": 2,
+      "error": null
+    },
+    {
+      "test_name": "Test 06: Typo in Module Name",
+      "success": true,
+      "iterations": 2,
+      "error": null
+    },
+    {
+      "test_name": "Test 07: Port Mismatch",
+      "success": true,
+      "iterations": 2,
+      "error": null
+    },
+    {
+      "test_name": "Test 08: Incorrect Operator",
+      "success": false,
+      "iterations": 0,
+      "error": "[Errno 2] No such file or directory: 'golden_tests/test_08_incorrect_operator/fixed.v'"
+    },
+    {
+      "test_name": "Test 09: Missing Port Declaration",
+      "success": false,
+      "iterations": 0,
+      "error": "[Errno 2] No such file or directory: 'golden_tests/test_09_missing_port_declaration/fixed.v'"
+    },
+    {
+      "test_name": "Test 10: Inverted Logic",
+      "success": false,
+      "iterations": 0,
+      "error": "[Errno 2] No such file or directory: 'golden_tests/test_10_inverted_logic/fixed.v'"
+    }
+  ],
+  "summary": {
+    "total": 9,
+    "successes": 6,
+    "failures": 3,
+    "success_rate": 66.66666666666666,
+    "avg_iterations": 2.0
+  }
+}

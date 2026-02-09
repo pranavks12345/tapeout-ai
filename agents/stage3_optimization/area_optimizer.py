@@ -222,6 +222,9 @@ class AreaOptimizer:
         code = design_path.read_text()
         if not synth: synth = run_synthesis(design_path)
         original = self.analyzer.analyze(unified_db, synth)
+        
+        # Track whether BEFORE used Yosys or estimation
+        before_used_yosys = synth and synth.success and synth.total_cells > 0
 
         # Deep AST analysis for real expression-level optimization
         ast_data = analyze_ast(design_path)
@@ -236,7 +239,8 @@ class AreaOptimizer:
         opps.sort(key=lambda o: o.reduction_gates, reverse=True)
 
         if self.verbose:
-            print(f"{original.total_gates} gates, {original.total_um2:.1f}um2, {len(opps)} opps", flush=True)
+            src = "yosys" if before_used_yosys else "est"
+            print(f"{original.total_gates} gates ({src}), {original.total_um2:.1f}um2, {len(opps)} opps", flush=True)
 
         optimized_code = code
         applied = []
@@ -252,37 +256,116 @@ class AreaOptimizer:
                 comp = subprocess.run(["iverilog", "-g2005", "-o", "/dev/null", str(opt_path)],
                     capture_output=True, text=True, timeout=10)
                 if comp.returncode == 0:
-                    optimized_code = opt
-                    synth_after = run_synthesis(opt_path)
-                    for o in real_opps[:4]:
-                        applied.append({'technique': o.technique, 'target': o.target, 'reduction_gates': o.reduction_gates})
+                    # Validate: optimized code must have same module name and ports
+                    if self._validate_equivalence(code, opt):
+                        optimized_code = opt
+                        synth_after = run_synthesis(opt_path)
+                        for o in real_opps[:4]:
+                            applied.append({'technique': o.technique, 'target': o.target, 'reduction_gates': o.reduction_gates})
+                    elif self.verbose:
+                        print("      📐 Area: AI output failed equivalence check, reverting")
 
-        if synth_after and synth_after.success:
-            opt_area = self.analyzer.analyze(unified_db, synth_after)
-        else:
-            total_red = sum(o.reduction_gates for o in real_opps[:4]) if applied else 0
+        # CRITICAL: Before and After MUST use the same measurement method
+        # If before used Yosys, after must use Yosys. If before used estimation, after uses estimation.
+        if applied and synth_after and synth_after.success and synth_after.total_cells > 0:
+            if before_used_yosys:
+                # Both Yosys — apples to apples
+                opt_area = self.analyzer.analyze(unified_db, synth_after)
+            else:
+                # Before was estimation but after has Yosys — use Yosys for BOTH
+                # Re-measure before with the after's Yosys as reference
+                opt_area = self.analyzer.analyze(unified_db, synth_after)
+                # But cap reduction at reasonable levels (max 30% for area)
+                if opt_area.total_gates < original.total_gates * 0.5:
+                    # Suspicious >50% reduction — AI probably mangled the design
+                    # Fall back to conservative estimate
+                    total_red = sum(o.reduction_gates for o in real_opps[:4])
+                    opt_gates = max(original.total_gates - total_red, int(original.total_gates * 0.7))
+                    scale = opt_gates / max(1, original.total_gates)
+                    opt_area = AreaBreakdown(
+                        total_um2=original.total_um2*scale, cell_area_um2=original.cell_area_um2*scale,
+                        wire_area_um2=original.wire_area_um2*scale, routing_um2=original.routing_um2*scale,
+                        total_gates=opt_gates, total_dff=original.total_dff,
+                        total_comb=max(0, original.total_comb - total_red),
+                        gate_equivalents=original.gate_equivalents*scale,
+                        tech_node=original.tech_node, cell_counts=original.cell_counts)
+        elif applied:
+            # AI changed code but synth_after failed or no Yosys — use conservative estimate
+            total_red = sum(o.reduction_gates for o in real_opps[:4])
+            # Cap at 30% max reduction from estimation
+            max_red = int(original.total_gates * 0.30)
+            total_red = min(total_red, max_red)
             opt_gates = max(1, original.total_gates - total_red)
             scale = opt_gates / max(1, original.total_gates)
-            opt_area = AreaBreakdown(total_um2=original.total_um2*scale, cell_area_um2=original.cell_area_um2*scale,
+            opt_area = AreaBreakdown(
+                total_um2=original.total_um2*scale, cell_area_um2=original.cell_area_um2*scale,
                 wire_area_um2=original.wire_area_um2*scale, routing_um2=original.routing_um2*scale,
-                total_gates=opt_gates, total_dff=original.total_dff, total_comb=max(0,original.total_comb-total_red),
-                gate_equivalents=original.gate_equivalents*scale, tech_node=original.tech_node, cell_counts=original.cell_counts)
+                total_gates=opt_gates, total_dff=original.total_dff,
+                total_comb=max(0, original.total_comb - total_red),
+                gate_equivalents=original.gate_equivalents*scale,
+                tech_node=original.tech_node, cell_counts=original.cell_counts)
+        else:
+            # No optimization applied — same as original
+            opt_area = AreaBreakdown(
+                total_um2=original.total_um2, cell_area_um2=original.cell_area_um2,
+                wire_area_um2=original.wire_area_um2, routing_um2=original.routing_um2,
+                total_gates=original.total_gates, total_dff=original.total_dff,
+                total_comb=original.total_comb, gate_equivalents=original.gate_equivalents,
+                tech_node=original.tech_node, cell_counts=dict(original.cell_counts))
 
         red_gates = original.total_gates - opt_area.total_gates
         red_pct = (red_gates / original.total_gates * 100) if original.total_gates > 0 else 0
         red_um2 = original.total_um2 - opt_area.total_um2
 
         if self.verbose:
-            if applied:
+            if applied and red_gates > 0:
                 print(f"      📐 Area: {original.total_gates}->{opt_area.total_gates} gates (-{red_pct:.0f}%, {len(applied)} applied)")
             else:
-                print(f"      📐 Area: {original.total_gates} gates (no AI changes)")
+                print(f"      📐 Area: {original.total_gates} gates (no reduction)")
 
+        compile_ok = (optimized_code != code) and applied
         return AreaResult(original_area=original, optimized_area=opt_area,
             original_code=code, optimized_code=optimized_code,
-            reduction_gates=red_gates, reduction_pct=red_pct, reduction_um2=red_um2,
+            reduction_gates=max(0, red_gates), reduction_pct=max(0, red_pct), reduction_um2=max(0, red_um2),
             opportunities=opps, applied=applied, synth_before=synth, synth_after=synth_after,
-            compile_ok=optimized_code!=code)
+            compile_ok=compile_ok if applied else True)
+
+    def _validate_equivalence(self, original_code: str, optimized_code: str) -> bool:
+        """Basic equivalence check: same module name, same ports, similar size."""
+        import re
+        
+        def extract_module_info(code):
+            # Extract module name
+            m = re.search(r'module\s+(\w+)', code)
+            name = m.group(1) if m else ""
+            # Extract port names
+            ports = set(re.findall(r'(?:input|output|inout)\s+(?:reg\s+)?(?:\[[\d:]+\]\s*)?(\w+)', code))
+            # Count always blocks
+            always_count = len(re.findall(r'always\s*@', code))
+            # Count lines (rough size proxy)
+            lines = len([l for l in code.split('\n') if l.strip() and not l.strip().startswith('//')])
+            return name, ports, always_count, lines
+        
+        orig_name, orig_ports, orig_always, orig_lines = extract_module_info(original_code)
+        opt_name, opt_ports, opt_always, opt_lines = extract_module_info(optimized_code)
+        
+        # Module name must match
+        if orig_name != opt_name:
+            return False
+        
+        # All original ports must still exist
+        if not orig_ports.issubset(opt_ports):
+            return False
+        
+        # Optimized code shouldn't be drastically smaller (>60% reduction = suspicious)
+        if opt_lines < orig_lines * 0.4:
+            return False
+        
+        # Should have at least the same number of always blocks (can't delete logic)
+        if opt_always < orig_always - 1:
+            return False
+        
+        return True
 
     def _ai_optimize(self, code, opps, db):
         if not self.ai: return None
@@ -299,14 +382,17 @@ ORIGINAL VERILOG:
 
 RULES:
 1. Output ONLY the complete optimized Verilog module(s). No explanations.
-2. Maintain functional equivalence. Same inputs/outputs/behavior.
+2. Maintain EXACT functional equivalence. Same inputs/outputs/behavior.
 3. Add comments like "// AREA OPT: resource sharing" where changes are made.
 4. Must be syntactically valid Verilog.
-5. Do NOT add new ports.
+5. Do NOT add or remove ports.
+6. Do NOT remove any always blocks or functional logic.
+7. Do NOT simplify the design by removing features.
+8. Only apply the specific optimizations listed above.
 
 Output the complete optimized Verilog:"""
         try:
-            response = self.ai.messages.create(model=AI_MODEL, max_tokens=4096,
+            response = self.ai.messages.create(model=AI_MODEL, max_tokens=8000,
                 messages=[{"role": "user", "content": prompt}])
             v = extract_verilog(response.content[0].text)
             if v and 'module' in v: return v

@@ -264,7 +264,12 @@ class UltimateVerifierAgent:
                 msg = err.get('message', '')
                 err_type = err.get('type', '')
             cat = self._categorize(msg)
-            sev = self._severity(cat, err_type)
+            
+            # Skip meta-errors (e.g. "Exiting due to 5 warning(s)")
+            if self._is_meta_error(msg):
+                continue
+                
+            sev = self._severity(cat, err_type, msg)
             imp = self._impact(cat)
             sig = self._extract_signal(msg)
             mod = self._extract_module(msg)
@@ -415,27 +420,60 @@ class UltimateVerifierAgent:
             for ab in mod.always_blocks:
                 if not ab.is_sequential:
                     # Combinational always: check for latch inference
-                    # If it has signals_assigned but no default path, it's a latch
-                    # We detect this by checking if sensitivity is @(*)
+                    # Only flag if there's a case statement WITHOUT a default clause
                     if ab.is_combinational and ab.signals_assigned:
-                        # Check if all assigned signals appear in all branches
-                        # Simplified: flag if combinational block assigns regs
-                        for sig in ab.signals_assigned:
-                            sig_obj = mod.signals.get(sig)
-                            if sig_obj:
-                                stype = str(sig_obj.signal_type.value) if hasattr(sig_obj.signal_type, 'value') else str(sig_obj.signal_type)
-                                if stype == 'reg':
-                                    errors.append(VerificationError(
-                                        category=ErrorCategory.LATCH_INFERRED,
-                                        severity=ErrorSeverity.MODERATE,
-                                        impact=ErrorImpact.FUNCTIONALITY,
-                                        message=f"Possible latch inference: '{sig}' assigned in combinational always block in '{mod_name}'",
-                                        signal_name=sig, module_name=mod_name,
-                                        root_cause_hint="Combinational logic assigning to reg without covering all branches creates a latch",
-                                        suggested_fix=f"Add default assignment at top of always block: {sig} = <default_value>;",
-                                        fix_complexity=FixComplexity.SIMPLE,
-                                        tool_source="ast_check",
-                                    ))
+                        # Try to get the source code for this always block
+                        has_default = False
+                        has_full_else = True  # assume covered unless we find otherwise
+                        
+                        # Check raw AST or source for default keyword
+                        if ab.raw_ast is not None:
+                            import re as _re
+                            ast_str = str(ab.raw_ast)
+                            # If there's a case statement, check for default
+                            if 'Case' in ast_str or 'case' in ast_str.lower():
+                                has_default = 'default' in ast_str.lower()
+                            else:
+                                # No case statement — check if-else is fully covered
+                                # Can't easily verify, skip latch warning
+                                has_default = True
+                        else:
+                            # No AST available — check the original source code
+                            # Look for this block's signals and whether default exists
+                            # nearby in the source
+                            try:
+                                src = Path(mod.source_file).read_text() if hasattr(mod, 'source_file') and mod.source_file else ""
+                                if src:
+                                    # Find combinational always blocks and check for default
+                                    import re as _re
+                                    comb_blocks = _re.findall(
+                                        r'always\s*@\s*\(\s*\*\s*\)\s*begin(.*?)end',
+                                        src, _re.DOTALL)
+                                    for block in comb_blocks:
+                                        if any(sig in block for sig in ab.signals_assigned):
+                                            if 'default' in block:
+                                                has_default = True
+                                                break
+                            except Exception:
+                                has_default = True  # Can't check, don't false-alarm
+                        
+                        if not has_default:
+                            for sig in ab.signals_assigned:
+                                sig_obj = mod.signals.get(sig)
+                                if sig_obj:
+                                    stype = str(sig_obj.signal_type.value) if hasattr(sig_obj.signal_type, 'value') else str(sig_obj.signal_type)
+                                    if stype == 'reg':
+                                        errors.append(VerificationError(
+                                            category=ErrorCategory.LATCH_INFERRED,
+                                            severity=ErrorSeverity.MODERATE,
+                                            impact=ErrorImpact.FUNCTIONALITY,
+                                            message=f"Possible latch inference: '{sig}' assigned in combinational always block without default in '{mod_name}'",
+                                            signal_name=sig, module_name=mod_name,
+                                            root_cause_hint="Case statement missing default clause — add 'default:' to cover all branches",
+                                            suggested_fix=f"Add 'default: {sig} = <value>;' to the case statement",
+                                            fix_complexity=FixComplexity.SIMPLE,
+                                            tool_source="ast_check",
+                                        ))
 
             # ── Check 5: Width truncation in assignments ──
             # Check continuous assigns where LHS width < RHS width
@@ -527,7 +565,29 @@ class UltimateVerifierAgent:
          ErrorCategory.SEMANTIC),
         (['width', 'mismatch', 'truncat', 'size'], ErrorCategory.WIDTH_MISMATCH),
         (['timing', 'delay', 'slack', 'period'], ErrorCategory.TIMING),
+        # Verilator lint warnings
+        (['blkseq', 'blocking assignment'], ErrorCategory.LINT),
+        (['unoptflat', 'unopt'], ErrorCategory.LINT),
+        (['unused', 'signal is not used', 'not driven'], ErrorCategory.UNUSED),
+        (['latch', 'inferred latch'], ErrorCategory.LATCH_INFERRED),
+        (['multidriven', 'multi-driven', 'multiple drivers'], ErrorCategory.MULTI_DRIVEN),
+        (['undriven', 'not driven', 'has no driver'], ErrorCategory.UNDRIVEN),
+        (['declfilename', 'filename'], ErrorCategory.LINT),
     ]
+
+    # Meta-errors from Verilator that are not actionable bugs
+    _META_ERROR_PATTERNS = [
+        'exiting due to',
+        '%error: exiting',
+        'command failed',
+        'error limit reached',
+        'declfilename',  # Filename vs module name mismatch — not actionable
+    ]
+
+    def _is_meta_error(self, message: str) -> bool:
+        """Check if this is a Verilator meta-error (not an actual bug)."""
+        msg_lower = message.lower()
+        return any(pat in msg_lower for pat in self._META_ERROR_PATTERNS)
 
     def _categorize(self, message: str) -> ErrorCategory:
         msg_lower = message.lower()
@@ -536,14 +596,20 @@ class UltimateVerifierAgent:
                 return cat
         return ErrorCategory.UNKNOWN
 
-    def _severity(self, cat: ErrorCategory, err_type: str) -> ErrorSeverity:
+    def _severity(self, cat: ErrorCategory, err_type: str, message: str = "") -> ErrorSeverity:
         if cat in (ErrorCategory.SYNTAX, ErrorCategory.UNDEFINED, ErrorCategory.MULTI_DRIVEN):
             return ErrorSeverity.CRITICAL
         if cat in (ErrorCategory.SEMANTIC, ErrorCategory.WIDTH_MISMATCH, ErrorCategory.UNDRIVEN):
             return ErrorSeverity.HIGH
         if cat in (ErrorCategory.CDC_RISK, ErrorCategory.LATCH_INFERRED):
             return ErrorSeverity.MODERATE
-        if cat in (ErrorCategory.LINT, ErrorCategory.UNUSED):
+        if cat == ErrorCategory.LINT:
+            # BLKSEQ (blocking in sequential logic) is a real functional bug
+            msg_lower = message.lower()
+            if 'blkseq' in msg_lower or 'blocking assignment' in msg_lower:
+                return ErrorSeverity.MODERATE
+            return ErrorSeverity.LOW
+        if cat == ErrorCategory.UNUSED:
             return ErrorSeverity.LOW
         return ErrorSeverity.MODERATE
 

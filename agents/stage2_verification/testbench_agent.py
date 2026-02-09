@@ -121,12 +121,15 @@ class UltimateTestbenchAgent:
             tb_path = self._save_temp(tb_code, design_path.parent, "gen_tb")
             ok, errors = self._compile_check(design_path, tb_path)
             if not ok:
-                # Try to fix
-                fixed = self._ai_fix(tb_code, errors, design_path, unified_db)
-                if fixed:
-                    tb_code = fixed
-                    tb_path = self._save_temp(fixed, design_path.parent, "gen_fixed")
-                    ok, errors = self._compile_check(design_path, tb_path)
+                # Try to fix — up to 2 attempts
+                for attempt in range(2):
+                    fixed = self._ai_fix(tb_code, errors, design_path, unified_db)
+                    if fixed:
+                        tb_code = fixed
+                        tb_path = self._save_temp(fixed, design_path.parent, "gen_fixed")
+                        ok, errors = self._compile_check(design_path, tb_path)
+                        if ok:
+                            break
                 if not ok:
                     tb_code = None  # Fall through to template
 
@@ -304,18 +307,30 @@ MANDATORY REQUIREMENTS:
 7. Toggle ALL data inputs through multiple values including edge cases (0, max, mid)
 8. Test summary: $display("PASS: %0d  FAIL: %0d", pass_count, fail_count);
 9. $finish after all tests
-10. Verilog-2001 ONLY — no SystemVerilog syntax
+10. Verilog-2001 ONLY — NO SystemVerilog syntax
 11. Use tasks for repeated test patterns
 12. Test at least 10 distinct scenarios
 13. All wire/reg declarations before any procedural code
 14. Instantiate DUT as: {intel['module_name']} dut(...)
+
+CRITICAL — DO NOT USE THESE (they cause compile errors):
+- NO 'logic' keyword (use 'reg' or 'wire' instead)
+- NO 'always_ff' or 'always_comb' (use 'always @(posedge clk)' or 'always @(*)')
+- NO 'bit' type
+- NO '++' or '--' operators (use 'x = x + 1')
+- NO 'string' type
+- NO 'interface' or 'modport'
+- NO 'unique case' or 'priority case' (use plain 'case')
+- NO 'assert' or 'assume' statements
+- NO 'foreach' loops (use 'for' with integer)
+- NO 'automatic' keyword in tasks
 
 Output ONLY the testbench code. No explanation. Start with `timescale.
 ```verilog"""
 
         try:
             resp = self.client.messages.create(
-                model=AI_MODEL, max_tokens=8000, temperature=0.15,
+                model=AI_MODEL, max_tokens=12000, temperature=0.15,
                 messages=[{"role": "user", "content": prompt}])
             return self._extract_code(resp.content[0].text)
         except Exception as e:

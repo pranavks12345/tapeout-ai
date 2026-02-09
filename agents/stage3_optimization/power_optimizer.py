@@ -127,16 +127,34 @@ class PowerAnalyzer:
         return pb
 
     def _est(self, sig) -> float:
+        """Estimate switching activity when no VCD data available.
+        Returns non-zero for all real signals so power is never artificially zero."""
         n = sig.name.lower()
-        if 'clk' in n:
+        stv = sig.signal_type
+        if hasattr(stv, 'value'):
+            stv = stv.value
+        
+        if 'clk' in n or 'clock' in n:
             return 1.0
-        if 'rst' in n:
+        if 'rst' in n or 'reset' in n:
             return 0.01
-        if any(k in n for k in ['data', 'addr']):
+        
+        # Data signals get meaningful activity estimates
+        if any(k in n for k in ['data', 'addr', 'wdata', 'rdata', 'din', 'dout']):
             return 0.25
-        if any(k in n for k in ['en', 'valid', 'ready', 'ack']):
+        if any(k in n for k in ['en', 'valid', 'ready', 'ack', 'req', 'busy', 'done']):
             return 0.15
-        return 0.10
+        if any(k in n for k in ['count', 'cnt', 'ptr', 'index']):
+            return 0.30
+        if any(k in n for k in ['state', 'next_state']):
+            return 0.20
+        if any(k in n for k in ['shift', 'buf', 'reg']):
+            return 0.20
+        
+        # Default: registers toggle ~10%, wires ~15%
+        if stv == 'reg':
+            return 0.10
+        return 0.15
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -318,8 +336,12 @@ class PowerOptimizer:
                                         'savings_mw': o.savings_mw})
 
         total_savings = sum(o.savings_mw for o in opps[:5]) if applied else 0
+        # Cap savings at 40% of original — more than that is unrealistic for RTL-level opts
+        max_savings = original.total_mw * 0.40
+        total_savings = min(total_savings, max_savings)
+        
         opt_power = PowerBreakdown(
-            total_mw=max(0.0, original.total_mw - total_savings),
+            total_mw=max(0.0001, original.total_mw - total_savings) if original.total_mw > 0 else 0.0,
             dynamic_mw=max(0.0, original.dynamic_mw - total_savings * 0.7),
             leakage_mw=max(0.0, original.leakage_mw - total_savings * 0.3),
             clock_tree_mw=original.clock_tree_mw * (0.7 if any(

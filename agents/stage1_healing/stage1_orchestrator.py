@@ -57,6 +57,7 @@ class Stage1Result:
     iterations: List[HealingIteration] = field(default_factory=list)
     total_errors_fixed: int = 0
     remaining_errors: int = 0
+    final_error_list: List[Dict] = field(default_factory=list)
     total_duration_s: float = 0.0
     verification_result: object = None
     agent_status: Dict[str, str] = field(default_factory=dict)
@@ -510,6 +511,7 @@ class Stage1Orchestrator:
             iterations=iterations,
             total_errors_fixed=max(0, initial_errors - err_count),
             remaining_errors=err_count,
+            final_error_list=error_dicts if err_count > 0 else [],
             total_duration_s=total_dur,
             verification_result=vresult,
             agent_status=self._agent_status())

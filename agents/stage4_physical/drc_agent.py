@@ -352,7 +352,18 @@ quit
             
         except (subprocess.TimeoutExpired, FileNotFoundError) as e:
             logger.warning(f"Magic DRC failed: {e}")
-            return [], f"[Magic DRC] Failed: {e}\n"
+            # Return a sentinel so clean=False (we don't know if it's actually clean)
+            timeout_viol = DRCViolation(
+                rule="magic.timeout",
+                category=DRCCategory.OTHER,
+                severity=DRCSeverity.MINOR,
+                fixability=Fixability.MANUAL,
+                layer="tool",
+                description=f"Magic DRC timed out ({e}). DRC status unknown.",
+                count=0,
+                auto_fix_strategy=None,
+            )
+            return [timeout_viol], f"[Magic DRC] Timed out: {e}\n"
 
     def _generate_fix_params(self, auto_fixable: List[DRCViolation]) -> Dict:
         """Generate OpenROAD parameters to fix auto-fixable violations."""

@@ -457,10 +457,17 @@ class PipelineOrchestrator:
                         print(f"     ⚠️ {s1r.remaining_errors} issues found "
                               f"(set ANTHROPIC_API_KEY to enable AI healing)")
             
-            # Track unfixed issues as warnings (pipeline can continue but should report)
+            # Track unfixed issues — these are real problems, not just warnings
             if s1r.remaining_errors > 0:
                 result.warnings.append(
                     f"Stage 1: {s1r.remaining_errors} RTL issues not resolved")
+                # Errors with critical/high severity should fail the pipeline
+                has_critical = any(
+                    e.get('severity') in ('critical', 'high')
+                    for e in (s1r.final_error_list or []))
+                if has_critical:
+                    result.errors.append(
+                        f"Stage 1: {s1r.remaining_errors} critical/high RTL errors remain")
             
             # If healing changed the code, write to work_dir
             if s1r.final_code and s1r.final_code != s1r.original_code:
@@ -735,6 +742,26 @@ class PipelineOrchestrator:
             if result.stage4.rtl_modified and result.stage4.final_code:
                 result.optimized_code = result.stage4.final_code
             
+            # Copy physical design files BEFORE cleanup deletes temp dir
+            if result.stage4.gds_file and result.output_dir:
+                gds_src = Path(result.stage4.gds_file)
+                od = Path(result.output_dir)
+                if gds_src.exists() and od.exists():
+                    gds_dst = od / gds_src.name
+                    shutil.copy2(gds_src, gds_dst)
+                    result.stage4.gds_file = str(gds_dst)
+                    if self.verbose:
+                        print(f"     📦 GDS: {gds_src.name} ({gds_src.stat().st_size} bytes)")
+            
+            # Copy DEF if available
+            if result.stage4.gds_file and result.output_dir:
+                gds_dir = Path(result.stage4.gds_file).parent
+                od = Path(result.output_dir)
+                for ext in ['def']:
+                    for f in gds_dir.glob(f'*.{ext}'):
+                        if not (od / f.name).exists():
+                            shutil.copy2(f, od / f.name)
+            
             s4.close()
             
         except ImportError:
@@ -809,11 +836,12 @@ class PipelineOrchestrator:
                 if not dest.exists():
                     shutil.copy2(f, dest)
         
-        # Copy GDS if Stage 4 produced one
+        # Copy GDS if Stage 4 produced one (skip if already copied)
         if result.stage4 and result.stage4.gds_file:
             gds_src = Path(result.stage4.gds_file)
-            if gds_src.exists():
-                shutil.copy2(gds_src, output_dir / gds_src.name)
+            gds_dst = output_dir / gds_src.name
+            if gds_src.exists() and gds_src.resolve() != gds_dst.resolve():
+                shutil.copy2(gds_src, gds_dst)
     
     # ───────────────────────────────────────────────────────────────────────
     # HELPERS
