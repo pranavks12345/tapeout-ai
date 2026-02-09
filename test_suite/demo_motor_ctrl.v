@@ -1,6 +1,3 @@
-// Motor Speed Controller with PWM, Fault Detection, and Sensor Feedback
-// -- This design has REAL bugs that RTL-Autopilot will find and fix --
-
 module motor_controller(
     input clk,
     input rst_n,
@@ -30,14 +27,14 @@ module motor_controller(
 
     // Speed regulation (PI controller)
     reg [8:0] speed_error;         // signed error
-    reg [8:0] error_sum            // BUG 1: missing semicolon
+    reg [8:0] error_sum;
     reg [7:0] correction;
 
     // Fault detection
     reg [3:0] fault_counter;
     reg [7:0] prev_speed;
-    reg stall_detected
-    reg overcurrent;               // BUG 2: missing semicolon (line above)
+    reg stall_detected;
+    reg overcurrent;
 
     // Thermal management
     reg [7:0] duty_limit;
@@ -99,9 +96,9 @@ module motor_controller(
 
                     // Proportional term
                     if (speed_error[8])  // negative error (too fast)
-                        correction <= (~speed_error[7:0]) >> 2
+                        correction <= (~speed_error[7:0]) >> 2;
                     else                 // positive error (too slow)
-                        correction <= speed_error[7:0] >> 2;   // BUG 3: missing semicolon above
+                        correction <= speed_error[7:0] >> 2;
 
                     // Integral term (accumulate error)
                     if (!speed_error[8] && error_sum < 9'h0FF)
@@ -127,8 +124,8 @@ module motor_controller(
                     end
 
                     // Thermal derating
-                    thermal_counter <= thermal_counter + 1
-                    if (thermal_counter == 0)            // BUG 4: missing semicolon above
+                    thermal_counter <= thermal_counter + 1;
+                    if (thermal_counter == 0)
                         duty_limit <= (pwm_duty > 8'hC0) ? duty_limit - 1 : 8'hE0;
                 end
 
