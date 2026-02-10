@@ -698,9 +698,10 @@ opt
 synth -top {top_module}
 dfflibmap -liberty /pdk/{self.liberty_file}
 abc -liberty /pdk/{self.liberty_file}
+hilomap -hicell sky130_fd_sc_hd__conb_1 HI -locell sky130_fd_sc_hd__conb_1 LO
 opt_clean
 stat
-write_verilog -noattr {output_netlist}
+write_verilog -noattr -noexpr -nodec {output_netlist}
 """
         else:
             yosys_script = f"""
@@ -713,7 +714,7 @@ techmap
 opt
 clean
 stat
-write_verilog -noattr {output_netlist}
+write_verilog -noattr -noexpr -nodec {output_netlist}
 """
         self._write_file("synth.ys", yosys_script)
         
@@ -991,6 +992,7 @@ read_lef {lef_file}
 read_verilog synth.v
 link_design {top_module}
 
+
 # Read constraints
 read_sdc constraints.sdc
 
@@ -1018,7 +1020,8 @@ detailed_placement
 check_placement
 
 # Clock (ideal for now — CTS with Sky130 buffers is fragile in OpenROAD)
-create_clock -period {1000.0 / constraints.target_frequency_mhz:.2f} [get_ports clk]
+create_clock -period {(1000.0 / constraints.target_frequency_mhz):.2f} [get_ports clk]
+
 
 # Global routing
 set_global_routing_layer_adjustment met1 0.8

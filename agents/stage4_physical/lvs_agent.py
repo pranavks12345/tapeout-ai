@@ -161,8 +161,8 @@ class LVSAgent:
         spice_out = work_dir / f"{design_name}_extracted.spice"
 
         tcl = f"""
-lef read /pdk/sky130A/libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef
-lef read /pdk/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef
+lef read /tmp/pdk/sky130A/libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef
+lef read /tmp/pdk/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef
 def read {def_path}
 load {design_name}
 extract all
@@ -177,7 +177,7 @@ quit
                  "-v", f"{self.pdk_path}:/pdk",
                  self.docker_image,
                  "magic", "-dnull", "-noconsole",
-                 "-T", "/pdk/sky130A/libs.tech/magic/sky130A.tech"],
+                 "-T", "/tmp/pdk/sky130A/libs.tech/magic/sky130A.tech"],
                 input=tcl, capture_output=True, text=True, timeout=120,
             )
             if spice_out.exists():
@@ -191,7 +191,7 @@ quit
         """Run netgen LVS comparison."""
         work_dir = Path(schematic).parent
         
-        setup_file = "/pdk/sky130A/libs.tech/netgen/sky130A_setup.tcl"
+        setup_file = "/tmp/pdk/sky130A/libs.tech/netgen/sky130A_setup.tcl"
         
         netgen_cmd = (
             f'netgen -batch lvs '

@@ -314,8 +314,8 @@ quit
                  "-v", f"{self.pdk_path}:/pdk",
                  self.docker_image,
                  "magic", "-dnull", "-noconsole", "-T", 
-                 "/pdk/sky130A/libs.tech/magic/sky130A.tech",
-                 "-rcfile", "/pdk/sky130A/libs.tech/magic/sky130A.magicrc"],
+                 "/tmp/pdk/sky130A/libs.tech/magic/sky130A.tech",
+                 "-rcfile", "/tmp/pdk/sky130A/libs.tech/magic/sky130A.magicrc"],
                 input=tcl_script,
                 capture_output=True, text=True, timeout=120,
             )

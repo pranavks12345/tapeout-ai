@@ -770,7 +770,7 @@ class PipelineOrchestrator:
             result.warnings.append("Stage 4 skipped: OpenROAD not available")
         except RuntimeError as e:
             if self.verbose:
-                print(f"\n  ⚠️ Stage 4 skipped (Docker/OpenROAD not available)")
+                print(f"\n  ⚠️ Stage 4 skipped: {e}")
             result.warnings.append(f"Stage 4 skipped: Docker/OpenROAD not available")
             result.stage4 = None
         except Exception as e:

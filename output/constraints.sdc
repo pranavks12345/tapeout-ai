@@ -1,5 +1,5 @@
 # RTL-Autopilot Generated SDC
-# Target: 100.0 MHz (10.000 ns period)
+# Target: 100 MHz (10.000 ns period)
 
 # Clock definition
 create_clock -name clk -period 10.000 [get_ports {clk}]
