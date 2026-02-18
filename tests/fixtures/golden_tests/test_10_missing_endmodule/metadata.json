@@ -1,8 +1,0 @@
-{
-    "name": "Missing endmodule",
-    "bug_type": "SYNTAX",
-    "difficulty": "easy",
-    "description": "Module declaration missing closing 'endmodule' keyword",
-    "expected_error_type": "syntax error",
-    "expected_fix": "Add 'endmodule' at end of module"
-}

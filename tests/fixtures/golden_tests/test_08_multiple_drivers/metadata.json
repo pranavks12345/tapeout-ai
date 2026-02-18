@@ -1,8 +1,0 @@
-{
-    "name": "Multiple Drivers",
-    "bug_type": "MULTIPLE_DRIVERS",
-    "difficulty": "medium",
-    "description": "Signal 'result' is assigned in two different assign statements",
-    "expected_error_type": "error",
-    "expected_fix": "Combine assignments or use only one driver"
-}

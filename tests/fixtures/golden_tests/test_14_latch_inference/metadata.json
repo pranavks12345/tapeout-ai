@@ -1,7 +1,0 @@
-{
-    "name": "Latch Inference",
-    "bug_type": "LATCH",
-    "difficulty": "medium",
-    "description": "Incomplete case statement causes unintended latch",
-    "expected_fix": "Add missing case or default statement"
-}

@@ -1,9 +1,8 @@
 __pycache__/
-*.pyc
 .DS_Store
-workspace/
-scraper_cache*/
+.env
 *.log
-.env
-.env
+*.pyc
 pdk/
+scraper_cache*/
+workspace/

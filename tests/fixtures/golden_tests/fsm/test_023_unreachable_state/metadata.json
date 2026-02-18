@@ -1,5 +1,0 @@
-{
-  "name": "Unreachable FSM state",
-  "difficulty": "medium",
-  "bug_type": "FSM"
-}

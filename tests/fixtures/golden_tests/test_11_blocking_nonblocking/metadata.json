@@ -1,7 +1,0 @@
-{
-    "name": "Blocking vs Non-blocking",
-    "bug_type": "ASSIGNMENT_TYPE",
-    "difficulty": "medium",
-    "description": "Using blocking (=) instead of non-blocking (<=) in sequential logic",
-    "expected_fix": "Change = to <= in always @(posedge clk) blocks"
-}
