@@ -26,13 +26,22 @@ from enum import Enum
 import re
 import subprocess
 import tempfile
+import shutil
+import logging
 
+logger = logging.getLogger("tapeout_ai.verifier")
 
 # Foundation imports
 import sys
-project_root = Path(__file__).parent.parent.parent
-sys.path.insert(0, str(project_root))
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
 from foundation.foundation_orchestrator import build_foundation
+
+
+def _check_tool(name: str) -> bool:
+    """Check if an EDA tool is available on PATH."""
+    return shutil.which(name) is not None
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -152,12 +161,20 @@ class UltimateVerifierAgent:
     """
 
     def __init__(self):
-        pass
+        # Check tool availability upfront
+        self._has_iverilog = _check_tool('iverilog')
+        self._has_verilator = _check_tool('verilator')
+        if not self._has_iverilog:
+            logger.warning("iverilog not found — compilation checks disabled")
+        if not self._has_verilator:
+            logger.info("verilator not found — lint checks disabled")
 
     def verify(self, project_path: Path, verbose: bool = False,
                unified_db=None) -> VerificationResult:
         if verbose:
             print("      🔍 Verifier Agent analyzing design...", flush=True)
+            if not self._has_iverilog:
+                print("         ⚠ iverilog not found — compilation checks skipped")
 
         # Build foundation if not provided
         if unified_db is None:
@@ -477,11 +494,11 @@ class UltimateVerifierAgent:
 
             # ── Check 5: Width truncation in assignments ──
             # Check continuous assigns where LHS width < RHS width
-            for ca in mod.continuous_assigns:
-                lhs_sig = mod.signals.get(ca.lhs)
+            for ca in getattr(mod, 'continuous_assigns', []):
+                lhs_sig = mod.signals.get(getattr(ca, 'lhs', ''))
                 if not lhs_sig:
                     continue
-                for rhs_name in ca.rhs_signals:
+                for rhs_name in getattr(ca, 'rhs_signals', []):
                     rhs_sig = mod.signals.get(rhs_name)
                     if rhs_sig and rhs_sig.width > lhs_sig.width:
                         errors.append(VerificationError(

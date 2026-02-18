@@ -240,6 +240,9 @@ class DesignDatabase:
         self.total_signals = 0
         self.total_ports = 0
         self.total_always_blocks = 0
+        
+        # Constraints (set externally by foundation orchestrator or SDC parser)
+        self.sdc_constraints = None
     
     # ───────────────────────────────────────────────────────────────────
     # MAIN ENTRY POINT
@@ -583,16 +586,20 @@ class DesignDatabase:
             v = node.value
             try:
                 if "'h" in v.lower():
-                    return int(v.split("'")[0] or '32'), int(v.lower().split("'h")[-1], 16)
+                    return int(v.lower().split("'h")[-1], 16)
                 if "'b" in v.lower():
                     return int(v.lower().split("'b")[-1], 2)
                 if "'d" in v.lower():
                     return int(v.lower().split("'d")[-1])
+                if "'o" in v.lower():
+                    return int(v.lower().split("'o")[-1], 8)
                 return int(v)
             except (ValueError, IndexError):
                 return v
         if isinstance(node, Identifier):
             return node.name
+        
+        # Binary operators — all common Verilog math
         if isinstance(node, Minus):
             l, r = self._eval_expr(node.left), self._eval_expr(node.right)
             if isinstance(l, int) and isinstance(r, int):
@@ -601,6 +608,51 @@ class DesignDatabase:
             l, r = self._eval_expr(node.left), self._eval_expr(node.right)
             if isinstance(l, int) and isinstance(r, int):
                 return l + r
+        
+        # Handle operators by class name (pyverilog AST types)
+        if hasattr(node, 'left') and hasattr(node, 'right'):
+            l, r = self._eval_expr(node.left), self._eval_expr(node.right)
+            if isinstance(l, int) and isinstance(r, int):
+                name = type(node).__name__
+                if name == 'Times':
+                    return l * r
+                elif name == 'Divide' and r != 0:
+                    return l // r
+                elif name == 'Mod' and r != 0:
+                    return l % r
+                elif name == 'Sll':
+                    return l << r
+                elif name == 'Srl':
+                    return l >> r
+                elif name == 'Sra':
+                    return l >> r  # arithmetic shift (simplified)
+                elif name == 'Power':
+                    return l ** r
+                elif name == 'And':
+                    return l & r
+                elif name == 'Or':
+                    return l | r
+                elif name == 'Xor':
+                    return l ^ r
+                elif name == 'LessThan':
+                    return int(l < r)
+                elif name == 'GreaterThan':
+                    return int(l > r)
+                elif name == 'Eq' or name == 'Eql':
+                    return int(l == r)
+        
+        # Unary operators
+        if hasattr(node, 'var'):
+            v = self._eval_expr(node.var)
+            if isinstance(v, int):
+                name = type(node).__name__
+                if name == 'Uminus':
+                    return -v
+                elif name == 'Ulnot':
+                    return int(not v)
+                elif name == 'Unot':
+                    return ~v & 0xFFFFFFFF
+        
         return None
     
     def _expr_str(self, node):
@@ -1032,8 +1084,13 @@ class DesignDatabase:
                             name=sn, signal_type=SignalType.REG if t=='reg' else SignalType.WIRE,
                             width=abs(msb-lsb)+1, msb=msb, lsb=lsb, module=mod_name)
                 
-                for am in re.finditer(r'always\s*@\s*\(([^)]*)\)', body):
+                # Always blocks with signal extraction
+                # Match: always @(...) begin...end or always @(...) single_statement;
+                for am in re.finditer(
+                    r'always\s*@\s*\(([^)]*)\)\s*(begin\b.*?end\b|[^;]*;)',
+                    body, re.DOTALL):
                     sens = am.group(1)
+                    block_body = am.group(2)
                     ab = AlwaysBlock()
                     if '*' in sens:
                         ab.is_combinational = True
@@ -1050,6 +1107,26 @@ class DesignDatabase:
                                 ab.reset_is_async = True
                                 ab.reset_is_active_low = (edge == 'negedge')
                         ab.is_sequential = bool(ab.clock_signal)
+                    
+                    # Extract signals_assigned (LHS of <= or =)
+                    known_sigs = set(mod.signals.keys())
+                    for lhs_m in re.finditer(r'(\w+)\s*(?:\[.*?\])?\s*<=', block_body):
+                        name = lhs_m.group(1)
+                        if name in known_sigs:
+                            ab.signals_assigned.append(name)
+                    for lhs_m in re.finditer(r'(\w+)\s*(?:\[.*?\])?\s*=(?!=)', block_body):
+                        name = lhs_m.group(1)
+                        if name in known_sigs and name not in ab.signals_assigned:
+                            ab.signals_assigned.append(name)
+                    
+                    # Extract signals_read (RHS identifiers that are known signals)
+                    # Simple approach: any known signal name in the body that isn't on LHS
+                    assigned_set = set(ab.signals_assigned)
+                    for word in re.findall(r'\b(\w+)\b', block_body):
+                        if word in known_sigs and word not in assigned_set:
+                            if word not in ab.signals_read:
+                                ab.signals_read.append(word)
+                    
                     mod.always_blocks.append(ab)
                 
                 for lp in re.finditer(r'localparam\s+(?:\[.*?\])?\s*(\w+)\s*=\s*([^;]+)', body):
@@ -1062,6 +1139,33 @@ class DesignDatabase:
                         mod.localparams[n] = val
                     except ValueError:
                         mod.localparams[n] = v
+                
+                # Continuous assigns: assign lhs = rhs;
+                for ca_m in re.finditer(r'assign\s+(\w+(?:\[.*?\])?)\s*=\s*([^;]+);', body):
+                    mod.continuous_assigns.append(
+                        ContinuousAssign(lhs=ca_m.group(1).strip(), 
+                                        rhs=ca_m.group(2).strip()))
+                
+                # Module instances: module_type [#(...)] instance_name (...);
+                for inst_m in re.finditer(
+                    r'(\w+)\s+(?:#\s*\([^)]*\)\s*)?(\w+)\s*\((?:[^;]*)\)\s*;', body):
+                    inst_type = inst_m.group(1)
+                    inst_name = inst_m.group(2)
+                    # Skip Verilog keywords that look like instances
+                    if inst_type in ('wire', 'reg', 'input', 'output', 'inout',
+                                     'assign', 'always', 'initial', 'parameter',
+                                     'localparam', 'integer', 'real', 'genvar',
+                                     'begin', 'end', 'if', 'else', 'case',
+                                     'function', 'task', 'generate', 'for'):
+                        continue
+                    mi = ModuleInstance(
+                        name=inst_name, module_name=inst_type, module=mod_name)
+                    mod.instances.append(mi)
+                    # Build hierarchy
+                    if mod_name not in self.module_hierarchy:
+                        self.module_hierarchy[mod_name] = []
+                    if inst_type not in self.module_hierarchy[mod_name]:
+                        self.module_hierarchy[mod_name].append(inst_type)
                 
                 self.total_signals += len(mod.signals)
                 self.total_ports += len(mod.ports)

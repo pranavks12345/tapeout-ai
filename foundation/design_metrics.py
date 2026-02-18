@@ -158,6 +158,7 @@ class DesignMetricsCalculator:
                  project_bundle: Any = None,  # ProjectBundle
                  fsms: List = None,
                  vcd_analysis: Any = None,
+                 tool_results: Any = None,  # ToolIntegrationResults
                  verbose: bool = True) -> DesignMetrics:
         """
         Calculate all metrics
@@ -167,6 +168,7 @@ class DesignMetricsCalculator:
             project_bundle: Optional ProjectBundle
             fsms: Optional list of detected FSMs
             vcd_analysis: Optional VCD analysis
+            tool_results: Optional ToolIntegrationResults (Yosys/Verilator)
             verbose: Print progress
         """
         
@@ -174,14 +176,14 @@ class DesignMetricsCalculator:
             print("📊 Calculating design metrics...")
         
         # Initialize
-        project_name = design_db.top_module or "unknown"
+        project_name = getattr(design_db, 'top_module', None) or "unknown"
         self.metrics = DesignMetrics(project_name=project_name)
         
         # Calculate each category
         self._calculate_code_metrics(design_db, project_bundle)
         self._calculate_structure_metrics(design_db, fsms)
         self._calculate_complexity_metrics(design_db)
-        self._calculate_ppa_estimates(design_db, vcd_analysis)
+        self._calculate_ppa_estimates(design_db, vcd_analysis, tool_results)
         
         # Generate suggestions
         self._generate_suggestions()
@@ -222,19 +224,21 @@ class DesignMetricsCalculator:
         
         # Count instances and assigns from modules
         for module in db.modules.values():
-            self.metrics.code.instances += len(module.instances)
-            self.metrics.code.assigns += len(module.assigns)
+            self.metrics.code.instances += len(getattr(module, 'instances', []))
+            self.metrics.code.assigns += len(getattr(module, 'continuous_assigns', []))
     
     def _calculate_structure_metrics(self, db: Any, fsms: List):
         """Calculate structure metrics"""
         
-        self.metrics.structure.hierarchy_depth = db.get_hierarchy_depth()
-        self.metrics.structure.top_module = db.top_module
-        self.metrics.structure.clock_domains = len(db.clock_domains)
+        self.metrics.structure.hierarchy_depth = (
+            db.get_hierarchy_depth() if hasattr(db, 'get_hierarchy_depth') else 1
+        )
+        self.metrics.structure.top_module = getattr(db, 'top_module', None)
+        self.metrics.structure.clock_domains = len(getattr(db, 'clock_domains', {}))
         
         # Count resets (signals with 'rst' or 'reset' in name)
         for module in db.modules.values():
-            for sig_name in module.signals:
+            for sig_name in getattr(module, 'signals', {}):
                 if 'rst' in sig_name.lower() or 'reset' in sig_name.lower():
                     self.metrics.structure.reset_signals += 1
         
@@ -258,9 +262,9 @@ class DesignMetricsCalculator:
         # Cyclomatic complexity (from control flow)
         complexity = 0
         for module in db.modules.values():
-            for always_block in module.always_blocks:
+            for always_block in getattr(module, 'always_blocks', []):
                 # Rough estimate: count decision points
-                complexity += len(always_block.signals_read)
+                complexity += len(getattr(always_block, 'signals_read', []))
         
         self.metrics.complexity.cyclomatic_complexity = complexity
         
@@ -295,43 +299,77 @@ class DesignMetricsCalculator:
             self.metrics.complexity.testability_score * 0.5
         )
     
-    def _calculate_ppa_estimates(self, db: Any, vcd: Any):
-        """Calculate PPA estimates"""
+    def _calculate_ppa_estimates(self, db: Any, vcd: Any, tool_results: Any = None):
+        """Calculate PPA estimates — uses real Yosys data when available."""
         
-        # Area estimate (rough)
-        self.metrics.ppa.register_count = sum(
-            len(domain.registers) for domain in db.clock_domains.values()
-        )
+        # ═══ AREA: prefer real Yosys data ═══
+        synth = None
+        if tool_results and hasattr(tool_results, 'synthesis'):
+            synth = tool_results.synthesis
         
-        # Estimate combinational logic (very rough)
-        self.metrics.ppa.gate_count = (
-            self.metrics.code.assigns * 5 +  # Each assign ~5 gates
-            self.metrics.code.always_blocks * 20  # Each always block ~20 gates
-        )
-        
-        self.metrics.ppa.estimated_area = (
-            self.metrics.ppa.register_count * 6 +  # DFF ~6 gate equivalents
-            self.metrics.ppa.gate_count
-        )
-        
-        # Power estimate (if VCD available)
-        if vcd:
-            # Dynamic power ∝ switching activity
-            total_activity = sum(vcd.get_switching_activity(s) 
-                               for s in vcd.signals.keys())
+        if synth and synth.gate_count > 0:
+            # Real data from Yosys synthesis
+            self.metrics.ppa.gate_count = synth.gate_count
+            self.metrics.ppa.estimated_area = int(synth.estimated_area)
             
-            # Rough estimate: 1 µW per gate @ 1MHz, scaled by activity
+            # FF count from cell breakdown
+            cell_counts = getattr(synth, 'cell_counts', {})
+            self.metrics.ppa.register_count = cell_counts.get('_ff_total', 0)
+            
+            # If no FF count from breakdown, estimate from clock domains
+            if self.metrics.ppa.register_count == 0:
+                try:
+                    self.metrics.ppa.register_count = sum(
+                        len(getattr(domain, 'signals', set()))
+                        for domain in getattr(db, 'clock_domains', {}).values()
+                    )
+                except Exception:
+                    pass
+        else:
+            # Fallback: rough estimates from code structure
+            try:
+                self.metrics.ppa.register_count = sum(
+                    len(getattr(domain, 'signals', set()))
+                    for domain in getattr(db, 'clock_domains', {}).values()
+                )
+            except Exception:
+                self.metrics.ppa.register_count = 0
+            
+            self.metrics.ppa.gate_count = (
+                self.metrics.code.assigns * 5 +
+                self.metrics.code.always_blocks * 20
+            )
+            
+            self.metrics.ppa.estimated_area = (
+                self.metrics.ppa.register_count * 6 +
+                self.metrics.ppa.gate_count
+            )
+        
+        # ═══ POWER: use VCD activity if available ═══
+        if vcd:
+            total_activity = sum(
+                vcd.get_switching_activity(s)
+                for s in vcd.signals.keys()
+            )
+            # P = alpha * C * V^2 * f (rough aggregate)
             self.metrics.ppa.estimated_power_mw = (
                 self.metrics.ppa.estimated_area * total_activity * 0.001
             )
-            self.metrics.ppa.dynamic_power_ratio = 0.7  # 70% dynamic, 30% static
+            self.metrics.ppa.dynamic_power_ratio = 0.7
+        elif self.metrics.ppa.estimated_area > 0:
+            # No VCD — estimate with default switching activity (0.1)
+            self.metrics.ppa.estimated_power_mw = (
+                self.metrics.ppa.estimated_area * 0.1 * 0.001
+            )
+            self.metrics.ppa.dynamic_power_ratio = 0.7
         
-        # Performance estimate (from clock constraints if available)
-        if db.sdc_constraints and db.sdc_constraints.clocks:
-            fastest = db.sdc_constraints.get_fastest_clock()
+        # ═══ PERFORMANCE: from SDC constraints ═══
+        sdc = getattr(db, 'sdc_constraints', None)
+        if sdc and hasattr(sdc, 'clocks') and sdc.clocks:
+            fastest = sdc.get_fastest_clock() if hasattr(sdc, 'get_fastest_clock') else None
             if fastest:
-                self.metrics.ppa.estimated_fmax_mhz = fastest.frequency_mhz
-                self.metrics.ppa.critical_path_estimate = fastest.period
+                self.metrics.ppa.estimated_fmax_mhz = getattr(fastest, 'frequency_mhz', 0.0)
+                self.metrics.ppa.critical_path_estimate = getattr(fastest, 'period', 0.0)
     
     def _generate_suggestions(self):
         """Generate improvement suggestions"""
@@ -491,7 +529,7 @@ class ResultFormatter:
 
 # Convenience function
 def calculate_metrics(design_db: Any, **kwargs) -> DesignMetrics:
-    """Calculate metrics"""
+    """Calculate metrics — pass tool_results for real Yosys data."""
     calc = DesignMetricsCalculator()
     return calc.calculate(design_db, **kwargs)
 

@@ -1,5 +1,9 @@
 """
-Reasoner Agent - Root cause analysis for Verilog errors.
+═══════════════════════════════════════════════════════════════════════════
+REASONER AGENT — TAPEOUT AI
+═══════════════════════════════════════════════════════════════════════════
+
+Root cause analysis for Verilog errors.
 
 Takes verification errors from VerifierAgent, uses foundation context +
 optional Knowledge Graph + Claude AI to determine:
@@ -8,37 +12,40 @@ optional Knowledge Graph + Claude AI to determine:
   - Fix steps (concrete steps for HealerAgent)
   - Confidence level
 
-Data flow:
-  VerifierAgent.errors → ReasonerAgent → ReasoningResult → HealerAgent
+Flow: deterministic first (free, instant), AI only when needed.
+
+Author: TapeOut AI Team
+═══════════════════════════════════════════════════════════════════════════
 """
 
-from typing import Dict, List, Optional, Tuple, Any
+from typing import Dict, List, Optional
 from pathlib import Path
 from dataclasses import dataclass, field
 from collections import defaultdict
-import sys, os, time, json, re
+import sys, os, time, json, re, logging
 
-from anthropic import Anthropic
-from dotenv import load_dotenv
+# ── Shared utilities ──
+from shared.config import (
+    get_ai_client, AI_MODEL,
+    AI_TOKENS_ANALYSIS,
+    extract_json_from_response,
+)
 
-load_dotenv()
-
-# Foundation
-project_root = Path(__file__).parent.parent.parent
-sys.path.insert(0, str(project_root))
+# ── Foundation ──
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
 from foundation.foundation_orchestrator import build_foundation
 
-# KG (optional)
+# ── KG (optional) ──
 try:
     from utils.neo4j_client import Neo4jKnowledgeGraph
     _HAS_KG = True
 except ImportError:
-    try:
-        from utils.neo4j_client import Neo4jKnowledgeGraph
-        _HAS_KG = True
-    except ImportError:
-        _HAS_KG = False
-        Neo4jKnowledgeGraph = None
+    _HAS_KG = False
+    Neo4jKnowledgeGraph = None
+
+logger = logging.getLogger("tapeout_ai.reasoner")
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -148,56 +155,6 @@ class ReasoningResult:
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# ROBUST JSON EXTRACTION
-# ═══════════════════════════════════════════════════════════════════════════
-
-def _extract_json(text: str) -> Optional[Dict]:
-    """
-    Extract JSON from Claude's response, handling all common formats:
-      - Pure JSON
-      - ```json ... ```
-      - Text before/after JSON
-      - JSON with trailing commas (common Claude mistake)
-    """
-    # Try 1: direct parse
-    try:
-        return json.loads(text.strip())
-    except:
-        pass
-
-    # Try 2: ```json ... ``` block
-    m = re.search(r'```(?:json)?\s*\n?(.*?)\n?```', text, re.DOTALL)
-    if m:
-        try:
-            return json.loads(m.group(1).strip())
-        except:
-            pass
-
-    # Try 3: Find the outermost { ... }
-    depth = 0
-    start = None
-    for i, ch in enumerate(text):
-        if ch == '{':
-            if depth == 0:
-                start = i
-            depth += 1
-        elif ch == '}':
-            depth -= 1
-            if depth == 0 and start is not None:
-                candidate = text[start:i+1]
-                try:
-                    return json.loads(candidate)
-                except:
-                    # Try removing trailing commas
-                    cleaned = re.sub(r',\s*([}\]])', r'\1', candidate)
-                    try:
-                        return json.loads(cleaned)
-                    except:
-                        pass
-    return None
-
-
-# ═══════════════════════════════════════════════════════════════════════════
 # REASONER AGENT
 # ═══════════════════════════════════════════════════════════════════════════
 
@@ -205,39 +162,31 @@ class UltimateReasonerAgent:
 
     # Verifier → KG error type mapping
     _KG_TYPE_MAP = {
-        'syntax': 'SYNTAX',
-        'undefined': 'UNDEFINED_SIGNAL',
-        'semantic': 'TYPE_ERROR',
-        'width_mismatch': 'WIDTH_MISMATCH',
-        'multi_driven': 'MULTI_DRIVER',
-        'latch_inferred': 'LATCH',
-        'cdc_risk': 'TIMING_ERROR',
-        'undriven': 'UNDEFINED_SIGNAL',
-        'unused': 'LINT',
-        'timing': 'TIMING_ERROR',
-        'lint': 'LINT',
-        'synthesis': 'OTHER',
-        'unknown': 'UNKNOWN',
+        'syntax': 'SYNTAX', 'undefined': 'UNDEFINED_SIGNAL',
+        'semantic': 'TYPE_ERROR', 'width_mismatch': 'WIDTH_MISMATCH',
+        'multi_driven': 'MULTI_DRIVER', 'latch_inferred': 'LATCH',
+        'cdc_risk': 'TIMING_ERROR', 'undriven': 'UNDEFINED_SIGNAL',
+        'unused': 'LINT', 'timing': 'TIMING_ERROR', 'lint': 'LINT',
+        'synthesis': 'OTHER', 'unknown': 'UNKNOWN',
     }
 
     def __init__(self):
-        api_key = os.environ.get("ANTHROPIC_API_KEY", "")
-        self.client = Anthropic(api_key=api_key) if api_key else None
-        self.model = "claude-sonnet-4-20250514"
+        self.client = get_ai_client()  # From shared.config
+        self.model = AI_MODEL          # From shared.config
 
         self.kg = None
         if _HAS_KG:
             try:
                 self.kg = Neo4jKnowledgeGraph()
             except Exception as e:
-                print(f"   ⚠️  KG unavailable: {e}")
+                logger.info(f"KG unavailable: {e}")
 
         self._foundation_cache = {}
 
     def close(self):
         if self.kg:
             try: self.kg.close()
-            except: pass
+            except Exception: pass
 
     def _to_kg_type(self, verifier_type: str) -> str:
         return self._KG_TYPE_MAP.get(verifier_type, verifier_type.upper())
@@ -252,7 +201,9 @@ class UltimateReasonerAgent:
                          iteration_history: List[Dict] = None,
                          project_path: Optional[Path] = None,
                          unified_db=None,
-                         verbose: bool = True) -> ReasoningResult:
+                         verbose: bool = True,
+                         user_context: str = "") -> ReasoningResult:
+        self._user_context = user_context
 
         if not verification_errors:
             return ReasoningResult(has_issues=False)
@@ -275,7 +226,6 @@ class UltimateReasonerAgent:
             sig_ctx = self._signal_context(primary, unified_db)
             kg_data = self._query_kg(primary) if self.kg else {}
 
-            # Try AI reasoning, then fall back to deterministic reasoning
             insight = self._reason(
                 group, sig_ctx, overview, kg_data,
                 verilog_code, iteration_history or []
@@ -323,14 +273,13 @@ class UltimateReasonerAgent:
                              f"If cross-module, use hierarchical reference or port"]
                 confidence = 0.8
             else:
-                # Check for typos
                 similar = [n for n in overview.all_signal_names
                            if n != sig and (sig.lower() in n.lower() or n.lower() in sig.lower())]
                 if similar:
                     root_cause = f"'{sig}' not declared. Similar signals: {similar[:3]}"
                     fix_strategy = f"Likely typo — did you mean '{similar[0]}'?"
                     fix_steps = [f"Replace '{sig}' with '{similar[0]}' if typo",
-                                 f"Or declare: reg/wire [{primary.get('width', 1)-1 if primary.get('width') else 7}:0] {sig};"]
+                                 f"Or declare: reg/wire {sig};"]
                     confidence = 0.7
                 else:
                     root_cause = f"'{sig}' is used but never declared anywhere in the design"
@@ -341,7 +290,8 @@ class UltimateReasonerAgent:
                 complexity = "SIMPLE"
 
         elif cat == 'multi_driven' and sig:
-            root_cause = f"'{sig}' has {len(sig_ctx.drivers)} drivers — multiple always blocks write to it"
+            n_drivers = len(sig_ctx.drivers) if sig_ctx.exists else 2
+            root_cause = f"'{sig}' has {n_drivers} drivers — multiple always blocks write to it"
             fix_strategy = "Consolidate into single always block"
             fix_steps = [f"Find all always blocks that assign '{sig}'",
                          "Merge into one always block with proper if/else logic",
@@ -356,12 +306,26 @@ class UltimateReasonerAgent:
             complexity = "SIMPLE"
 
         elif cat == 'syntax':
-            root_cause = "Syntax error — likely missing semicolon, unmatched begin/end, or missing parenthesis"
+            # Try to be more specific based on message
+            if 'semicolon' in msg.lower() or ';' in msg:
+                root_cause = "Missing semicolon"
+                fix_steps = ["Add semicolon at the end of the statement"]
+                confidence = 0.8
+            elif 'begin' in msg.lower() or 'end' in msg.lower():
+                root_cause = "Unmatched begin/end block"
+                fix_steps = ["Check for balanced begin/end pairs"]
+                confidence = 0.75
+            elif 'paren' in msg.lower() or '(' in msg:
+                root_cause = "Unmatched parenthesis"
+                fix_steps = ["Check for balanced parentheses"]
+                confidence = 0.75
+            else:
+                root_cause = "Syntax error — likely missing semicolon, unmatched begin/end, or missing parenthesis"
+                fix_steps = ["Look at the error line and the line before it",
+                             "Check for missing semicolons",
+                             "Check for unmatched begin/end or parentheses"]
+                confidence = 0.6
             fix_strategy = "Check for missing semicolons and balanced begin/end blocks"
-            fix_steps = ["Look at the error line and the line before it",
-                         "Check for missing semicolons",
-                         "Check for unmatched begin/end or parentheses"]
-            confidence = 0.6
             complexity = "TRIVIAL"
 
         elif cat == 'latch_inferred':
@@ -378,6 +342,21 @@ class UltimateReasonerAgent:
             fix_steps = [f"Add assignment to '{sig}' in an always block or assign statement",
                          f"Or remove the declaration if '{sig}' is not needed"]
             confidence = 0.8
+            complexity = "SIMPLE"
+
+        elif cat == 'semantic' and sig:
+            # Check for duplicate declarations using foundation
+            if sig_ctx.exists and sig_ctx.drivers:
+                root_cause = f"'{sig}' has semantic issue — may be duplicate declaration or conflicting types"
+                fix_strategy = f"Check all declarations of '{sig}' — ensure only one reg/wire declaration"
+                fix_steps = [f"Search for all occurrences of '{sig}' in declarations",
+                             f"Remove duplicates, keeping the one with correct type"]
+                confidence = 0.65
+            else:
+                root_cause = f"'{sig}' has a semantic issue (duplicate declaration, port mismatch, or scope error)"
+                fix_strategy = "Check declaration scope and type consistency"
+                fix_steps = ["Verify signal type matches usage", "Check for duplicate declarations"]
+                confidence = 0.5
             complexity = "SIMPLE"
 
         elif cat == 'cdc_risk':
@@ -408,9 +387,7 @@ class UltimateReasonerAgent:
                     kg_after = gold.get('fix_after', '')
                 confidence = min(1.0, confidence + 0.15)
                 kg_used += 1
-
-            similar = kg_data.get('similar_errors', [])
-            for s in similar[:2]:
+            for s in kg_data.get('similar_errors', [])[:2]:
                 if s.get('fix_description'):
                     fix_steps.append(f"KG pattern: {s['fix_description']}")
                     kg_used += 1
@@ -436,28 +413,25 @@ class UltimateReasonerAgent:
     def _reason(self, error_group, sig_ctx, overview, kg_data,
                 verilog_code, iteration_history) -> ReasoningInsight:
         """
-        Try AI reasoning. If it fails or returns garbage, fall back
-        to deterministic reasoning which is ALWAYS correct.
+        Deterministic first, AI only when needed.
+        If deterministic confidence >= 0.85, skip API entirely.
         """
-        # Always compute deterministic first as baseline
         deterministic = self._deterministic_reason(
             error_group, sig_ctx, overview, kg_data)
 
-        # If no API client, return deterministic
         if not self.client:
             return deterministic
 
-        # If deterministic confidence is already very high, skip API
+        # If deterministic is already very confident, skip API call
         if deterministic.confidence >= 0.85 and deterministic.fix_steps:
             return deterministic
 
-        # Try AI for additional depth
         try:
             ai_result = self._ai_reason(
                 error_group, sig_ctx, overview, kg_data,
                 verilog_code, iteration_history
             )
-            # Only use AI result if it's actually better
+            # Only use AI if it's actually better
             if ai_result.confidence >= deterministic.confidence and ai_result.root_cause:
                 # Merge: keep AI analysis but preserve KG examples from deterministic
                 if deterministic.kg_fix_example_before and not ai_result.kg_fix_example_before:
@@ -467,7 +441,8 @@ class UltimateReasonerAgent:
                 return ai_result
             else:
                 return deterministic
-        except Exception:
+        except Exception as e:
+            logger.debug(f"AI reasoning failed, using deterministic: {e}")
             return deterministic
 
     def _ai_reason(self, error_group, sig_ctx, overview,
@@ -478,12 +453,12 @@ class UltimateReasonerAgent:
             verilog_code, iteration_history)
 
         resp = self.client.messages.create(
-            model=self.model, max_tokens=2000,
+            model=self.model, max_tokens=AI_TOKENS_ANALYSIS,
             temperature=0.1,
             messages=[{"role": "user", "content": prompt}]
         )
         text = resp.content[0].text.strip()
-        r = _extract_json(text)
+        r = extract_json_from_response(text)
 
         if not r:
             raise ValueError(f"Could not parse JSON from response: {text[:200]}")
@@ -509,7 +484,7 @@ class UltimateReasonerAgent:
         primary = error_group[0]
 
         p = f"""\
-You are a senior ASIC verification engineer. Analyze this Verilog error.
+You are a senior ASIC verification engineer. Analyze this Verilog error and determine the root cause.
 Respond with ONLY a JSON object, no other text.
 
 ERROR: {primary.get('message', 'Unknown')}
@@ -517,6 +492,10 @@ CATEGORY: {primary.get('category', primary.get('type', 'unknown'))}
 LINE: {primary.get('line', '?')}
 SIGNAL: {primary.get('signal_name', 'N/A')}
 """
+        if len(error_group) > 1:
+            p += f"RELATED ERRORS ({len(error_group)} total):\n"
+            for e in error_group[1:4]:
+                p += f"  - Line {e.get('line', '?')}: {e.get('message', '')[:80]}\n"
 
         if sig_ctx.exists:
             p += f"""
@@ -530,7 +509,7 @@ SIGNAL CONTEXT (from AST):
         elif sig_ctx.name and sig_ctx.name != "unknown":
             similar = [n for n in overview.all_signal_names
                        if sig_ctx.name.lower() in n.lower()][:3]
-            p += f"\n⚠ Signal '{sig_ctx.name}' NOT FOUND. Similar: {similar}\n"
+            p += f"\n⚠ Signal '{sig_ctx.name}' NOT FOUND in design. Similar: {similar}\n"
 
         p += f"\nDESIGN: {overview.total_modules} modules, {overview.total_signals} signals, clocks={overview.clock_names[:3]}\n"
 
@@ -543,28 +522,46 @@ SIGNAL CONTEXT (from AST):
                 if s.get('fix_description'):
                     p += f"  Similar fix: {s['fix_description'][:80]}\n"
 
-        # Source code
+        # Show code context around errors — wider range for cascading errors
         err_line = primary.get('line', 0)
+        all_err_lines = sorted(set(e.get('line', 0) for e in error_group if e.get('line')))
         lines = verilog_code.split('\n')
+
         if err_line > 0:
-            start = max(0, err_line - 6)
-            end = min(len(lines), err_line + 4)
-            p += "\nSOURCE:\n"
+            min_line = min(all_err_lines) if all_err_lines else err_line
+            max_line = max(all_err_lines) if all_err_lines else err_line
+            start = max(0, min_line - 8)
+            end = min(len(lines), max_line + 6)
+            p += "\nSOURCE (lines around errors):\n"
             for i in range(start, end):
-                marker = ">>>" if i + 1 == err_line else "   "
+                marker = ">>>" if (i + 1) in set(all_err_lines) else "   "
                 p += f"  {marker} {i+1:4d} | {lines[i]}\n"
         else:
-            p += f"\nSOURCE:\n```verilog\n{verilog_code[:1500]}\n```\n"
+            p += f"\nSOURCE:\n```verilog\n{verilog_code[:2000]}\n```\n"
 
         if iteration_history:
-            p += "\nFAILED ATTEMPTS (do NOT repeat):\n"
+            p += "\nPREVIOUS FIX ATTEMPTS (do NOT suggest the same approach):\n"
             for h in iteration_history[-3:]:
-                p += f"  - {h.get('strategy', '?')}: {h.get('error', 'failed')[:50]}\n"
+                p += f"  - Strategy: {h.get('strategy', '?')}, Result: {h.get('errors_after', '?')} errors remaining\n"
+                if h.get('error_messages'):
+                    p += f"    Remaining errors: {h['error_messages'][:2]}\n"
 
         p += """
-JSON FORMAT (respond with ONLY this, no other text):
-{"root_cause":"specific cause","explanation":"why it happens","fix_strategy":"how to fix","fix_steps":["step 1","step 2"],"confidence":0.8,"fix_complexity":"SIMPLE"}
+JSON FORMAT (respond with ONLY this JSON, no explanation):
+{
+  "root_cause": "specific technical cause",
+  "explanation": "why this error occurs in the design",
+  "fix_strategy": "concrete fix approach",
+  "fix_steps": ["step 1", "step 2"],
+  "confidence": 0.8,
+  "fix_complexity": "SIMPLE|MEDIUM|COMPLEX",
+  "alternative_hypotheses": [{"root_cause": "alt cause", "confidence": 0.3}]
+}
 """
+        # Inject user context if available
+        if hasattr(self, '_user_context') and self._user_context:
+            p += f"\nUSER REQUIREMENTS (consider these when diagnosing):\n{self._user_context}\n"
+
         return p
 
     # ─────────────────────────────────────────────────────────────────────
@@ -579,44 +576,53 @@ JSON FORMAT (respond with ONLY this, no other text):
             db = build_foundation(project_path, run_tools=True, verbose=False)
             self._foundation_cache[key] = db
             return db
-        except:
+        except Exception as e:
+            logger.debug(f"Foundation build failed in reasoner: {e}")
             return None
 
     def _design_overview(self, unified_db) -> DesignOverview:
         if not unified_db:
             return DesignOverview()
-        mods = unified_db.get_all_modules()
-        sigs = unified_db.get_all_signals()
-        clks = unified_db.get_clock_domains()
-        cdcs = unified_db.get_cdc_crossings()
-        return DesignOverview(
-            total_modules=len(mods), total_signals=len(sigs),
-            total_clock_domains=len(clks),
-            has_multiple_clocks=len(clks) > 1,
-            clock_names=list(clks),
-            cdc_crossings=len(cdcs),
-            all_signal_names=[s.name for s in sigs],
-        )
+        try:
+            mods = unified_db.get_all_modules()
+            sigs = unified_db.get_all_signals()
+            clks = unified_db.get_clock_domains()
+            cdcs = unified_db.get_cdc_crossings()
+            return DesignOverview(
+                total_modules=len(mods), total_signals=len(sigs),
+                total_clock_domains=len(clks),
+                has_multiple_clocks=len(clks) > 1,
+                clock_names=list(clks),
+                cdc_crossings=len(cdcs),
+                all_signal_names=[s.name for s in sigs],
+            )
+        except Exception as e:
+            logger.debug(f"Design overview failed: {e}")
+            return DesignOverview()
 
     def _signal_context(self, error: Dict, unified_db) -> SignalContext:
         sig_name = error.get('signal_name')
         if not sig_name or not unified_db:
             return SignalContext(name=sig_name or "unknown", exists=False)
-        sig = unified_db.get_signal(sig_name)
-        if not sig:
+        try:
+            sig = unified_db.get_signal(sig_name)
+            if not sig:
+                return SignalContext(name=sig_name, exists=False)
+            return SignalContext(
+                name=sig.name, exists=True,
+                signal_type=str(getattr(sig.signal_type, 'value', sig.signal_type)),
+                width=sig.width, module=sig.module,
+                is_port=sig.is_port,
+                port_direction=getattr(sig, 'port_direction', None),
+                drivers=unified_db.get_signal_drivers(sig_name),
+                readers=unified_db.get_signal_readers(sig_name),
+                fanout=sig.fanout,
+                logic_depth=getattr(sig, 'logic_depth', 0),
+                clock_domain=sig.clock_domain,
+            )
+        except Exception as e:
+            logger.debug(f"Signal context failed for '{sig_name}': {e}")
             return SignalContext(name=sig_name, exists=False)
-        return SignalContext(
-            name=sig.name, exists=True,
-            signal_type=str(getattr(sig.signal_type, 'value', sig.signal_type)),
-            width=sig.width, module=sig.module,
-            is_port=sig.is_port,
-            port_direction=getattr(sig, 'port_direction', None),
-            drivers=unified_db.get_signal_drivers(sig_name),
-            readers=unified_db.get_signal_readers(sig_name),
-            fanout=sig.fanout,
-            logic_depth=getattr(sig, 'logic_depth', 0),
-            clock_domain=sig.clock_domain,
-        )
 
     # ─────────────────────────────────────────────────────────────────────
     # ERROR GROUPING & KG
@@ -636,7 +642,7 @@ JSON FORMAT (respond with ONLY this, no other text):
             msg = error.get('message', '')
             err_type = error.get('category', error.get('type', 'UNKNOWN'))
             err_type = self._to_kg_type(err_type)
-            tool = error.get('tool', 'iverilog')
+            tool = error.get('tool', error.get('tool_source', 'iverilog'))
             return self.kg.get_comprehensive_fix_context(msg, err_type, tool)
         except Exception:
             return {}

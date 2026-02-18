@@ -1,34 +1,49 @@
 """
-Healer Agent - Autonomous Verilog code repair.
+═══════════════════════════════════════════════════════════════════════════
+HEALER AGENT — TAPEOUT AI
+═══════════════════════════════════════════════════════════════════════════
 
 Takes: buggy code + error info + reasoning insights + foundation context
 Returns: fixed code that compiles with iverilog
 
-Multi-strategy healing with escalation:
-  1. DIRECT: Apply reasoner's fix steps precisely
+Multi-strategy healing with adaptive escalation:
+  1. DIRECT: Apply reasoner's fix steps precisely  
   2. KG_PATTERN: Use proven patterns from knowledge graph
   3. TARGETED: Focus on the specific error line/signal
   4. REWRITE: More extensive refactoring of the affected block
   5. LAST_RESORT: Rewrite entire module preserving interfaces
 
-Every generated fix is validated with iverilog before accepting.
+Strategy order is adaptive — selected based on error type, not sequential.
+Every generated fix is validated with shared.validation before accepting.
+
+Author: TapeOut AI Team
+═══════════════════════════════════════════════════════════════════════════
 """
 
 from typing import Dict, List, Optional
 from pathlib import Path
 from dataclasses import dataclass, field
 from enum import Enum
-import os, re, json, time, subprocess, tempfile
+import os, re, json, time, logging
 
-import anthropic
-from dotenv import load_dotenv
+# ── Shared utilities (single source of truth) ──
+from shared.config import (
+    get_ai_client, AI_MODEL,
+    AI_TOKENS_CODE_GEN, AI_TOKENS_LARGE_CODE,
+    extract_verilog_from_response,
+)
+from shared.validation import (
+    validate_modified_verilog,
+)
 
-load_dotenv()
-
+# ── Foundation ──
 import sys
-project_root = Path(__file__).parent.parent.parent
-sys.path.insert(0, str(project_root))
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
 from foundation.foundation_orchestrator import build_foundation
+
+logger = logging.getLogger("tapeout_ai.healer")
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -68,51 +83,12 @@ class HealingResult:
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# ROBUST CODE EXTRACTION
-# ═══════════════════════════════════════════════════════════════════════════
-
-def _extract_verilog(text: str) -> str:
-    """
-    Extract Verilog code from Claude's response. Handles:
-      - ```verilog ... ``` blocks
-      - ``` ... ``` blocks containing module
-      - Raw module...endmodule
-      - Multiple code blocks (takes the one with module)
-    """
-    # Try all ```verilog blocks
-    blocks = re.findall(r'```(?:verilog|v)\s*\n(.*?)\n\s*```', text, re.DOTALL)
-    for b in blocks:
-        if 'module' in b and 'endmodule' in b:
-            return b.strip()
-
-    # Try any ``` block containing module
-    blocks = re.findall(r'```\s*\n(.*?)\n\s*```', text, re.DOTALL)
-    for b in blocks:
-        if 'module' in b and 'endmodule' in b:
-            return b.strip()
-
-    # Try raw module...endmodule (greedy to get the whole thing)
-    m = re.search(r'(module\s+\w+[\s\S]*?endmodule)', text)
-    if m:
-        return m.group(1).strip()
-
-    # Last resort: return everything after "FIXED CODE:" or similar header
-    for header in ['FIXED CODE:', 'Fixed code:', 'fixed code:', 'Here is']:
-        if header in text:
-            after = text.split(header, 1)[1]
-            m = re.search(r'(module\s+\w+[\s\S]*?endmodule)', after)
-            if m:
-                return m.group(1).strip()
-
-    return text.strip()
-
-
-# ═══════════════════════════════════════════════════════════════════════════
 # HEALER AGENT
 # ═══════════════════════════════════════════════════════════════════════════
 
 class UltimateHealerAgent:
 
+    # Strategy order templates (overridden per-error in _select_strategies)
     STRATEGIES = [
         HealingStrategy.DIRECT,
         HealingStrategy.KG_PATTERN,
@@ -121,7 +97,7 @@ class UltimateHealerAgent:
         HealingStrategy.LAST_RESORT,
     ]
 
-    # Verifier → KG error type mapping
+    # Verifier error category → KG error type mapping
     _KG_TYPE_MAP = {
         'syntax': 'SYNTAX', 'undefined': 'UNDEFINED_SIGNAL',
         'semantic': 'TYPE_ERROR', 'width_mismatch': 'WIDTH_MISMATCH',
@@ -131,15 +107,73 @@ class UltimateHealerAgent:
         'synthesis': 'OTHER', 'unknown': 'UNKNOWN',
     }
 
-    def __init__(self, api_key: Optional[str] = None, kg_client=None):
-        self.client = anthropic.Anthropic(
-            api_key=api_key or os.environ.get("ANTHROPIC_API_KEY")
-        )
-        self.model = "claude-sonnet-4-20250514"
+    def __init__(self, kg_client=None):
+        """
+        Initialize healer. Uses shared.config for AI client — no hardcoded keys.
+        
+        Args:
+            kg_client: Optional Neo4j knowledge graph client for proven fix patterns
+        """
+        self.client = get_ai_client()  # From shared.config — singleton, None-safe
+        self.model = AI_MODEL          # From shared.config — env-overridable
         self.kg_client = kg_client
 
     def _to_kg_type(self, t: str) -> str:
         return self._KG_TYPE_MAP.get(t, t.upper())
+
+    # ─────────────────────────────────────────────────────────────────────
+    # ADAPTIVE STRATEGY SELECTION
+    # ─────────────────────────────────────────────────────────────────────
+
+    def _select_strategies(self, errors: List[Dict]) -> List[HealingStrategy]:
+        """
+        Select strategy order based on error types.
+        Different errors need different approaches — don't waste API calls
+        on strategies unlikely to work for a given error class.
+        """
+        if not errors:
+            return list(self.STRATEGIES)
+
+        primary_cat = errors[0].get('category', errors[0].get('type', 'unknown'))
+
+        if primary_cat in ('syntax',):
+            # Syntax errors: direct fix is usually right
+            return [HealingStrategy.DIRECT, HealingStrategy.TARGETED,
+                    HealingStrategy.KG_PATTERN, HealingStrategy.REWRITE,
+                    HealingStrategy.LAST_RESORT]
+
+        elif primary_cat in ('multi_driven',):
+            # Multi-driver: need structural rewrite, DIRECT rarely works
+            return [HealingStrategy.REWRITE, HealingStrategy.TARGETED,
+                    HealingStrategy.KG_PATTERN, HealingStrategy.DIRECT,
+                    HealingStrategy.LAST_RESORT]
+
+        elif primary_cat in ('undefined', 'undeclared'):
+            # Missing signal: targeted insertion near error
+            return [HealingStrategy.TARGETED, HealingStrategy.DIRECT,
+                    HealingStrategy.KG_PATTERN, HealingStrategy.REWRITE,
+                    HealingStrategy.LAST_RESORT]
+
+        elif primary_cat in ('latch_inferred',):
+            # Latch: needs default assignment — direct or targeted
+            return [HealingStrategy.DIRECT, HealingStrategy.TARGETED,
+                    HealingStrategy.KG_PATTERN, HealingStrategy.REWRITE,
+                    HealingStrategy.LAST_RESORT]
+
+        elif primary_cat in ('width_mismatch',):
+            # Width: usually a simple targeted fix
+            return [HealingStrategy.TARGETED, HealingStrategy.DIRECT,
+                    HealingStrategy.KG_PATTERN, HealingStrategy.REWRITE,
+                    HealingStrategy.LAST_RESORT]
+
+        elif primary_cat in ('semantic',):
+            # Semantic: could be duplicate decl, port mismatch, etc.
+            return [HealingStrategy.TARGETED, HealingStrategy.DIRECT,
+                    HealingStrategy.REWRITE, HealingStrategy.KG_PATTERN,
+                    HealingStrategy.LAST_RESORT]
+
+        # Default: standard escalation
+        return list(self.STRATEGIES)
 
     # ─────────────────────────────────────────────────────────────────────
     # MAIN HEALING
@@ -152,24 +186,56 @@ class UltimateHealerAgent:
              project_path: Optional[Path] = None,
              max_iterations: int = 5,
              verbose: bool = False,
-             unified_db=None) -> HealingResult:
-
+             unified_db=None,
+             extra_files: Optional[Dict[str, str]] = None,
+             user_context: str = "") -> HealingResult:
+        """
+        Attempt to fix Verilog code using multiple strategies.
+        
+        Args:
+            original_code: The buggy Verilog code
+            errors: List of error dicts from VerifierAgent
+            reasoning_result: Analysis from ReasonerAgent (optional)
+            project_path: Path to project for foundation building (optional)
+            max_iterations: Max fix attempts
+            verbose: Print progress
+            unified_db: Foundation database (avoids rebuild if provided)
+            extra_files: Dict of {filename: code} for multi-file compile checks
+        """
+        self._user_context = user_context
         if verbose:
             print("      🔧 Healer: generating fix...", flush=True)
 
+        if not self.client:
+            return HealingResult(
+                success=False, iterations_used=0,
+                healed_code=original_code,
+                warnings=["No API key — AI healing unavailable"])
+
+        # Build foundation context if not provided
         if unified_db is None and project_path:
             try:
                 unified_db = build_foundation(project_path, run_tools=False, verbose=False)
-            except:
-                pass
+            except Exception as e:
+                logger.debug(f"Foundation build failed in healer: {e}")
 
-        design_ctx = self._design_context_str(unified_db, errors)
+        # Get design context for AI prompt
+        design_ctx = self._get_design_context(unified_db, errors)
+
+        # Query knowledge graph for proven fix patterns
         kg_patterns = self._query_kg(errors, reasoning_result)
 
+        # Adaptive strategy order based on error type
+        strategies = self._select_strategies(errors)
         attempts = []
 
-        for iteration in range(min(max_iterations, len(self.STRATEGIES))):
-            strategy = self.STRATEGIES[iteration]
+        # Scale token limit to code size
+        code_lines = len(original_code.split('\n'))
+        base_tokens = max(AI_TOKENS_CODE_GEN, int(code_lines * 7.5))
+        token_limit = min(base_tokens, AI_TOKENS_LARGE_CODE)
+
+        for iteration in range(min(max_iterations, len(strategies))):
+            strategy = strategies[iteration]
             t0 = time.time()
 
             if verbose:
@@ -184,18 +250,27 @@ class UltimateHealerAgent:
                 kg_patterns=kg_patterns,
                 strategy=strategy,
                 previous_attempts=attempts,
+                token_limit=token_limit,
             )
             attempt.generation_time_ms = (time.time() - t0) * 1000
 
-            # Validate with structural checks + iverilog
-            val = self._validate(attempt.generated_code, original_code)
-            attempt.validation_passed = val['passed']
-            attempt.validation_errors = val['errors']
+            # Validate with shared.validation (structural + compile)
+            val_result = validate_modified_verilog(
+                original_code, attempt.generated_code,
+                extra_files=extra_files,
+                compile=True,
+                context=f"healing_{strategy.value}",
+            )
+            attempt.validation_passed = val_result.passed
+            attempt.validation_errors = val_result.errors
             attempts.append(attempt)
 
-            if val['passed']:
+            if val_result.passed:
                 if verbose:
                     print(f"✅ ({attempt.generation_time_ms:.0f}ms)")
+                    if val_result.warnings:
+                        for w in val_result.warnings[:2]:
+                            print(f"           ⚠ {w}")
                 return HealingResult(
                     success=True,
                     iterations_used=len(attempts),
@@ -204,6 +279,7 @@ class UltimateHealerAgent:
                     attempts=attempts,
                     confidence=attempt.confidence,
                     why_it_works=attempt.reasoning,
+                    warnings=[str(w) for w in val_result.warnings],
                 )
             else:
                 if verbose:
@@ -228,33 +304,69 @@ class UltimateHealerAgent:
     # CONTEXT BUILDING
     # ─────────────────────────────────────────────────────────────────────
 
-    def _design_context_str(self, unified_db, errors: List[Dict]) -> str:
+    def _get_design_context(self, unified_db, errors: List[Dict]) -> str:
+        """
+        Get rich design context for AI prompt.
+        Priority: foundation AI summary > manual context > empty.
+        """
+        # Try foundation's optimized AI summary first
+        if unified_db and hasattr(unified_db, 'get_design_summary_for_ai'):
+            try:
+                summary = unified_db.get_design_summary_for_ai()
+                if summary and len(summary) > 20:
+                    return summary
+            except Exception:
+                pass
+
+        # Fallback: build context manually from foundation queries
+        return self._manual_design_context(unified_db, errors)
+
+    def _manual_design_context(self, unified_db, errors: List[Dict]) -> str:
+        """Build design context manually from foundation queries."""
         if not unified_db:
             return ""
         parts = []
-        mods = unified_db.get_all_modules()
-        sigs = unified_db.get_all_signals()
-        clks = unified_db.get_clock_domains()
-        parts.append(f"Design: {len(mods)} modules, {len(sigs)} signals, clocks={list(clks)[:3]}")
+        try:
+            mods = unified_db.get_all_modules()
+            sigs = unified_db.get_all_signals()
+            clks = unified_db.get_clock_domains()
+            parts.append(f"Design: {len(mods)} modules, {len(sigs)} signals, clocks={list(clks)[:3]}")
 
-        for err in errors[:3]:
-            sig_name = err.get('signal_name')
-            if not sig_name:
-                continue
-            sig = unified_db.get_signal(sig_name)
-            if sig:
-                drivers = unified_db.get_signal_drivers(sig_name)
-                readers = unified_db.get_signal_readers(sig_name)
-                stype = str(getattr(sig.signal_type, 'value', sig.signal_type))
-                parts.append(
-                    f"'{sig_name}': {stype}[{sig.width-1}:0] in {sig.module}, "
-                    f"drivers={drivers}, readers={readers}")
-            else:
-                similar = [s.name for s in sigs if sig_name.lower() in s.name.lower()][:3]
-                parts.append(f"'{sig_name}': NOT FOUND. Similar: {similar}")
+            # FSM info if available
+            if hasattr(unified_db, 'get_fsm_info'):
+                try:
+                    fsm_info = unified_db.get_fsm_info()
+                    if fsm_info:
+                        for fsm in (fsm_info if isinstance(fsm_info, list) else []):
+                            states = fsm.get('states', [])
+                            if states:
+                                parts.append(f"FSM '{fsm.get('name', '?')}': states={states[:8]}")
+                except Exception:
+                    pass
+
+            # Signal context for error-related signals
+            for err in errors[:5]:
+                sig_name = err.get('signal_name')
+                if not sig_name:
+                    continue
+                sig = unified_db.get_signal(sig_name)
+                if sig:
+                    drivers = unified_db.get_signal_drivers(sig_name)
+                    readers = unified_db.get_signal_readers(sig_name)
+                    stype = str(getattr(sig.signal_type, 'value', sig.signal_type))
+                    parts.append(
+                        f"'{sig_name}': {stype}[{sig.width-1}:0] in {sig.module}, "
+                        f"drivers={drivers[:5]}, readers={readers[:5]}")
+                else:
+                    similar = [s.name for s in sigs if sig_name.lower() in s.name.lower()][:3]
+                    parts.append(f"'{sig_name}': NOT FOUND. Similar: {similar}")
+        except Exception as e:
+            logger.debug(f"Context building failed: {e}")
+
         return "\n".join(parts)
 
     def _query_kg(self, errors: List[Dict], reasoning: Optional[Dict]) -> List[Dict]:
+        """Query knowledge graph for proven fix patterns."""
         if not self.kg_client:
             return []
         try:
@@ -281,7 +393,7 @@ class UltimateHealerAgent:
                         'after': sim.get('fix_after', ''),
                     })
             return patterns
-        except:
+        except Exception:
             return []
 
     # ─────────────────────────────────────────────────────────────────────
@@ -290,7 +402,7 @@ class UltimateHealerAgent:
 
     def _generate_fix(self, original_code, errors, reasoning,
                       design_ctx, kg_patterns, strategy,
-                      previous_attempts) -> HealingAttempt:
+                      previous_attempts, token_limit) -> HealingAttempt:
 
         prompt = self._build_prompt(
             original_code, errors, reasoning, design_ctx,
@@ -298,21 +410,36 @@ class UltimateHealerAgent:
 
         try:
             resp = self.client.messages.create(
-                model=self.model, max_tokens=4096,
+                model=self.model, max_tokens=token_limit,
                 temperature=0.1 if strategy in (HealingStrategy.DIRECT, HealingStrategy.KG_PATTERN) else 0.25,
                 messages=[{"role": "user", "content": prompt}]
             )
+
+            # Check for truncation — retry with more tokens
             text = resp.content[0].text
-            code = _extract_verilog(text)
+            if resp.stop_reason == "max_tokens" and token_limit < AI_TOKENS_LARGE_CODE:
+                logger.info(f"Response truncated at {token_limit} tokens, retrying with {AI_TOKENS_LARGE_CODE}")
+                resp = self.client.messages.create(
+                    model=self.model, max_tokens=AI_TOKENS_LARGE_CODE,
+                    temperature=0.15,
+                    messages=[{"role": "user", "content": prompt}]
+                )
+                text = resp.content[0].text
 
-            # Sanity: must have module and endmodule
+            # Extract Verilog using shared utility
+            code = extract_verilog_from_response(text)
+
+            # Must have complete module
             if 'module' not in code or 'endmodule' not in code:
-                raise ValueError("Response missing module/endmodule")
+                raise ValueError("Response missing module/endmodule — likely truncated")
 
+            # Extract reasoning if Claude provided it
             reasoning_text = ""
             m = re.search(r'REASONING:\s*\n(.*?)(?=FIXED CODE:|```)', text, re.DOTALL)
-            if m: reasoning_text = m.group(1).strip()[:500]
+            if m:
+                reasoning_text = m.group(1).strip()[:500]
 
+            # Confidence based on strategy + context quality
             conf = {
                 HealingStrategy.DIRECT: 0.85, HealingStrategy.KG_PATTERN: 0.80,
                 HealingStrategy.TARGETED: 0.70, HealingStrategy.REWRITE: 0.55,
@@ -322,6 +449,8 @@ class UltimateHealerAgent:
                 conf += 0.05
             if kg_patterns:
                 conf += 0.05
+            if design_ctx and len(design_ctx) > 100:
+                conf += 0.03  # Better context = better fix
 
             return HealingAttempt(
                 iteration=len(previous_attempts),
@@ -331,6 +460,7 @@ class UltimateHealerAgent:
                 confidence=min(1.0, conf),
             )
         except Exception as e:
+            logger.warning(f"Fix generation failed ({strategy.value}): {e}")
             return HealingAttempt(
                 iteration=len(previous_attempts),
                 strategy=strategy,
@@ -342,50 +472,61 @@ class UltimateHealerAgent:
     def _build_prompt(self, code, errors, reasoning, design_ctx,
                       kg_patterns, strategy, previous_attempts) -> str:
 
-        # Build error block
+        # Build error block with full context
         error_lines = []
-        for i, err in enumerate(errors[:5], 1):
+        for i, err in enumerate(errors[:8], 1):
             error_lines.append(f"{i}. [{err.get('category', '?')}] Line {err.get('line', '?')}: {err.get('message', '')}")
             if err.get('signal_name'):
                 error_lines.append(f"   Signal: {err['signal_name']}")
             if err.get('root_cause_hint'):
-                error_lines.append(f"   Cause: {err['root_cause_hint']}")
+                error_lines.append(f"   Root cause: {err['root_cause_hint']}")
             if err.get('suggested_fix'):
-                error_lines.append(f"   Fix: {err['suggested_fix']}")
+                error_lines.append(f"   Suggested fix: {err['suggested_fix']}")
         error_block = "\n".join(error_lines)
 
+        # Show code with line numbers + error markers
+        numbered_lines = []
+        err_lines = {e.get('line', 0) for e in errors}
+        for i, line in enumerate(code.split('\n'), 1):
+            marker = ">>>" if i in err_lines else "   "
+            numbered_lines.append(f"{marker} {i:4d} | {line}")
+        numbered_code = "\n".join(numbered_lines)
+
         p = f"""\
-Fix this Verilog code. Output ONLY the complete fixed module.
+You are an expert ASIC design engineer fixing Verilog-2001 code.
 
-BUGGY CODE:
-```verilog
-{code}
-```
+BUGGY CODE (lines marked >>> have errors):
+{numbered_code}
 
-ERRORS:
+ERRORS TO FIX:
 {error_block}
 """
 
         if reasoning:
             p += f"""
-ROOT CAUSE: {reasoning.get('root_cause', 'Unknown')}
-FIX STRATEGY: {reasoning.get('fix_strategy', '')}
-FIX STEPS: {'; '.join(reasoning.get('fix_steps', []))}
+ANALYSIS:
+  Root cause: {reasoning.get('root_cause', 'Unknown')}
+  Fix strategy: {reasoning.get('fix_strategy', '')}
+  Fix steps: {'; '.join(reasoning.get('fix_steps', []))}
+  Confidence: {reasoning.get('overall_confidence', 'N/A')}
 """
 
         if design_ctx:
-            p += f"\nDESIGN CONTEXT:\n{design_ctx}\n"
+            p += f"\nDESIGN CONTEXT (from AST analysis):\n{design_ctx}\n"
+
+        # User requirements injection
+        if hasattr(self, '_user_context') and self._user_context:
+            p += f"\nUSER REQUIREMENTS (prioritize these):\n{self._user_context}\n"
 
         if kg_patterns:
             p += "\nPROVEN FIX PATTERNS FROM DATABASE:\n"
             for pat in kg_patterns[:3]:
                 p += f"  [{pat.get('source', '?')}] {pat.get('fix', '')}\n"
                 if pat.get('before'):
-                    p += f"    Before: {pat['before'][:100]}\n"
+                    p += f"    Before: {pat['before'][:120]}\n"
                 if pat.get('after'):
-                    p += f"    After:  {pat['after'][:100]}\n"
+                    p += f"    After:  {pat['after'][:120]}\n"
 
-        # KG example code from reasoning
         if reasoning and reasoning.get('kg_example_before'):
             p += f"""
 VERIFIED FIX EXAMPLE:
@@ -394,21 +535,25 @@ VERIFIED FIX EXAMPLE:
 """
 
         if previous_attempts:
-            p += "\n⚠ THESE APPROACHES ALREADY FAILED:\n"
+            p += "\n⚠ THESE APPROACHES ALREADY FAILED — DO NOT REPEAT:\n"
             for att in previous_attempts:
-                errs = ', '.join(att.validation_errors[:2])
+                errs = ', '.join(att.validation_errors[:3])
                 p += f"  - {att.strategy.value}: {errs}\n"
+                # Show what was wrong with the generated code
+                if att.generated_code and att.generated_code != code:
+                    diff_lines = self._brief_diff(code, att.generated_code)
+                    if diff_lines:
+                        p += f"    Changes tried: {diff_lines}\n"
 
-        # Strategy instructions
         strat = {
             HealingStrategy.DIRECT:
-                "Make the MINIMUM change to fix the error. Do not restructure working code.",
+                "Make the MINIMUM change to fix the error. Change only the lines that have errors. Do not restructure working code.",
             HealingStrategy.KG_PATTERN:
-                "Apply the proven fix patterns listed above. Follow industry best practices.",
+                "Apply the proven fix patterns listed above. These are verified fixes from our database.",
             HealingStrategy.TARGETED:
-                "Focus on the error location. You may modify ±10 lines around it.",
+                "Focus on the error location. You may modify ±15 lines around the error.",
             HealingStrategy.REWRITE:
-                "Previous fixes failed. Rewrite the affected always/assign block. Keep the same ports.",
+                "Previous minimal fixes failed. Rewrite the affected always/assign block completely. Keep the same module interface.",
             HealingStrategy.LAST_RESORT:
                 "ALL previous fixes failed. Rewrite the ENTIRE module from scratch. Same module name, same ports, clean implementation.",
         }.get(strategy, "")
@@ -416,78 +561,32 @@ VERIFIED FIX EXAMPLE:
         p += f"""
 STRATEGY: {strat}
 
-RULES:
-- Output the COMPLETE module (module ... endmodule), nothing else
-- Same module name and port list
-- Verilog-2001, no SystemVerilog
-- Non-blocking (<=) in sequential, blocking (=) in combinational
-- Active-low async reset: always @(posedge clk or negedge rst_n)
-- No latches: default assignments in combinational always blocks
-- No `initial` blocks
-- Every signal used must be declared
-- Balanced begin/end
+ABSOLUTE RULES (violations = immediate rejection):
+1. Output the COMPLETE module (module ... endmodule), nothing else
+2. Same module name — preserve exactly
+3. Same port list — do not add, remove, or rename ports
+4. Verilog-2001 ONLY (no logic, no always_ff, no always_comb, no unique case)
+5. Non-blocking (<=) in sequential always, blocking (=) in combinational
+6. Active-low async reset: always @(posedge clk or negedge rst_n) begin if (!rst_n) ...
+7. No latches: default assignments at top of every combinational always block
+8. No `initial` blocks
+9. Every signal used must be declared
+10. Balanced begin/end blocks
 
+Output ONLY the fixed Verilog code:
 ```verilog
 """
         return p
 
-    # ─────────────────────────────────────────────────────────────────────
-    # VALIDATION
-    # ─────────────────────────────────────────────────────────────────────
-
-    def _validate(self, code: str, original: str) -> Dict:
-        errors = []
-
-        if not code or len(code.strip()) < 10:
-            return {'passed': False, 'errors': ["Empty code"]}
-
-        if 'module' not in code:
-            errors.append("Missing module")
-        if 'endmodule' not in code:
-            errors.append("Missing endmodule")
-        if code.count('(') != code.count(')'):
-            errors.append(f"Unbalanced parens")
-        begins = len(re.findall(r'\bbegin\b', code))
-        ends = len(re.findall(r'\bend\b', code))
-        if begins != ends:
-            errors.append(f"begin/end: {begins} vs {ends}")
-
-        # Module name preserved
-        om = re.search(r'module\s+(\w+)', original)
-        nm = re.search(r'module\s+(\w+)', code)
-        if om and nm and om.group(1) != nm.group(1):
-            errors.append(f"Module name changed: {om.group(1)} → {nm.group(1)}")
-
-        if re.search(r';\s*;', code):
-            errors.append("Double semicolon")
-        if re.search(r'always\s+begin', code):
-            errors.append("always without sensitivity list")
-
-        # iverilog compilation (the real test)
-        if not errors:
-            errors.extend(self._iverilog_check(code))
-
-        return {'passed': len(errors) == 0, 'errors': errors}
-
-    def _iverilog_check(self, code: str) -> List[str]:
-        try:
-            with tempfile.NamedTemporaryFile(suffix='.v', mode='w', delete=False) as f:
-                f.write(code)
-                vfile = f.name
-            proc = subprocess.run(
-                ['iverilog', '-o', '/dev/null', vfile],
-                capture_output=True, text=True, timeout=10)
-            os.unlink(vfile)
-
-            if proc.returncode != 0:
-                errs = []
-                for line in proc.stderr.split('\n'):
-                    line = line.strip()
-                    if line and 'error' in line.lower():
-                        errs.append(line[:120])
-                return errs[:3] if errs else [f"iverilog exit {proc.returncode}"]
-            return []
-        except FileNotFoundError:
-            return []  # iverilog not installed
-        except Exception:
-            return []
+    def _brief_diff(self, original: str, modified: str) -> str:
+        """Show a brief summary of what changed between original and modified."""
+        orig_lines = set(original.strip().split('\n'))
+        mod_lines = set(modified.strip().split('\n'))
+        added = mod_lines - orig_lines
+        removed = orig_lines - mod_lines
+        parts = []
+        if removed:
+            parts.append(f"removed {len(removed)} lines")
+        if added:
+            parts.append(f"added {len(added)} lines")
+        return ", ".join(parts) if parts else ""

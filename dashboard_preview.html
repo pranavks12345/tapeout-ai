@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TapeOut AI — Autonomous Chip Design</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0c1017;--bg2:#111820;--bg3:#161e28;--bg4:#1c2633;
+  --border:#243040;--border2:#2d3d50;
+  --t1:#e8edf3;--t2:#9aa8b8;--t3:#5d6e80;
+  --emerald:#10b981;--emerald-dim:#0d9668;--emerald-bg:rgba(16,185,129,.08);
+  --amber:#f59e0b;--amber-bg:rgba(245,158,11,.08);
+  --red:#ef4444;--red-bg:rgba(239,68,68,.08);
+  --blue:#3b82f6;--blue-bg:rgba(59,130,246,.08);
+  --cyan:#06b6d4;
+  --mono:'JetBrains Mono',monospace;--sans:'DM Sans',sans-serif;
+  --r:6px;--r2:10px;--r3:14px;
+}
+html{font-size:15px}
+body{font-family:var(--sans);background:var(--bg);color:var(--t1);min-height:100vh;overflow-x:hidden}
+
+/* ── HEADER ── */
+.header{display:flex;align-items:center;justify-content:space-between;padding:12px 28px;border-bottom:1px solid var(--border);background:var(--bg2);position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-mark{width:32px;height:32px;border-radius:6px;background:linear-gradient(135deg,var(--emerald),var(--cyan));display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;color:var(--bg);font-size:14px}
+.logo-text{font-weight:700;font-size:17px;letter-spacing:-.3px}
+.logo-badge{font-family:var(--mono);font-size:10px;color:var(--emerald);background:var(--emerald-bg);padding:2px 8px;border-radius:20px;letter-spacing:.5px;text-transform:uppercase;border:1px solid rgba(16,185,129,.2)}
+.tabs{display:flex;gap:2px;background:var(--bg3);border-radius:8px;padding:3px}
+.tab{font-size:13px;font-weight:500;padding:7px 18px;border-radius:6px;cursor:pointer;color:var(--t2);transition:.15s;border:none;background:none}
+.tab:hover{color:var(--t1)}
+.tab.active{background:var(--bg);color:var(--t1);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.status-dot{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;color:var(--t2)}
+.status-dot::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--emerald);animation:pulse 2s ease infinite}
+.status-dot.running::before{background:var(--amber);animation:pulse .8s ease infinite}
+.status-dot.error::before{background:var(--red)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ── TABS CONTENT ── */
+.page{display:none;padding:28px}
+.page.active{display:block}
+
+/* ── DESIGN TAB ── */
+.hero{margin-bottom:32px}
+.hero h1{font-size:32px;font-weight:700;letter-spacing:-.5px;margin-bottom:8px}
+.hero h1 span{background:linear-gradient(135deg,var(--emerald),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero p{color:var(--t2);font-size:15px;line-height:1.5;max-width:600px}
+
+/* Stats row */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:28px}
+.stat{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:18px 20px;text-align:center}
+.stat-num{font-family:var(--mono);font-size:28px;font-weight:600;margin-bottom:2px}
+.stat-num.em{color:var(--emerald)}.stat-num.am{color:var(--amber)}.stat-num.bl{color:var(--blue)}.stat-num.cy{color:var(--cyan)}
+.stat-label{font-size:12px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px}
+
+/* Stage pipeline */
+.stages{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:32px}
+.stage{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:14px;text-align:center;position:relative;transition:.2s}
+.stage::after{content:'→';position:absolute;right:-12px;top:50%;transform:translateY(-50%);color:var(--t3);font-size:14px}
+.stage:last-child::after{display:none}
+.stage-num{font-family:var(--mono);font-size:22px;font-weight:600;color:var(--t3);margin-bottom:4px}
+.stage-name{font-weight:600;font-size:13px;margin-bottom:4px}
+.stage-detail{font-size:10px;color:var(--t3);line-height:1.3}
+.stage.done{border-color:var(--emerald);background:var(--emerald-bg)}
+.stage.done .stage-num{color:var(--emerald)}
+.stage.running{border-color:var(--amber);background:var(--amber-bg)}
+.stage.running .stage-num{color:var(--amber)}
+.stage.error{border-color:var(--red);background:var(--red-bg)}
+.stage.error .stage-num{color:var(--red)}
+
+/* Upload zones — CATEGORIZED */
+.upload-grid{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:24px}
+.upload-zone{border:2px dashed var(--border2);border-radius:var(--r3);padding:32px 24px;text-align:center;cursor:pointer;transition:.2s;background:var(--bg2)}
+.upload-zone:hover{border-color:var(--emerald);background:var(--emerald-bg)}
+.upload-zone.active{border-color:var(--emerald);border-style:solid;background:var(--emerald-bg)}
+.upload-icon{font-size:28px;margin-bottom:8px;opacity:.6}
+.upload-title{font-weight:600;font-size:14px;margin-bottom:4px}
+.upload-desc{font-size:12px;color:var(--t3);margin-bottom:10px}
+.upload-tags{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+.upload-tag{font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:4px;background:var(--bg4);color:var(--t2);border:1px solid var(--border)}
+
+/* File slots - categorized */
+.file-slots{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}
+.file-slot{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:14px}
+.file-slot-header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.file-slot-icon{font-size:16px}
+.file-slot-title{font-weight:600;font-size:13px}
+.file-slot-status{font-family:var(--mono);font-size:10px;margin-left:auto;padding:2px 6px;border-radius:4px}
+.file-slot-status.empty{color:var(--t3);background:var(--bg4)}
+.file-slot-status.loaded{color:var(--emerald);background:var(--emerald-bg)}
+.file-slot-desc{font-size:11px;color:var(--t3);line-height:1.4}
+.file-slot-drop{border:1px dashed var(--border2);border-radius:var(--r);padding:8px;text-align:center;font-size:11px;color:var(--t3);margin-top:8px;cursor:pointer;transition:.15s}
+.file-slot-drop:hover{border-color:var(--emerald);color:var(--t2)}
+
+/* Config panel */
+.config-panel{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r3);padding:24px}
+.config-title{font-weight:600;font-size:13px;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:16px}
+.config-field{margin-bottom:16px}
+.config-label{font-size:12px;color:var(--t3);margin-bottom:4px;display:block;text-transform:uppercase;letter-spacing:.3px}
+.config-input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;color:var(--t1);font-family:var(--mono);font-size:14px;outline:none;transition:.15s}
+.config-input:focus{border-color:var(--emerald)}
+.config-select{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;color:var(--t1);font-family:var(--sans);font-size:13px;outline:none;appearance:none;cursor:pointer}
+
+/* NLP constraint input */
+.nlp-section{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r3);padding:20px;margin-bottom:24px}
+.nlp-input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;color:var(--t1);font-family:var(--sans);font-size:14px;outline:none;resize:vertical;min-height:60px;transition:.15s}
+.nlp-input:focus{border-color:var(--emerald)}
+.nlp-input::placeholder{color:var(--t3)}
+.nlp-examples{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.nlp-ex{font-size:11px;padding:4px 10px;border-radius:20px;background:var(--bg4);color:var(--t2);cursor:pointer;border:1px solid var(--border);transition:.15s}
+.nlp-ex:hover{border-color:var(--emerald);color:var(--t1)}
+
+/* Go button */
+.go-btn{width:100%;padding:14px;border:none;border-radius:var(--r2);font-size:15px;font-weight:600;cursor:pointer;transition:.2s;background:linear-gradient(135deg,var(--emerald),var(--cyan));color:var(--bg);letter-spacing:.3px}
+.go-btn:hover{opacity:.9;transform:translateY(-1px);box-shadow:0 4px 20px rgba(16,185,129,.3)}
+.go-btn:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+.go-est{text-align:center;font-size:11px;color:var(--t3);margin-top:6px}
+
+/* ── PIPELINE TAB ── */
+.pipeline-feed{max-height:500px;overflow-y:auto;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:16px}
+.feed-item{display:flex;gap:10px;padding:6px 0;font-size:13px;align-items:flex-start;animation:fadeIn .3s}
+.feed-time{font-family:var(--mono);font-size:11px;color:var(--t3);min-width:65px;padding-top:2px}
+.feed-dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex-shrink:0}
+.feed-dot.done{background:var(--emerald)}.feed-dot.running{background:var(--amber)}.feed-dot.error{background:var(--red)}.feed-dot.warn{background:var(--amber)}
+.feed-msg{color:var(--t2);line-height:1.4}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* Checkpoint decision UI */
+/* Stage rows in pipeline view */
+.sr{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);transition:.2s}
+.sr:hover{border-color:var(--border2)}
+.sr.act{border-color:var(--blue);background:var(--blue-bg)}
+.snum{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;font-family:var(--mono);background:var(--bg4);color:var(--t3);flex-shrink:0;transition:.2s}
+.sr.sd .snum{background:var(--emerald-bg);color:var(--emerald)}
+.sr.srun .snum{background:var(--blue-bg);color:var(--blue);animation:pulse 1.2s ease infinite}
+.sr.sf .snum{background:var(--red-bg);color:var(--red)}
+.sinfo{flex:1;min-width:0}
+.sinfo-n{font-size:13px;font-weight:600}
+.sinfo-a{font-size:10px;color:var(--t3);font-family:var(--mono);margin-top:2px}
+.sbdg{font-size:9px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;padding:4px 10px;border-radius:4px;flex-shrink:0}
+.sbw{color:var(--t3);background:var(--bg4)}
+.sbr{color:var(--blue);background:var(--blue-bg);animation:pulse 1.2s ease infinite}
+.sbd{color:var(--emerald);background:var(--emerald-bg)}
+.sbf{color:var(--red);background:var(--red-bg)}
+.sbwa{color:var(--amber);background:var(--amber-bg)}
+.sb-gate{color:var(--cyan);background:rgba(6,182,212,.1);border:1px solid rgba(6,182,212,.2)}
+
+/* Checkpoint decision UI */
+.checkpoint{background:var(--amber-bg);border:1px solid rgba(245,158,11,.3);border-radius:var(--r2);padding:20px;margin:16px 0;animation:fadeIn .3s}
+.checkpoint-title{font-weight:600;font-size:14px;margin-bottom:8px;color:var(--amber)}
+.checkpoint-msg{font-size:13px;color:var(--t2);margin-bottom:12px;line-height:1.4}
+.checkpoint-ai{font-size:12px;color:var(--t3);background:var(--bg);border-radius:var(--r);padding:10px;margin-bottom:12px;border-left:3px solid var(--emerald)}
+.checkpoint-opts{display:flex;gap:8px;flex-wrap:wrap}
+.checkpoint-opt{padding:8px 16px;border-radius:var(--r);font-size:13px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--bg2);color:var(--t1);transition:.15s}
+.checkpoint-opt:hover{border-color:var(--emerald);background:var(--emerald-bg)}
+.checkpoint-opt.rec{border-color:var(--emerald);background:var(--emerald-bg)}
+
+/* ── RESULTS TAB ── */
+.results-banner{border-radius:var(--r3);padding:24px;margin-bottom:24px;text-align:center}
+.results-banner.ok{background:var(--emerald-bg);border:1px solid rgba(16,185,129,.3)}
+.results-banner.warn{background:var(--amber-bg);border:1px solid rgba(245,158,11,.3)}
+.results-title{font-size:22px;font-weight:700;margin-bottom:4px}
+.results-sub{font-size:13px;color:var(--t2)}
+
+.metrics-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:24px}
+.metric-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:16px}
+.metric-label{font-size:11px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.metric-value{font-family:var(--mono);font-size:22px;font-weight:600}
+.metric-sub{font-size:11px;margin-top:2px}
+.metric-sub.good{color:var(--emerald)}.metric-sub.bad{color:var(--red)}.metric-sub.neutral{color:var(--t3)}
+
+/* File downloads */
+.files-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.file-row{display:flex;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:10px 14px;transition:.15s}
+.file-row:hover{border-color:var(--emerald)}
+.file-icon{font-size:18px;opacity:.6}
+.file-name{font-family:var(--mono);font-size:13px;flex:1}
+.file-size{font-family:var(--mono);font-size:11px;color:var(--t3)}
+.file-dl{padding:4px 12px;border-radius:var(--r);font-size:12px;font-weight:500;cursor:pointer;border:1px solid var(--emerald);background:transparent;color:var(--emerald);transition:.15s}
+.file-dl:hover{background:var(--emerald-bg)}
+
+/* ── AI CHAT TAB ── */
+.chat-container{display:flex;flex-direction:column;height:calc(100vh - 140px)}
+.chat-messages{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.chat-bubble{max-width:80%;padding:12px 16px;border-radius:var(--r2);font-size:14px;line-height:1.5;animation:fadeIn .3s}
+.chat-bubble.user{background:var(--blue-bg);border:1px solid rgba(59,130,246,.2);align-self:flex-end}
+.chat-bubble.ai{background:var(--bg2);border:1px solid var(--border);align-self:flex-start}
+.chat-bubble .sender{font-size:11px;color:var(--t3);margin-bottom:4px;font-weight:600}
+.chat-input-row{display:flex;gap:8px;padding:12px 0}
+.chat-input{flex:1;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:12px 16px;color:var(--t1);font-family:var(--sans);font-size:14px;outline:none;transition:.15s}
+.chat-input:focus{border-color:var(--emerald)}
+.chat-send{padding:12px 24px;border:none;border-radius:var(--r2);background:var(--emerald);color:var(--bg);font-weight:600;cursor:pointer;transition:.15s}
+.chat-send:hover{opacity:.9}
+.quick-questions{display:flex;gap:6px;flex-wrap:wrap;padding:8px 0}
+.quick-q{font-size:12px;padding:6px 14px;border-radius:20px;background:var(--bg3);color:var(--t2);cursor:pointer;border:1px solid var(--border);transition:.15s}
+.quick-q:hover{border-color:var(--emerald);color:var(--t1)}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--t3)}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo">
+    <div class="logo-mark">T</div>
+    <span class="logo-text">TapeOut</span>
+    <span class="logo-badge">Autonomous RTL</span>
+  </div>
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('design')">Design</div>
+    <div class="tab" onclick="showTab('pipeline')">Pipeline</div>
+    <div class="tab" onclick="showTab('results')">Results</div>
+    <div class="tab" onclick="showTab('chat')">AI Chat</div>
+  </div>
+  <div class="status-dot" id="statusDot">READY</div>
+</div>
+
+<!-- ═══ DESIGN TAB ═══ -->
+<div class="page active" id="page-design">
+  <div class="hero">
+    <h1>Ship hardware <span>10x faster</span></h1>
+    <p>Upload your Verilog, set a target frequency, and let our autonomous AI agents heal, verify, optimize, and physically design your chip — with human approval at every stage.</p>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-num em">15</div><div class="stat-label">AI Agents</div></div>
+    <div class="stat"><div class="stat-num am">6</div><div class="stat-label">Pipeline Stages</div></div>
+    <div class="stat"><div class="stat-num bl">11</div><div class="stat-label">Optimization Techniques</div></div>
+    <div class="stat"><div class="stat-num cy">7</div><div class="stat-label">Real EDA Tools</div></div>
+  </div>
+
+  <div class="stages">
+    <div class="stage" data-s="foundation"><div class="stage-num">0</div><div class="stage-name">Foundation</div><div class="stage-detail">AST, Yosys, Verilator</div></div>
+    <div class="stage" data-s="stage1"><div class="stage-num">1</div><div class="stage-name">Healing</div><div class="stage-detail">4 agents, auto-fix</div></div>
+    <div class="stage" data-s="stage2"><div class="stage-num">2</div><div class="stage-name">Verification</div><div class="stage-detail">CDC, TB, simulation</div></div>
+    <div class="stage" data-s="stage3"><div class="stage-num">3</div><div class="stage-name">Optimization</div><div class="stage-detail">5 power + 6 area</div></div>
+    <div class="stage" data-s="timing"><div class="stage-num">4</div><div class="stage-name">Timing</div><div class="stage-detail">OpenSTA analysis</div></div>
+    <div class="stage" data-s="stage4"><div class="stage-num">5</div><div class="stage-name">Physical</div><div class="stage-detail">P&R, DRC, GDS</div></div>
+  </div>
+
+  <!-- CATEGORIZED FILE UPLOAD -->
+  <h3 style="font-size:13px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px">Upload Files</h3>
+
+  <div class="upload-grid">
+    <div class="upload-zone" id="mainDrop" ondrop="handleDrop(event)" ondragover="event.preventDefault();this.classList.add('active')" ondragleave="this.classList.remove('active')">
+      <div class="upload-icon">↑</div>
+      <div class="upload-title">Drop all files here or click to browse</div>
+      <div class="upload-desc">We auto-classify each file by type and route it to the right stage</div>
+      <div class="upload-tags">
+        <span class="upload-tag">.v</span><span class="upload-tag">.sv</span><span class="upload-tag">.vh</span>
+        <span class="upload-tag">.sdc</span><span class="upload-tag">.vcd</span><span class="upload-tag">.lib</span>
+        <span class="upload-tag">.lef</span><span class="upload-tag">.upf</span><span class="upload-tag">.xdc</span>
+      </div>
+      <input type="file" id="fileInput" multiple accept=".v,.sv,.vh,.sdc,.vcd,.lib,.lef,.upf,.xdc,.txt" style="display:none" onchange="handleFiles(this.files)">
+    </div>
+    <div class="config-panel">
+      <div class="config-title">Configuration</div>
+      <div class="config-field">
+        <label class="config-label">Target Frequency (MHz)</label>
+        <input class="config-input" id="freqInput" type="number" value="100" min="1" max="10000">
+      </div>
+      <div class="config-field">
+        <label class="config-label">Optimization Goal</label>
+        <select class="config-select" id="goalSelect">
+          <option value="balanced">Balanced</option>
+          <option value="power">Power Priority</option>
+          <option value="area">Area Priority</option>
+          <option value="speed">Speed Priority</option>
+        </select>
+      </div>
+      <button class="go-btn" id="goBtn" onclick="runPipeline()">Run Autonomous Pipeline</button>
+      <div class="go-est">Runtime varies by design complexity</div>
+    </div>
+  </div>
+
+  <!-- File classification slots -->
+  <div class="file-slots" id="fileSlots">
+    <div class="file-slot" id="slot-rtl">
+      <div class="file-slot-header">
+        <span class="file-slot-icon">📄</span>
+        <span class="file-slot-title">RTL Design</span>
+        <span class="file-slot-status empty" id="slot-rtl-status">none</span>
+      </div>
+      <div class="file-slot-desc">Main Verilog/SystemVerilog source files (.v, .sv, .vh)</div>
+      <div id="slot-rtl-files"></div>
+    </div>
+    <div class="file-slot" id="slot-tb">
+      <div class="file-slot-header">
+        <span class="file-slot-icon">🧪</span>
+        <span class="file-slot-title">Testbench</span>
+        <span class="file-slot-status empty" id="slot-tb-status">optional</span>
+      </div>
+      <div class="file-slot-desc">User testbench — we'll run it before and after healing to ensure correctness</div>
+      <div id="slot-tb-files"></div>
+    </div>
+    <div class="file-slot" id="slot-constraints">
+      <div class="file-slot-header">
+        <span class="file-slot-icon">⏱</span>
+        <span class="file-slot-title">Constraints</span>
+        <span class="file-slot-status empty" id="slot-constraints-status">optional</span>
+      </div>
+      <div class="file-slot-desc">SDC timing, UPF power, XDC physical constraints</div>
+      <div id="slot-constraints-files"></div>
+    </div>
+  </div>
+
+  <!-- Natural Language Constraints -->
+  <div class="nlp-section">
+    <div class="config-title" style="margin-bottom:10px">Natural Language Constraints</div>
+    <textarea class="nlp-input" id="nlpInput" placeholder="Describe your design requirements in plain English...&#10;e.g. 'Active-low reset, test overflow conditions, prioritize power over area, 200MHz clock with 10ns input delay'"></textarea>
+    <div class="nlp-examples">
+      <span class="nlp-ex" onclick="addNlp(this)">Active-low reset</span>
+      <span class="nlp-ex" onclick="addNlp(this)">Test overflow/underflow</span>
+      <span class="nlp-ex" onclick="addNlp(this)">200MHz target clock</span>
+      <span class="nlp-ex" onclick="addNlp(this)">Prioritize power savings</span>
+      <span class="nlp-ex" onclick="addNlp(this)">Skip physical design</span>
+      <span class="nlp-ex" onclick="addNlp(this)">Focus on FSM coverage</span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ PIPELINE TAB ═══ -->
+<div class="page" id="page-pipeline">
+  <div style="display:grid;grid-template-columns:300px 1fr;gap:20px;height:calc(100vh - 120px)">
+    <!-- Left: Stage status rows -->
+    <div style="display:flex;flex-direction:column;gap:6px;overflow-y:auto">
+      <div class="sr" data-s="foundation" id="sr-foundation">
+        <div class="snum">0</div>
+        <div class="sinfo"><div class="sinfo-n">Foundation</div><div class="sinfo-a" id="sa-foundation">AST, Yosys, Verilator lint</div></div>
+        <div class="sbdg sbw" id="sb-foundation">WAITING</div>
+      </div>
+      <div class="sr" data-s="stage1" id="sr-stage1">
+        <div class="snum">1</div>
+        <div class="sinfo"><div class="sinfo-n">RTL Healing</div><div class="sinfo-a" id="sa-stage1">Designer → Verifier → Reasoner → Healer</div></div>
+        <div class="sbdg sbw" id="sb-stage1">WAITING</div>
+      </div>
+      <div class="sr" data-s="stage2" id="sr-stage2">
+        <div class="snum">2</div>
+        <div class="sinfo"><div class="sinfo-n">Verification</div><div class="sinfo-a" id="sa-stage2">CDC, testbench, simulation, coverage</div></div>
+        <div class="sbdg sbw" id="sb-stage2">WAITING</div>
+      </div>
+      <div class="sr" data-s="stage3" id="sr-stage3">
+        <div class="snum">3</div>
+        <div class="sinfo"><div class="sinfo-n">Optimization</div><div class="sinfo-a" id="sa-stage3">5 power + 6 area techniques</div></div>
+        <div class="sbdg sbw" id="sb-stage3">WAITING</div>
+      </div>
+      <div class="sr" data-s="timing" id="sr-timing">
+        <div class="snum">4</div>
+        <div class="sinfo"><div class="sinfo-n">Timing Analysis</div><div class="sinfo-a" id="sa-timing">OpenSTA, slack, frequency</div></div>
+        <div class="sbdg sbw" id="sb-timing">WAITING</div>
+      </div>
+      <div class="sr" data-s="stage4" id="sr-stage4">
+        <div class="snum">5</div>
+        <div class="sinfo"><div class="sinfo-n">Physical Design</div><div class="sinfo-a" id="sa-stage4">Placement, routing, DRC, GDS</div></div>
+        <div class="sbdg sbw" id="sb-stage4">WAITING</div>
+      </div>
+    </div>
+    <!-- Right: Live feed + checkpoints -->
+    <div style="display:flex;flex-direction:column;gap:12px;overflow:hidden">
+      <div id="checkpointArea"></div>
+      <div class="pipeline-feed" id="feed" style="flex:1;max-height:none"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ RESULTS TAB ═══ -->
+<div class="page" id="page-results">
+  <div class="results-banner ok" id="resultsBanner" style="display:none">
+    <div class="results-title" id="resultsTitle">Pipeline Complete</div>
+    <div class="results-sub" id="resultsSub"></div>
+  </div>
+  <div class="metrics-grid" id="metricsGrid"></div>
+  <h3 style="font-size:13px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px;margin:20px 0 12px">Output Files</h3>
+  <div class="files-grid" id="filesGrid"></div>
+</div>
+
+<!-- ═══ AI CHAT TAB ═══ -->
+<div class="page" id="page-chat">
+  <div class="chat-container">
+    <div class="chat-messages" id="chatMessages">
+      <div class="chat-bubble ai">
+        <div class="sender">TapeOut AI</div>
+        I'm your chip design assistant. Ask me about your design, the pipeline results, or how to improve your chip. I have full context of the current design.
+      </div>
+    </div>
+    <div class="quick-questions" id="quickQ">
+      <span class="quick-q" onclick="sendChat(this.textContent)">Summarize the results</span>
+      <span class="quick-q" onclick="sendChat(this.textContent)">How to improve coverage?</span>
+      <span class="quick-q" onclick="sendChat(this.textContent)">Explain the optimizations</span>
+      <span class="quick-q" onclick="sendChat(this.textContent)">What should I do next?</span>
+    </div>
+    <div class="chat-input-row">
+      <input class="chat-input" id="chatInput" placeholder="Ask about your design..." onkeydown="if(event.key==='Enter')sendChat()">
+      <button class="chat-send" onclick="sendChat()">Send</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Tab navigation ──
+function showTab(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('.tab').forEach(t=>{if(t.textContent.toLowerCase().includes(name)||
+    (name==='design'&&t.textContent==='Design')||(name==='pipeline'&&t.textContent==='Pipeline')||
+    (name==='results'&&t.textContent==='Results')||(name==='chat'&&t.textContent==='AI Chat'))t.classList.add('active')});
+}
+
+// ── File classification ──
+const fileSlots={rtl:[],tb:[],constraints:[],vcd:[],lib:[]};
+function classifyFile(f){
+  const n=f.name.toLowerCase();
+  if(n.includes('_tb')||n.includes('testbench')||n.includes('_test'))return 'tb';
+  if(n.endsWith('.sdc')||n.endsWith('.xdc')||n.endsWith('.upf'))return 'constraints';
+  if(n.endsWith('.vcd'))return 'vcd';
+  if(n.endsWith('.lib')||n.endsWith('.lef'))return 'lib';
+  if(n.endsWith('.v')||n.endsWith('.sv')||n.endsWith('.vh'))return 'rtl';
+  return 'rtl';
+}
+function handleDrop(e){
+  e.preventDefault();e.target.closest('.upload-zone').classList.remove('active');
+  handleFiles(e.dataTransfer.files);
+}
+function handleFiles(files){
+  for(const f of files){
+    const cat=classifyFile(f);
+    fileSlots[cat]=fileSlots[cat]||[];
+    fileSlots[cat].push(f);
+  }
+  updateSlotUI();
+  uploadToServer(files);
+}
+function updateSlotUI(){
+  ['rtl','tb','constraints'].forEach(cat=>{
+    const el=document.getElementById('slot-'+cat+'-files');
+    const st=document.getElementById('slot-'+cat+'-status');
+    const files=fileSlots[cat]||[];
+    if(files.length){
+      st.textContent=files.length+' file'+(files.length>1?'s':'');
+      st.className='file-slot-status loaded';
+      el.innerHTML=files.map(f=>'<div style="font-family:var(--mono);font-size:11px;color:var(--emerald);margin-top:4px">✓ '+f.name+'</div>').join('');
+    }
+  });
+}
+document.getElementById('mainDrop').onclick=()=>document.getElementById('fileInput').click();
+
+async function uploadToServer(files){
+  const fd=new FormData();
+  for(const f of files)fd.append('files',f);
+  try{await fetch('/api/upload',{method:'POST',body:fd})}catch(e){console.log('Upload:',e)}
+}
+
+// ── NLP ──
+function addNlp(el){
+  const inp=document.getElementById('nlpInput');
+  inp.value=(inp.value?inp.value+', ':'')+el.textContent;
+}
+
+// ── Pipeline ──
+let pollTimer=null;
+async function runPipeline(){
+  const btn=document.getElementById('goBtn');btn.disabled=true;btn.textContent='Running...';
+  showTab('pipeline');
+  document.getElementById('statusDot').className='status-dot running';
+  document.getElementById('statusDot').textContent='RUNNING';
+  document.getElementById('feed').innerHTML='';
+  try{
+    await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({freq:+document.getElementById('freqInput').value,
+        goal:document.getElementById('goalSelect').value,
+        constraints:document.getElementById('nlpInput').value})});
+    pollTimer=setInterval(pollStatus,800);
+  }catch(e){addFeed('Connection error: '+e,'error')}
+}
+
+async function pollStatus(){
+  try{
+    const d=await fetch('/api/status').then(r=>r.json());
+    // Update feed
+    const feed=document.getElementById('feed');
+    feed.innerHTML='';
+    (d.progress||[]).forEach(p=>{
+      const t=new Date(p.t*1000).toLocaleTimeString('en',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+      feed.innerHTML+=`<div class="feed-item"><span class="feed-time">${t}</span><span class="feed-dot ${p.status||'running'}"></span><span class="feed-msg">${p.msg||''}</span></div>`;
+    });
+    feed.scrollTop=feed.scrollHeight;
+    // Update stages
+    updateStages(d.progress||[]);
+    // Checkpoints
+    if(d.decisions_pending&&d.decisions_pending.length){
+      showCheckpoints(d.decisions_pending);
+    }
+    // Complete
+    if(d.status==='complete'||d.status==='needs_attention'){
+      clearInterval(pollTimer);
+      document.getElementById('goBtn').disabled=false;
+      document.getElementById('goBtn').textContent='Run Autonomous Pipeline';
+      document.getElementById('statusDot').className='status-dot';
+      document.getElementById('statusDot').textContent='COMPLETE';
+      if(d.result)showResults(d.result);
+      if(d.output_files)showFiles(d.output_files);
+    }
+    if(d.status==='error'){
+      clearInterval(pollTimer);
+      document.getElementById('goBtn').disabled=false;
+      document.getElementById('goBtn').textContent='Run Autonomous Pipeline';
+      document.getElementById('statusDot').className='status-dot error';
+      document.getElementById('statusDot').textContent='ERROR';
+    }
+  }catch(e){}
+}
+
+function updateStages(prog){
+  const order=['foundation','stage1','stage2','stage3','timing','stage4'];
+  const state={};const details={};
+  prog.forEach(p=>{
+    const s=p.stage||'';const m=(p.msg||'').toLowerCase();const c=s+' '+m;
+    let sid='';
+    if(/foundation|pyverilog|ast|yosys|synth|verilator|lint|design.?database/.test(c))sid='foundation';
+    else if(/stage.?1|healing|heal|designer|verifier|reasoner|healer|rtl.?heal|iteration/.test(c))sid='stage1';
+    else if(/stage.?2|verif|cdc|clock.?domain|testbench|test.?bench|simulat|coverage|synchron/.test(c))sid='stage2';
+    else if(/stage.?3|optimi|power.?opt|area.?opt|clock.?gat|operand|resource/.test(c))sid='stage3';
+    else if(/timing|opensta|sta\b|slack|clock.?tree|frequency/.test(c))sid='timing';
+    else if(/physical|placement|routing|openroad|drc|lvs|gds|layout|magic|stage.?4/.test(c))sid='stage4';
+    if(sid){
+      details[sid]=p.msg||'';
+      if(p.status==='done')state[sid]='done';
+      else if(p.status==='error')state[sid]='error';
+      else if(p.status==='warn'&&state[sid]!=='done')state[sid]='done';
+      else if(p.status==='gate')state[sid]='gate';
+      else if(!state[sid])state[sid]='running';
+    }
+  });
+  // Auto-complete earlier stages
+  let latest=-1;
+  order.forEach((s,i)=>{if(state[s])latest=i});
+  for(let i=0;i<latest;i++){if(!state[order[i]]||state[order[i]]==='running')state[order[i]]='done'}
+  
+  // Update design page stage cards
+  document.querySelectorAll('.stage[data-s]').forEach(el=>{
+    const s=el.dataset.s;if(!s)return;
+    el.className='stage';
+    if(state[s]==='done')el.classList.add('done');
+    else if(state[s]==='running'||state[s]==='gate')el.classList.add('running');
+    else if(state[s]==='error')el.classList.add('error');
+  });
+  
+  // Update pipeline page stage rows
+  order.forEach(sid=>{
+    const row=document.getElementById('sr-'+sid);
+    const badge=document.getElementById('sb-'+sid);
+    const detail=document.getElementById('sa-'+sid);
+    if(!row||!badge)return;
+    row.className='sr';
+    const st=state[sid];
+    if(st==='done'){row.classList.add('sd');badge.className='sbdg sbd';badge.textContent='DONE'}
+    else if(st==='running'){row.classList.add('srun');badge.className='sbdg sbr';badge.textContent='RUNNING'}
+    else if(st==='error'){row.classList.add('sf');badge.className='sbdg sbf';badge.textContent='FAILED'}
+    else if(st==='gate'){row.classList.add('act');badge.className='sbdg sb-gate';badge.textContent='REVIEW'}
+    else{badge.className='sbdg sbw';badge.textContent='WAITING'}
+    if(details[sid]&&st)detail.textContent=details[sid].substring(0,60);
+  });
+}
+
+function showCheckpoints(decs){
+  const area=document.getElementById('checkpointArea');
+  area.innerHTML=decs.map(d=>{
+    const rec=d.recommendation;
+    const opts=(d.options||[]).map(o=>{
+      const isRec=rec&&rec.choice===o.id;
+      return `<button class="checkpoint-opt${isRec?' rec':''}" onclick="decide('${d.id}','${o.id}')">
+        ${o.label}${isRec?' ★ recommended':''}
+        <span style="display:block;font-size:11px;color:var(--t3);margin-top:2px">${o.impact||''}</span>
+      </button>`;
+    }).join('');
+    const aiBlock=rec?`<div class="checkpoint-ai"><strong>AI recommendation:</strong> ${rec.reason} (${Math.round((rec.confidence||0)*100)}% confidence)</div>`:'';
+    const issueFlag=d.has_issues?'⚠️ Issues detected':'✅ Stage completed successfully';
+    return `<div class="checkpoint">
+      <div class="checkpoint-title">${issueFlag} — ${d.stage||'Stage'} Review</div>
+      <div class="checkpoint-msg">${d.message}</div>
+      ${aiBlock}
+      <div class="checkpoint-opts">${opts}</div>
+    </div>`;
+  }).join('');
+  // Mark the stage as "gate" in the row
+  decs.forEach(d=>{
+    if(d.stage){
+      const badge=document.getElementById('sb-'+d.stage);
+      if(badge){badge.className='sbdg sb-gate';badge.textContent='REVIEW'}
+    }
+  });
+}
+async function decide(did,choice){
+  await fetch('/api/decide',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision_id:did,choice})});
+  document.getElementById('checkpointArea').innerHTML='';
+  addFeed('Decision: '+choice,'done');
+}
+
+function addFeed(msg,cls){
+  const f=document.getElementById('feed');
+  const t=new Date().toLocaleTimeString('en',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  f.innerHTML+=`<div class="feed-item"><span class="feed-time">${t}</span><span class="feed-dot ${cls||'running'}"></span><span class="feed-msg">${msg}</span></div>`;
+  f.scrollTop=f.scrollHeight;
+}
+
+// ── Results ──
+function showResults(m){
+  showTab('results');
+  const b=document.getElementById('resultsBanner');b.style.display='';
+  b.className=m.success?'results-banner ok':'results-banner warn';
+  document.getElementById('resultsTitle').textContent=m.success?'Pipeline Complete':'Completed with Issues';
+  document.getElementById('resultsSub').textContent=`Completed in ${(m.total_time_s||0).toFixed(1)}s`;
+  const g=document.getElementById('metricsGrid');
+  const cards=[];
+  if(m.s1_errors_fixed!=null)cards.push(mc('Errors Fixed',m.s1_errors_fixed,'','good'));
+  if(m.s2_coverage_pct!=null)cards.push(mc('Test Coverage',m.s2_coverage_pct+'%',m.s2_coverage_pct>=85?'Target met':'Below target',m.s2_coverage_pct>=85?'good':'bad'));
+  if(m.s3_power_reduction_pct)cards.push(mc('Power','-'+m.s3_power_reduction_pct+'%',(m.s3_power_after_mw||0).toFixed(2)+'mW','good'));
+  if(m.s3_area_reduction_pct)cards.push(mc('Area','-'+m.s3_area_reduction_pct+'%',m.s3_area_after||'','good'));
+  const wns=m.timing_wns_ns||m.s4_wns_ns;
+  if(wns!=null)cards.push(mc('Worst Slack',wns.toFixed(2)+'ns',wns>=0?'Timing met':'Violation',wns>=0?'good':'bad'));
+  const fq=m.timing_achieved_freq_mhz||m.s4_achieved_freq_mhz;
+  if(fq)cards.push(mc('Frequency',fq.toFixed(0)+' MHz','','neutral'));
+  const cl=m.timing_num_cells||m.s4_num_cells;
+  if(cl)cards.push(mc('Cell Count',cl,'Sky130','neutral'));
+  g.innerHTML=cards.join('');
+}
+function mc(l,v,s,c){return`<div class="metric-card"><div class="metric-label">${l}</div><div class="metric-value">${v}</div>${s?`<div class="metric-sub ${c}">${s}</div>`:''}</div>`}
+
+function showFiles(files){
+  const icons={v:'📄',sv:'📄',json:'📊',html:'🌐',sdc:'⏱',gds:'🏭',def:'📐',vcd:'📈'};
+  document.getElementById('filesGrid').innerHTML=files.map(f=>{
+    const sz=f.size>1024?(f.size/1024).toFixed(1)+'KB':f.size+'B';
+    return`<div class="file-row"><span class="file-icon">${icons[f.ext]||'📎'}</span><span class="file-name">${f.name}</span><span class="file-size">${sz}</span><button class="file-dl" onclick="window.open('/api/download/${f.name}')">Download</button></div>`;
+  }).join('');
+}
+
+// ── AI Chat ──
+async function sendChat(text){
+  const inp=document.getElementById('chatInput');
+  const msg=text||inp.value.trim();if(!msg)return;inp.value='';
+  const msgs=document.getElementById('chatMessages');
+  msgs.innerHTML+=`<div class="chat-bubble user"><div class="sender">You</div>${msg}</div>`;
+  msgs.innerHTML+=`<div class="chat-bubble ai" id="aiLoading"><div class="sender">TapeOut AI</div><span style="color:var(--t3)">Thinking...</span></div>`;
+  msgs.scrollTop=msgs.scrollHeight;
+  try{
+    const r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:msg,type:'chat'})}).then(r=>r.json());
+    const ld=document.getElementById('aiLoading');if(ld)ld.remove();
+    const html=(r.response||r.error||'No response').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/`(.+?)`/g,'<code style="background:var(--bg4);padding:1px 4px;border-radius:3px">$1</code>');
+    msgs.innerHTML+=`<div class="chat-bubble ai"><div class="sender">TapeOut AI</div>${html}</div>`;
+    msgs.scrollTop=msgs.scrollHeight;
+  }catch(e){
+    const ld=document.getElementById('aiLoading');if(ld)ld.remove();
+    msgs.innerHTML+=`<div class="chat-bubble ai"><div class="sender">TapeOut AI</div>Connection error</div>`;
+  }
+}
+</script>
+</body>
+</html>

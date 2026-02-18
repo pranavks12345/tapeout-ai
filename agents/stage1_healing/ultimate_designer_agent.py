@@ -7,19 +7,25 @@ agents. For new designs, it uses templates for common patterns and Claude
 for custom logic.
 """
 
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 from pathlib import Path
 from dataclasses import dataclass, field
 from enum import Enum
-import os, json, re
+import os, json, re, logging
 
-import anthropic
-from dotenv import load_dotenv
-load_dotenv()
+# ── Shared utilities ──
+from shared.config import (
+    get_ai_client, AI_MODEL,
+    AI_TOKENS_CODE_GEN,
+    extract_verilog_from_response,
+)
+
+logger = logging.getLogger("tapeout_ai.designer")
 
 import sys
-project_root = Path(__file__).parent.parent.parent
-sys.path.insert(0, str(project_root))
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
 from foundation.foundation_orchestrator import build_foundation
 
 
@@ -354,11 +360,9 @@ class UltimateDesignerAgent:
       2. Generate new designs (from specs)
     """
     
-    def __init__(self, api_key: Optional[str] = None):
-        self.client = anthropic.Anthropic(
-            api_key=api_key or os.environ.get("ANTHROPIC_API_KEY")
-        )
-        self.model = "claude-sonnet-4-20250514"
+    def __init__(self):
+        self.client = get_ai_client()  # From shared.config — None-safe
+        self.model = AI_MODEL          # From shared.config
         self.templates = TemplateLibrary()
 
     # ─────────────────────────────────────────────────────────────────
@@ -372,17 +376,17 @@ class UltimateDesignerAgent:
         if unified_db is None and project_path:
             try:
                 unified_db = build_foundation(project_path, run_tools=False, verbose=False)
-            except:
+            except Exception:
                 pass
         
         analysis = DesignAnalysis()
         
-        if unified_db and unified_db.design_db:
+        if unified_db and hasattr(unified_db, 'design_db') and unified_db.design_db:
             db = unified_db.design_db
             analysis.modules = list(db.modules.keys())
-            analysis.module_name = analysis.modules[0] if analysis.modules else ""
+            analysis.module_name = db.top_module or (analysis.modules[0] if analysis.modules else "")
             
-            # Signals with full info
+            # Signals with full info from enriched data
             for sig in unified_db.get_all_signals():
                 analysis.signals.append({
                     'name': sig.name,
@@ -392,29 +396,53 @@ class UltimateDesignerAgent:
                     'clock_domain': sig.clock_domain,
                 })
             
-            # Ports
-            for p in unified_db.get_ports():
+            # Ports from input/output signal queries
+            for p in unified_db.get_input_ports():
                 analysis.ports.append({
                     'name': p.name,
-                    'direction': p.port_direction,
+                    'direction': 'input',
+                    'width': p.width,
+                })
+            for p in unified_db.get_output_ports():
+                analysis.ports.append({
+                    'name': p.name,
+                    'direction': 'output',
                     'width': p.width,
                 })
             
             # Clock domains
             domains = unified_db.get_clock_domains()
-            analysis.clock_domains = [d.clock_signal for d in domains] if domains else []
+            if domains:
+                analysis.clock_domains = [d.clock_signal if hasattr(d, 'clock_signal') else str(d) for d in domains]
             
-            # Complexity
+            # FSM info
+            if hasattr(unified_db, 'get_fsm_info'):
+                try:
+                    fsm_info = unified_db.get_fsm_info()
+                    analysis.fsms = fsm_info if isinstance(fsm_info, list) else []
+                except Exception:
+                    pass
+            
+            # Always blocks and assigns from design_db
+            for mod in db.modules.values():
+                analysis.always_blocks += len(getattr(mod, 'always_blocks', []))
+                analysis.continuous_assigns += len(getattr(mod, 'continuous_assigns', []))
+                analysis.instances.extend([
+                    inst.module_type for inst in getattr(mod, 'instances', [])
+                ])
+            
+            # Complexity from real metrics
             n_sig = len(analysis.signals)
             n_mod = len(analysis.modules)
-            if n_sig > 50 or n_mod > 5:
+            n_fsm = len(analysis.fsms)
+            if n_sig > 50 or n_mod > 5 or n_fsm > 2:
                 analysis.estimated_complexity = "complex"
-            elif n_sig > 15 or n_mod > 2:
+            elif n_sig > 15 or n_mod > 2 or n_fsm > 0:
                 analysis.estimated_complexity = "moderate"
             else:
                 analysis.estimated_complexity = "simple"
         else:
-            # Regex fallback
+            # Regex fallback (unified_db unavailable)
             analysis.modules = re.findall(r'module\s+(\w+)', verilog_code)
             analysis.module_name = analysis.modules[0] if analysis.modules else ""
             
@@ -425,14 +453,12 @@ class UltimateDesignerAgent:
                     'width': int(m.group(2) or 0) + 1,
                 })
             
-            # Extract signals (regs and wires)
             for m in re.finditer(r'\b(wire|reg|logic)\s+(?:\[(\d+):(\d+)\]\s*)?(\w+)', verilog_code):
                 analysis.signals.append({
                     'name': m.group(4),
                     'type': m.group(1),
                     'width': int(m.group(2) or 0) - int(m.group(3) or 0) + 1 if m.group(2) else 1,
                 })
-            # Also add ports as signals
             for p in analysis.ports:
                 analysis.signals.append({'name': p['name'], 'type': p['direction'], 'width': p['width']})
             
@@ -454,7 +480,7 @@ class UltimateDesignerAgent:
         if project_path:
             try:
                 unified_db = build_foundation(project_path, run_tools=False, verbose=False)
-            except:
+            except Exception:
                 pass
         
         strategy = self._select_strategy(design_spec)
@@ -522,10 +548,16 @@ class UltimateDesignerAgent:
         return fn(spec) if fn else self._from_ai(spec, None)
     
     def _from_ai(self, spec: DesignSpec, unified_db) -> str:
+        if not self.client:
+            return f"// AI generation unavailable (no API key)\n// Spec: {spec.description}\n"
+        
         ctx = ""
         if unified_db:
-            domains = unified_db.get_clock_domains()
-            ctx = f"\nExisting clock domains: {[d.clock_signal for d in domains]}\n" if domains else ""
+            try:
+                domains = unified_db.get_clock_domains()
+                ctx = f"\nExisting clock domains: {[d.clock_signal if hasattr(d, 'clock_signal') else str(d) for d in domains]}\n" if domains else ""
+            except Exception:
+                pass
         
         prompt = f"""Generate production-quality synthesizable Verilog-2001 for:
 
@@ -545,15 +577,19 @@ Return ONLY the Verilog code inside ```verilog blocks, nothing else."""
         
         try:
             resp = self.client.messages.create(
-                model=self.model, max_tokens=3000,
+                model=self.model, max_tokens=AI_TOKENS_CODE_GEN,
                 messages=[{"role": "user", "content": prompt}]
             )
-            return self._extract_code(resp.content[0].text)
+            return extract_verilog_from_response(resp.content[0].text)
         except Exception as e:
+            logger.warning(f"AI design generation failed: {e}")
             return f"// AI generation failed: {e}\n// Spec: {spec.description}\n"
     
     def _hybrid(self, spec: DesignSpec, unified_db) -> str:
         base = self._from_template(spec)
+        
+        if not self.client:
+            return base
         
         prompt = f"""Customize this Verilog template to match the specification.
 
@@ -569,21 +605,15 @@ Return ONLY the complete customized Verilog code in ```verilog blocks."""
         
         try:
             resp = self.client.messages.create(
-                model=self.model, max_tokens=3000,
+                model=self.model, max_tokens=AI_TOKENS_CODE_GEN,
                 messages=[{"role": "user", "content": prompt}]
             )
-            return self._extract_code(resp.content[0].text)
-        except:
+            return extract_verilog_from_response(resp.content[0].text)
+        except Exception:
             return base
     
     def _extract_code(self, text: str) -> str:
-        m = re.search(r'```(?:verilog|v)?\n(.*?)\n```', text, re.DOTALL)
-        if m:
-            return m.group(1).strip()
-        m = re.search(r'(module\s+\w+.*?endmodule)', text, re.DOTALL)
-        if m:
-            return m.group(1).strip()
-        return text.strip()
+        return extract_verilog_from_response(text)
     
     def _validate(self, code: str) -> Dict:
         errs = []

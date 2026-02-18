@@ -1,22 +1,33 @@
 """
-CDC Agent — Production Grade.
+═══════════════════════════════════════════════════════════════════════════
+CDC AGENT — TAPEOUT AI STAGE 2
+═══════════════════════════════════════════════════════════════════════════
 Detect clock domain crossings, classify signals, generate synchronizers.
 Uses foundation AST + AI classification.
+
+Author: TapeOut AI Team
+═══════════════════════════════════════════════════════════════════════════
 """
 
 from typing import Dict, List, Optional
 from pathlib import Path
 from dataclasses import dataclass, field
 from enum import Enum
-import subprocess, re, os, sys
+import subprocess, re, os, sys, logging
 
-from dotenv import load_dotenv
-load_dotenv()
+# ── Shared utilities ──
+from shared.config import (
+    get_ai_client, AI_MODEL, AI_TOKENS_SHORT,
+    extract_json_from_response,
+)
 
-project_root = Path(__file__).parent.parent.parent
-sys.path.insert(0, str(project_root))
+# ── Foundation ──
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
 from foundation.foundation_orchestrator import build_foundation
-from agents.stage2_verification.utils import extract_json, get_ai_client, AI_MODEL
+
+logger = logging.getLogger("tapeout_ai.cdc")
 
 
 class SignalType(Enum):
@@ -85,21 +96,25 @@ class SignalClassifier:
 
     def _ai(self, name, width, sig):
         try:
+            drv = getattr(sig, 'drivers', []) or []
+            rdr = getattr(sig, 'readers', []) or []
+            fo = getattr(sig, 'fanout', 0)
             resp = self.ai_client.messages.create(
-                model=AI_MODEL, max_tokens=300,
+                model=AI_MODEL, max_tokens=AI_TOKENS_SHORT,
                 messages=[{"role":"user","content":
                     f"Classify CDC signal for synchronizer.\n"
-                    f"Signal: {name}, Width: {width}, Fanout: {sig.fanout}, "
-                    f"Drivers: {sig.drivers[:3]}, Readers: {sig.readers[:3]}\n"
+                    f"Signal: {name}, Width: {width}, Fanout: {fo}, "
+                    f"Drivers: {drv[:3]}, Readers: {rdr[:3]}\n"
                     f"Return ONLY JSON: {{\"signal_type\":\"control|pulse|counter|data_bus|reset\",\"confidence\":0.9}}"}])
-            data = extract_json(resp.content[0].text)
+            data = extract_json_from_response(resp.content[0].text)
             if data:
                 tmap = {'control':SignalType.CONTROL,'pulse':SignalType.PULSE,
                         'counter':SignalType.COUNTER,'data_bus':SignalType.DATA_BUS,
                         'reset':SignalType.RESET,'clock':SignalType.CLOCK}
                 return (tmap.get(data.get('signal_type',''), SignalType.UNKNOWN),
                         float(data.get('confidence', 0.85)), 'ai')
-        except: pass
+        except Exception as e:
+            logger.debug(f"AI CDC classification failed: {e}")
         return None
 
 
@@ -111,7 +126,7 @@ class SyncGenerator:
         return fn(c)
 
     def _two_ff(self, c):
-        return (f"// 2FF Synchronizer: {c.signal} ({c.from_domain}→{c.to_domain})\n"
+        return (f"// 2FF Synchronizer: {c.signal} ({c.from_domain}->{c.to_domain})\n"
                 f"reg {c.signal}_sync1, {c.signal}_sync2;\n"
                 f"always @(posedge {c.to_domain}) begin\n"
                 f"    {c.signal}_sync1 <= {c.signal};\n"
@@ -162,7 +177,7 @@ class SyncGenerator:
                 f"    end else if (!{c.signal}_req_s2) {c.signal}_ack <= 1'b0;\nend\n")
 
     def _reset(self, c):
-        return (f"// Async Reset Synchronizer: {c.signal} → {c.to_domain}\n"
+        return (f"// Async Reset Synchronizer: {c.signal} -> {c.to_domain}\n"
                 f"reg {c.signal}_s1, {c.signal}_s2;\n"
                 f"always @(posedge {c.to_domain} or posedge {c.signal}) begin\n"
                 f"    if ({c.signal}) begin {c.signal}_s1<=1'b1; {c.signal}_s2<=1'b1; end\n"
@@ -179,7 +194,7 @@ class ClockDomainEnhancer:
                 if clock:
                     for sig_name in ab.signals_assigned:
                         sig = unified_db.get_signal(sig_name)
-                        if sig and not sig.clock_domain:
+                        if sig and not getattr(sig, 'clock_domain', None):
                             sig.clock_domain = clock
                             enhanced += 1
         return enhanced
@@ -238,16 +253,17 @@ class UltimateCDCAgent:
                     m = re.search(r"'(\w+)'", line)
                     if m: cdcs.append({'signal':m.group(1),'from_domain':'unknown','to_domain':'unknown'})
             return cdcs
-        except: return []
+        except Exception:
+            return []
 
     def _classify_fix(self, cdict, unified_db):
         name = cdict['signal']
         sig = unified_db.get_signal(name)
-        w = sig.width if sig else 1
-        fo = sig.fanout if sig else 0
-        drv = sig.drivers if sig else []
-        rdr = sig.readers if sig else []
-        fd = cdict.get('from_domain', (sig.clock_domain if sig and sig.clock_domain else 'unknown'))
+        w = getattr(sig, 'width', 1) if sig else 1
+        fo = getattr(sig, 'fanout', 0) if sig else 0
+        drv = getattr(sig, 'drivers', []) if sig else []
+        rdr = getattr(sig, 'readers', []) if sig else []
+        fd = cdict.get('from_domain', (getattr(sig, 'clock_domain', None) if sig else None) or 'unknown')
         td = cdict.get('to_domain', 'unknown')
         st, conf, method = self.classifier.classify(name, w, sig)
         if fo > 10 or (w > 1 and st not in (SignalType.COUNTER,)):

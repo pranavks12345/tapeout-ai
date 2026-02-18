@@ -245,6 +245,193 @@ class UnifiedDatabase:
         }
     
     # ───────────────────────────────────────────────────────────────────
+    # AGENT-FACING QUERIES (what healer/testbench/optimizer actually need)
+    # ───────────────────────────────────────────────────────────────────
+    
+    def get_verilog_code(self, file_index: int = 0) -> str:
+        """Get original Verilog source code. Used by healer for context."""
+        if not self.design_db or not self.design_db.file_paths:
+            return ""
+        try:
+            paths = self.design_db.file_paths
+            if file_index < len(paths) and paths[file_index].exists():
+                return paths[file_index].read_text(errors='replace')
+        except Exception:
+            pass
+        return ""
+    
+    def get_all_verilog_files(self) -> Dict[str, str]:
+        """Get all Verilog source files. Returns {filename: code}."""
+        result = {}
+        if not self.design_db or not self.design_db.file_paths:
+            return result
+        for path in self.design_db.file_paths:
+            try:
+                if path.exists():
+                    result[path.name] = path.read_text(errors='replace')
+            except Exception:
+                pass
+        return result
+    
+    def get_fsm_info(self) -> List[Dict]:
+        """Get FSM info for testbench generation — states, transitions, signals."""
+        fsms = []
+        if self.design_db and hasattr(self.design_db, 'fsms'):
+            for fsm in self.design_db.fsms:
+                fsms.append({
+                    'state_signal': getattr(fsm, 'state_signal', ''),
+                    'module': getattr(fsm, 'module', ''),
+                    'num_states': getattr(fsm, 'num_states', 0),
+                    'states': [s.name for s in getattr(fsm, 'states', [])],
+                    'transitions': [
+                        {'from': t.from_state, 'to': t.to_state, 
+                         'condition': t.condition}
+                        for t in getattr(fsm, 'transitions', [])
+                    ],
+                    'encoding': getattr(fsm, 'encoding', 'binary'),
+                })
+        return fsms
+    
+    def get_always_blocks(self, module_name: str = None) -> List[Dict]:
+        """Get always block info for optimizer. Returns structured data."""
+        blocks = []
+        if not self.design_db:
+            return blocks
+        for mod_name, mod in self.design_db.modules.items():
+            if module_name and mod_name != module_name:
+                continue
+            for i, ab in enumerate(getattr(mod, 'always_blocks', [])):
+                blocks.append({
+                    'module': mod_name,
+                    'index': i,
+                    'is_sequential': getattr(ab, 'is_sequential', False),
+                    'clock_signal': getattr(ab, 'clock_signal', None),
+                    'clock_edge': getattr(ab, 'clock_edge', None),
+                    'reset_signal': getattr(ab, 'reset_signal', None),
+                    'signals_read': list(getattr(ab, 'signals_read', [])),
+                    'signals_assigned': list(getattr(ab, 'signals_assigned', [])),
+                })
+        return blocks
+    
+    def get_register_count(self) -> int:
+        """Get register count from synthesis or clock domain analysis."""
+        # Prefer real synthesis data
+        if self.tool_results and hasattr(self.tool_results, 'synthesis'):
+            synth = self.tool_results.synthesis
+            if synth and hasattr(synth, 'cell_counts'):
+                ff = synth.cell_counts.get('_ff_total', 0)
+                if ff > 0:
+                    return ff
+        # Fallback: count signals in clock domains
+        count = 0
+        if self.design_db:
+            for domain in getattr(self.design_db, 'clock_domains', {}).values():
+                count += len(getattr(domain, 'signals', set()))
+        return count
+    
+    def get_continuous_assigns(self, module_name: str = None) -> List[Dict]:
+        """Get continuous assign info for optimizer."""
+        assigns = []
+        if not self.design_db:
+            return assigns
+        for mod_name, mod in self.design_db.modules.items():
+            if module_name and mod_name != module_name:
+                continue
+            for ca in getattr(mod, 'continuous_assigns', []):
+                assigns.append({
+                    'module': mod_name,
+                    'lhs': getattr(ca, 'lhs', ''),
+                    'rhs': getattr(ca, 'rhs', ''),
+                })
+        return assigns
+    
+    def get_instances(self, module_name: str = None) -> List[Dict]:
+        """Get module instance info for hierarchy analysis."""
+        instances = []
+        if not self.design_db:
+            return instances
+        for mod_name, mod in self.design_db.modules.items():
+            if module_name and mod_name != module_name:
+                continue
+            for inst in getattr(mod, 'instances', []):
+                instances.append({
+                    'parent_module': mod_name,
+                    'instance_name': getattr(inst, 'name', ''),
+                    'module_type': getattr(inst, 'module_name', ''),
+                    'parameters': getattr(inst, 'parameter_values', {}),
+                })
+        return instances
+    
+    def get_synthesis_summary(self) -> Dict:
+        """Get synthesis results summary for reports."""
+        if not self.tool_results or not hasattr(self.tool_results, 'synthesis'):
+            return {'available': False}
+        synth = self.tool_results.synthesis
+        if not synth:
+            return {'available': False}
+        cells = getattr(synth, 'cell_counts', {})
+        return {
+            'available': True,
+            'gate_count': synth.gate_count,
+            'estimated_area': synth.estimated_area,
+            'ff_count': cells.get('_ff_total', 0),
+            'wire_count': cells.get('_wires', 0),
+            'wire_bits': cells.get('_wire_bits', 0),
+            'cell_breakdown': {k: v for k, v in cells.items() if not k.startswith('_')},
+            'module_gates': getattr(synth, 'module_gates', {}),
+        }
+    
+    def get_design_summary_for_ai(self) -> str:
+        """
+        Get a concise text summary of the design for AI prompts.
+        Used by healer, reasoner, testbench agent, optimizer to give
+        Claude context about the design without sending full source.
+        """
+        lines = []
+        
+        # Module info
+        modules = self.get_all_modules()
+        if modules:
+            top = self.design_db.top_module if self.design_db else "unknown"
+            lines.append(f"Design: {top} ({len(modules)} modules)")
+        
+        # Ports
+        inputs = self.get_input_ports()
+        outputs = self.get_output_ports()
+        if inputs or outputs:
+            in_list = ", ".join(f"{s.name}[{s.width-1}:0]" if s.width > 1 else s.name 
+                               for s in inputs[:10])
+            out_list = ", ".join(f"{s.name}[{s.width-1}:0]" if s.width > 1 else s.name 
+                                for s in outputs[:10])
+            lines.append(f"Inputs ({len(inputs)}): {in_list}")
+            lines.append(f"Outputs ({len(outputs)}): {out_list}")
+        
+        # Clock domains
+        domains = self.get_clock_domains()
+        if domains:
+            lines.append(f"Clock domains: {', '.join(sorted(domains))}")
+        
+        # FSMs
+        fsms = self.get_fsm_info()
+        if fsms:
+            for f in fsms[:3]:
+                states = ", ".join(f['states'][:8])
+                lines.append(f"FSM {f['state_signal']}: {f['num_states']} states ({states})")
+        
+        # Synthesis
+        synth = self.get_synthesis_summary()
+        if synth.get('available'):
+            lines.append(f"Synthesis: {synth['gate_count']} cells, "
+                        f"{synth['ff_count']} FFs")
+        
+        # CDC
+        crossings = self.get_cdc_crossings()
+        if crossings:
+            lines.append(f"CDC crossings: {len(crossings)}")
+        
+        return "\n".join(lines)
+    
+    # ───────────────────────────────────────────────────────────────────
     # HEALTH CHECK
     # ───────────────────────────────────────────────────────────────────
     

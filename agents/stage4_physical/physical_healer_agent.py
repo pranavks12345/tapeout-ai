@@ -1,50 +1,46 @@
 """
 ═══════════════════════════════════════════════════════════════════════════════
-PHYSICAL HEALER AGENT — RTL-AUTOPILOT
+PHYSICAL HEALER AGENT — Synthara. Perfected.
 
 AI-powered fix generation for physical design failures.
-
-Uses Claude API to generate actual Verilog modifications, SDC updates,
-and OpenROAD parameter changes. Falls back to KG examples + templates
-when API is unavailable.
+Uses shared.config for AI, shared.validation for compile checking and
+SV sanitization on all AI-generated RTL.
 
 Fix Strategies:
-  RTL:        pipeline insertion, logic restructuring, retiming, FSM re-encoding
-  Constraint: frequency reduction, I/O relaxation, false paths, multicycle
-  Floorplan:  auto die sizing, utilization reduction, PDN stripes
-  Placement:  density reduction, spreading, iteration tuning
-  CTS:        buffer sizing, skew targeting, rebalancing
+  RTL:        pipeline insertion, logic restructuring, retiming
+  Constraint: frequency reduction, I/O relaxation, false paths
+  Floorplan:  auto die sizing, utilization reduction
+  Placement:  density reduction, spreading
+  CTS:        buffer sizing, skew targeting
   Routing:    effort increase, layer adjustment, antenna diodes
-
-Author: RTL-Autopilot Team
-Date: February 8, 2026
 ═══════════════════════════════════════════════════════════════════════════════
 """
 
-import os
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except ImportError:
-    pass
+import sys
 import re
 import json
 import logging
 import math
+from pathlib import Path
 from enum import Enum
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Any
+
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
+from shared.config import (
+    get_ai_client, AI_MODEL, AI_TOKENS_CODE_GEN,
+    extract_verilog_from_response
+)
+from shared.validation import compile_check, sanitize_to_verilog2001
 
 from agents.stage4_physical.physical_reasoner_agent import (
     FixLevel, FixRecommendation, PhysicalReasoningResult, DieAreaEstimator,
 )
 
-logger = logging.getLogger("PhysicalHealer")
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# DATA CLASSES
-# ═══════════════════════════════════════════════════════════════════════════════
+logger = logging.getLogger("synthara.physical_healer")
 
 class FixType(Enum):
     RTL_MODIFICATION = "rtl_modification"
@@ -97,6 +93,7 @@ class HealingResult:
         }
 
 
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # PHYSICAL HEALER AGENT
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -104,31 +101,13 @@ class HealingResult:
 class PhysicalHealerAgent:
     """
     Generates actual fixes for physical design failures.
-
-    Pipeline:
-      1. Parse the reasoner's analysis to determine strategy
-      2. If RTL change needed → use Claude API to generate correct Verilog
-      3. If constraint change → generate SDC
-      4. If floorplan change → compute die area from cell count
-      5. If physical param change → return OpenROAD TCL parameters
+    Uses shared.config for AI client, shared.validation for compile checks.
     """
 
     def __init__(self, verbose: bool = True, kg=None):
         self.verbose = verbose
         self._kg = kg
-        self._anthropic_client = None
-        self._init_claude_client()
-
-    def _init_claude_client(self):
-        api_key = os.environ.get("ANTHROPIC_API_KEY")
-        if not api_key:
-            return
-        try:
-            import anthropic
-            self._anthropic_client = anthropic.Anthropic(api_key=api_key)
-            logger.info("Claude API initialized for healing")
-        except Exception as e:
-            logger.info(f"Claude client not available: {e}")
+        self._ai = get_ai_client()  # shared.config — no manual init
 
     def set_knowledge_graph(self, kg):
         self._kg = kg
@@ -143,17 +122,6 @@ class PhysicalHealerAgent:
         analysis: Dict,
         context: Optional[Dict] = None,
     ) -> HealingResult:
-        """
-        Generate a fix based on reasoner analysis.
-
-        Args:
-            verilog_code: Current RTL code
-            analysis: PhysicalReasoningResult.to_dict()
-            context: Extra context (wns, utilization, target_freq, etc.)
-
-        Returns:
-            HealingResult with modified code/constraints/parameters
-        """
         context = context or {}
         strategy = self._determine_strategy(analysis, context)
         logger.info(f"Healing strategy: {strategy.value}")
@@ -179,22 +147,17 @@ class PhysicalHealerAgent:
         elif strategy == FixStrategy.BUFFER_INSERTION:
             return self._heal_buffer(analysis, context)
         else:
-            # AI-generated: use Claude to figure it out
             return self._heal_with_claude(verilog_code, analysis, context)
 
     def _determine_strategy(self, analysis: Dict, context: Dict) -> FixStrategy:
-        """Pick the best strategy from the analysis."""
         best = analysis.get("best_hypothesis", {})
         if not best:
             return FixStrategy.AI_GENERATED
-
         fixes = best.get("fix_recommendations", [])
         if not fixes:
             return FixStrategy.AI_GENERATED
-
         top_fix = fixes[0]
         strategy_name = top_fix.get("strategy", "")
-
         strategy_map = {
             "pipeline_insertion": FixStrategy.PIPELINE_INSERTION,
             "logic_restructuring": FixStrategy.LOGIC_RESTRUCTURING,
@@ -213,53 +176,43 @@ class PhysicalHealerAgent:
             "cts_rebalance": FixStrategy.CTS_OPTIMIZATION,
             "buffer_insertion": FixStrategy.BUFFER_INSERTION,
         }
-
         return strategy_map.get(strategy_name, FixStrategy.AI_GENERATED)
 
     # ───────────────────────────────────────────────────────────────
-    # RTL FIXES (Claude-powered)
+    # RTL FIXES (Claude-powered with validation)
     # ───────────────────────────────────────────────────────────────
 
-    def _heal_pipeline(self, code: str, analysis: Dict, ctx: Dict) -> HealingResult:
-        """Insert pipeline registers using Claude API or template fallback."""
-        if self._anthropic_client:
+    def _heal_pipeline(self, code, analysis, ctx):
+        if self._ai:
             return self._claude_rtl_fix(code, analysis, ctx, "pipeline_insertion")
         return self._template_pipeline(code, ctx)
 
-    def _heal_restructure(self, code: str, analysis: Dict, ctx: Dict) -> HealingResult:
-        """Restructure logic using Claude API or template fallback."""
-        if self._anthropic_client:
+    def _heal_restructure(self, code, analysis, ctx):
+        if self._ai:
             return self._claude_rtl_fix(code, analysis, ctx, "logic_restructuring")
         return HealingResult(
-            success=False,
-            fix_type=FixType.RTL_MODIFICATION,
-            strategy=FixStrategy.LOGIC_RESTRUCTURING,
-            confidence=0.3,
-            summary="Logic restructuring requires Claude API",
-        )
+            success=False, fix_type=FixType.RTL_MODIFICATION,
+            strategy=FixStrategy.LOGIC_RESTRUCTURING, confidence=0.3,
+            summary="Logic restructuring requires AI client")
 
-    def _heal_with_claude(self, code: str, analysis: Dict, ctx: Dict) -> HealingResult:
-        """Let Claude decide the best fix."""
-        if self._anthropic_client:
+    def _heal_with_claude(self, code, analysis, ctx):
+        if self._ai:
             return self._claude_rtl_fix(code, analysis, ctx, "auto")
         return HealingResult(
-            success=False,
-            fix_type=FixType.HYBRID,
-            strategy=FixStrategy.AI_GENERATED,
-            confidence=0.2,
-            summary="No fix could be generated without Claude API",
-        )
+            success=False, fix_type=FixType.HYBRID,
+            strategy=FixStrategy.AI_GENERATED, confidence=0.2,
+            summary="No fix could be generated without AI client")
 
     def _claude_rtl_fix(self, code: str, analysis: Dict, ctx: Dict,
                          strategy: str) -> HealingResult:
-        """Use Claude to generate an actual Verilog fix."""
+        """Use Claude to generate Verilog fix, with SV sanitization + compile check."""
         try:
             best = analysis.get("best_hypothesis", {})
             root_cause = best.get("root_cause", {}).get("description", "unknown")
             wns = ctx.get("wns", "unknown")
             freq = ctx.get("target_frequency_mhz", 100)
 
-            # Get KG examples if available
+            # KG examples
             kg_examples = ""
             if self._kg:
                 try:
@@ -288,31 +241,39 @@ INSTRUCTIONS:
 - For auto: use whatever strategy best fixes the root cause
 - Preserve ALL module ports exactly (same names, widths, directions)
 - Preserve ALL functionality (same behavior, possibly with added latency)
-- Output ONLY the complete modified Verilog module, nothing else
-- No explanations, no markdown fences, just the Verilog code"""
+- Must be syntactically valid Verilog-2001 (NOT SystemVerilog)
+- Do NOT use: logic, always_ff, always_comb, typedef, enum, ++, --
+- Use reg/wire, always @(posedge clk), always @(*) only
+- Output ONLY the complete modified Verilog module, nothing else"""
 
-            response = self._anthropic_client.messages.create(
-                model="claude-sonnet-4-20250514",
-                max_tokens=4000,
+            response = self._ai.messages.create(
+                model=AI_MODEL, max_tokens=AI_TOKENS_CODE_GEN,
                 messages=[{"role": "user", "content": prompt}],
             )
-            new_code = response.content[0].text.strip()
+            new_code = extract_verilog_from_response(response.content[0].text)
 
-            # Clean markdown fences if present
-            if new_code.startswith("```"):
-                new_code = re.sub(r"^```(?:verilog)?\s*\n?", "", new_code)
-                new_code = re.sub(r"\n?```\s*$", "", new_code)
-
-            # Validate: must contain module keyword and endmodule
-            if "module" not in new_code or "endmodule" not in new_code:
-                logger.warning("Claude output doesn't look like valid Verilog")
+            if not new_code or "module" not in new_code or "endmodule" not in new_code:
+                logger.warning("AI output doesn't look like valid Verilog")
+                if strategy == "pipeline_insertion":
+                    return self._template_pipeline(code, ctx)
                 return HealingResult(
-                    success=False,
-                    fix_type=FixType.RTL_MODIFICATION,
-                    strategy=FixStrategy.AI_GENERATED,
-                    confidence=0.2,
-                    summary="Claude generated invalid Verilog",
-                )
+                    success=False, fix_type=FixType.RTL_MODIFICATION,
+                    strategy=FixStrategy.AI_GENERATED, confidence=0.2,
+                    summary="AI generated invalid Verilog")
+
+            # Sanitize SV constructs
+            new_code = sanitize_to_verilog2001(new_code)
+
+            # Compile check
+            ok, errors = compile_check(new_code)
+            if not ok:
+                logger.warning(f"AI-healed RTL failed compile: {errors[:2]}")
+                if strategy == "pipeline_insertion":
+                    return self._template_pipeline(code, ctx)
+                return HealingResult(
+                    success=False, fix_type=FixType.RTL_MODIFICATION,
+                    strategy=FixStrategy.AI_GENERATED, confidence=0.2,
+                    summary=f"AI fix failed compile: {errors[0] if errors else 'unknown'}")
 
             return HealingResult(
                 success=True,
@@ -321,7 +282,7 @@ INSTRUCTIONS:
                 confidence=0.78,
                 summary=f"AI-generated {strategy} fix for: {root_cause[:80]}",
                 modified_rtl=new_code,
-                detailed_explanation=f"Claude applied {strategy} to resolve {root_cause}",
+                detailed_explanation=f"Applied {strategy} to resolve {root_cause}",
             )
 
         except Exception as e:
@@ -329,37 +290,24 @@ INSTRUCTIONS:
             if strategy == "pipeline_insertion":
                 return self._template_pipeline(code, ctx)
             return HealingResult(
-                success=False,
-                fix_type=FixType.RTL_MODIFICATION,
-                strategy=FixStrategy.AI_GENERATED,
-                confidence=0.1,
-                summary=f"AI fix generation failed: {e}",
-            )
+                success=False, fix_type=FixType.RTL_MODIFICATION,
+                strategy=FixStrategy.AI_GENERATED, confidence=0.1,
+                summary=f"AI fix generation failed: {e}")
 
     def _template_pipeline(self, code: str, ctx: Dict) -> HealingResult:
         """Fallback: template-based pipeline insertion for simple designs."""
-        # Find always blocks with complex logic
         always_pattern = r'(always\s*@\s*\(posedge\s+(\w+).*?\))\s*begin(.*?)end'
         matches = re.findall(always_pattern, code, re.DOTALL)
-
         if not matches:
             return HealingResult(
-                success=False,
-                fix_type=FixType.RTL_MODIFICATION,
-                strategy=FixStrategy.PIPELINE_INSERTION,
-                confidence=0.2,
-                summary="No suitable always blocks found for pipelining",
-            )
-
-        # This is a basic fallback — Claude API is strongly preferred
+                success=False, fix_type=FixType.RTL_MODIFICATION,
+                strategy=FixStrategy.PIPELINE_INSERTION, confidence=0.2,
+                summary="No suitable always blocks found for pipelining")
         return HealingResult(
-            success=False,
-            fix_type=FixType.RTL_MODIFICATION,
-            strategy=FixStrategy.PIPELINE_INSERTION,
-            confidence=0.3,
-            summary="Template pipeline insertion not confident enough — needs Claude API",
-            detailed_explanation="Set ANTHROPIC_API_KEY for AI-powered RTL modifications",
-        )
+            success=False, fix_type=FixType.RTL_MODIFICATION,
+            strategy=FixStrategy.PIPELINE_INSERTION, confidence=0.3,
+            summary="Template pipeline insertion not confident enough — needs AI client",
+            detailed_explanation="Enable ANTHROPIC_API_KEY for AI-powered RTL modifications")
 
     # ───────────────────────────────────────────────────────────────
     # CONSTRAINT FIXES

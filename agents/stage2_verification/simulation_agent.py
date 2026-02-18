@@ -1,22 +1,27 @@
 """
-Simulation Agent — Production Grade.
+═══════════════════════════════════════════════════════════════════════════
+SIMULATION AGENT — TAPEOUT AI STAGE 2
+═══════════════════════════════════════════════════════════════════════════
 Runs iverilog, parses VCD, enriches foundation with REAL runtime data.
 Computes 6-dimensional coverage from VCD + foundation.
+
+Author: TapeOut AI Team
+═══════════════════════════════════════════════════════════════════════════
 """
 
 from typing import Dict, List, Optional, Set, Tuple
 from pathlib import Path
 from dataclasses import dataclass, field
-import subprocess, tempfile, time, re, os, sys, shutil
+import subprocess, tempfile, time, re, os, sys, shutil, logging
 
-from dotenv import load_dotenv
-load_dotenv()
-
-project_root = Path(__file__).parent.parent.parent
-sys.path.insert(0, str(project_root))
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
 
 from foundation.foundation_orchestrator import build_foundation
 from foundation.vcd_parser import parse_vcd, VCDAnalysis, SignalActivity
+
+logger = logging.getLogger("tapeout_ai.simulation")
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -182,7 +187,7 @@ class UltimateSimulationAgent:
             persistent_vcd = None
             vcd_analysis = None
             if vcd_path:
-                persistent_vcd = Path(f"/tmp/rtl_sim_{int(time.time()*1000)}.vcd")
+                persistent_vcd = Path(tempfile.gettempdir()) / f"rtl_sim_{int(time.time()*1000)}.vcd"
                 shutil.copy(vcd_path, persistent_vcd)
                 try:
                     vcd_analysis = parse_vcd(persistent_vcd, verbose=False)
@@ -274,12 +279,17 @@ class UltimateSimulationAgent:
             cov.fsm_state_coverage = min(1.0, sum(f.state_coverage for f in cov.fsm_data) / len(cov.fsm_data))
             cov.fsm_transition_coverage = min(1.0, sum(f.transition_coverage for f in cov.fsm_data) / len(cov.fsm_data))
 
-        # Path coverage
+        # Path coverage — fixed: no anonymous class hack
         paths = unified_db.get_critical_paths(20)
         cov.paths_total = len(paths)
         for p in paths:
-            if any((unified_db.get_signal(s) or type('',(),{'toggle_count':0})()).toggle_count > 0
-                   for s in p.signal_chain):
+            exercised = False
+            for s in p.signal_chain:
+                sig = unified_db.get_signal(s)
+                if sig and getattr(sig, 'toggle_count', 0) > 0:
+                    exercised = True
+                    break
+            if exercised:
                 cov.paths_covered += 1
             else:
                 cov.uncovered_paths.append(f"{p.startpoint} → {p.endpoint}")
@@ -351,11 +361,10 @@ class UltimateSimulationAgent:
                 total += max(len(cond_sigs), 1)
                 for sig_name in cond_sigs:
                     sig = unified_db.get_signal(sig_name)
-                    if sig and sig.toggle_count > 0:
+                    if sig and getattr(sig, 'toggle_count', 0) > 0:
                         covered += 1
         return total, covered
 
     def _fail(self, msg, t0):
         if self.verbose: print(f"❌ {msg}")
         return SimulationResult(stderr=msg, runtime_seconds=time.time()-t0, errors=[msg])
-

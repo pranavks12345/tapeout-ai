@@ -317,6 +317,8 @@ class DesignEnricher:
     def _build_synthesis(self):
         if not self.tools:
             return
+        
+        # Use per-signal fanout/area if populated
         fanouts = getattr(self.tools, 'signal_fanouts', {})
         areas = getattr(self.tools, 'signal_areas', {})
         
@@ -326,6 +328,36 @@ class DesignEnricher:
             if sig.name in areas:
                 sig.estimated_area_ge = areas[sig.name]
                 sig.estimated_capacitance_pf = sig.estimated_area_ge * 0.1
+        
+        # Distribute total gate count across signals proportionally
+        # (when per-signal data isn't available, which is the common case)
+        synth = getattr(self.tools, 'synthesis', None)
+        if synth and synth.gate_count > 0 and self.signals:
+            total_gates = synth.gate_count
+            ff_count = getattr(synth, 'cell_counts', {}).get('_ff_total', 0)
+            comb_gates = max(0, total_gates - ff_count)
+            
+            # Count signal categories for proportional distribution
+            seq_sigs = [s for s in self.signals.values() if not s.is_combinational]
+            comb_sigs = [s for s in self.signals.values() if s.is_combinational]
+            
+            # Distribute FF area to sequential signals
+            if seq_sigs:
+                ff_area_each = (ff_count * 6) / len(seq_sigs)  # 6 GE per FF
+                for sig in seq_sigs:
+                    if sig.estimated_area_ge == 0:
+                        sig.estimated_area_ge = int(ff_area_each * sig.width)
+                        sig.estimated_capacitance_pf = sig.estimated_area_ge * 0.1
+            
+            # Distribute comb area to combinational signals by fanout
+            if comb_sigs:
+                total_fanout = sum(max(s.fanout, 1) for s in comb_sigs)
+                if total_fanout > 0:
+                    for sig in comb_sigs:
+                        if sig.estimated_area_ge == 0:
+                            proportion = max(sig.fanout, 1) / total_fanout
+                            sig.estimated_area_ge = int(comb_gates * proportion)
+                            sig.estimated_capacitance_pf = sig.estimated_area_ge * 0.1
     
     # ───────────────────────────────────────────────────────────────────
     # MODULES
@@ -376,6 +408,13 @@ class DesignEnricher:
     # ───────────────────────────────────────────────────────────────────
     
     def _build_paths(self):
+        """
+        Build estimated critical paths from connectivity data.
+        
+        NOTE: These are ESTIMATES based on logic depth, not real STA results.
+        Real timing comes from Stage 4 (OpenSTA). These estimates help
+        identify likely bottlenecks before synthesis.
+        """
         # Determine clock periods: from SDC if available, else default 100MHz
         clock_periods = {}  # clock_name -> period_ps
         
@@ -393,25 +432,34 @@ class DesignEnricher:
         if not self.db or not clock_periods:
             return
         
+        # Build name->signal lookup for O(1) access
+        sig_by_name = {}
+        for s in self.signals.values():
+            sig_by_name[s.name] = s
+            sig_by_name[s.full_path] = s
+        
         for clk_name, period_ps in clock_periods.items():
             
             # Find sequential signals in this domain
             domain_regs = [s for s in self.signals.values()
                           if s.clock_domain == clk_name and not s.is_combinational]
             
-            for start_reg in domain_regs[:50]:
-                for reader_name in start_reg.readers[:10]:
-                    end_sig = None
-                    for s in self.signals.values():
-                        if s.name == reader_name:
-                            end_sig = s
-                            break
+            # Only generate paths for regs that actually have readers
+            for start_reg in domain_regs:
+                if not start_reg.readers:
+                    continue
                     
+                for reader_name in start_reg.readers[:5]:  # Limit per-reg
+                    end_sig = sig_by_name.get(reader_name)
                     if not end_sig:
                         continue
                     
+                    # Only generate reg-to-reg paths (the kind STA reports)
+                    if end_sig.is_combinational:
+                        continue
+                    
                     levels = max(start_reg.logic_depth, end_sig.logic_depth, 1)
-                    delay_ps = levels * 200
+                    delay_ps = levels * 200  # ~200ps per logic level estimate
                     slack_ps = period_ps - delay_ps
                     
                     severity = "PASS"
@@ -434,20 +482,36 @@ class DesignEnricher:
                     
                     if path.violates:
                         if levels > 5:
-                            path.fixes.append("Add pipeline stage")
+                            path.fixes.append("Add pipeline stage to break combinational path")
                         if slack_ps < -500:
-                            path.fixes.append("Reduce target frequency")
+                            path.fixes.append("Reduce target frequency or restructure logic")
+                        path.bottleneck = start_reg.name if start_reg.logic_depth > end_sig.logic_depth else end_sig.name
                     
                     self.paths.append(path)
-            
-            self.paths = sorted(self.paths, key=lambda p: p.slack_ps)[:100]
+        
+        # Keep only worst paths, sorted by slack
+        self.paths = sorted(self.paths, key=lambda p: p.slack_ps)[:50]
+        
+        # Mark signals on critical paths
+        if self.paths:
+            worst_paths = self.paths[:10]
+            critical_sigs = set()
+            for p in worst_paths:
+                critical_sigs.update(p.signal_chain)
+            for sig in self.signals.values():
+                if sig.name in critical_sigs:
+                    sig.is_on_critical_path = True
+                    if self.paths[0].slack_ps < 0:
+                        sig.worst_slack_ps = self.paths[0].slack_ps
     
     # ───────────────────────────────────────────────────────────────────
     # COMPUTED METRICS
     # ───────────────────────────────────────────────────────────────────
     
     def _compute_metrics(self):
-        VDD = 1.0
+        # Technology-appropriate VDD (not hardcoded 1.0V)
+        # Sky130: 1.8V, FreePDK45: 1.1V, default: 1.0V
+        VDD = self._get_vdd()
         DEFAULT_FREQ = 100.0
         
         for sig in self.signals.values():
@@ -464,12 +528,10 @@ class DesignEnricher:
                     sig.switching_activity = 0.08  # Combinational
             
             # Power: P = alpha * C * V^2 * f
+            # Units: alpha(unitless) * C(pF) * V^2(V^2) * f(MHz) = microwatts
+            # Divide by 1000 for milliwatts
             freq = sig.max_frequency_mhz or DEFAULT_FREQ
             cap = sig.estimated_capacitance_pf or (sig.width * 0.05)  # ~50fF per bit
-            sig.estimated_power_mw = sig.switching_activity * cap * (VDD ** 2) * freq * 1e-3  # pF*MHz = nW, /1000 = uW... 
-            # Actually: P = alpha * C_pF * V^2 * f_MHz
-            # Units: unitless * pF * V^2 * MHz = pF*V^2*MHz = microwatts
-            # So divide by 1000 for mW
             sig.estimated_power_mw = (
                 sig.switching_activity * cap * (VDD ** 2) * freq / 1000.0
             )
@@ -500,6 +562,32 @@ class DesignEnricher:
         for sig in self.signals.values():
             if sig.name in crossing_signals:
                 sig.needs_cdc_sync = True
+    
+    def _get_vdd(self) -> float:
+        """
+        Get supply voltage for power estimation.
+        Detects from tool results or uses technology-appropriate default.
+        """
+        # Check if tool results indicate which PDK was used
+        if self.tools and hasattr(self.tools, 'synthesis'):
+            synth = self.tools.synthesis
+            if synth:
+                # Check cell names for technology hints
+                cells = getattr(synth, 'cell_counts', {})
+                cell_names = ' '.join(cells.keys()).lower()
+                if 'sky130' in cell_names:
+                    return 1.8  # SkyWater 130nm
+                elif 'gf180' in cell_names:
+                    return 3.3  # GlobalFoundries 180nm
+        
+        # Check SDC for voltage constraints
+        if self.sdc and hasattr(self.sdc, 'operating_conditions'):
+            oc = self.sdc.operating_conditions
+            if hasattr(oc, 'voltage') and oc.voltage > 0:
+                return oc.voltage
+        
+        # Default: assume FreePDK45-class technology
+        return 1.1
 
 
 def enrich_design(design_db, **kwargs):

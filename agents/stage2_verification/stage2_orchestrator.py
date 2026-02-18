@@ -1,17 +1,19 @@
 """
-Stage 2 Orchestrator — Production Grade with Iteration Loop.
-
-Pipeline:
-  Foundation → CDC → Testbench → Simulation → Coverage
-    → if below target: AI generates targeted tests → splice into TB → re-sim → repeat
+Stage 2 Orchestrator — TapeOut AI. Perfected.
+Pipeline: Foundation → CDC → Testbench → Simulation → Coverage → Iteration
 """
 
 from typing import Optional, List
 from pathlib import Path
 from dataclasses import dataclass, field
-import time, sys, os, tempfile, subprocess, re
+import time, sys, os, tempfile, re, logging
 
-sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+from shared.validation import compile_check
+from shared.temp_manager import TempFileManager
+
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
 from foundation.foundation_orchestrator import build_foundation
 
 from agents.stage2_verification.cdc_agent import UltimateCDCAgent, CDCResult
@@ -19,6 +21,8 @@ from agents.stage2_verification.testbench_agent import UltimateTestbenchAgent, T
 from agents.stage2_verification.simulation_agent import UltimateSimulationAgent, SimulationResult
 from agents.stage2_verification.coverage_agent import UltimateCoverageAgent, CoverageResult
 from agents.stage2_verification.verilator_coverage import VerilatorCoverageRunner
+
+logger = logging.getLogger("tapeout_ai.stage2")
 
 
 @dataclass
@@ -28,7 +32,6 @@ class IterationLog:
     coverage_after: float
     tests_added: int
     gaps_targeted: int
-
     @property
     def improvement(self):
         return self.coverage_after - self.coverage_before
@@ -83,41 +86,41 @@ class Stage2Orchestrator:
         self.sim_agent = UltimateSimulationAgent(verbose=verbose)
         self.cov_agent = UltimateCoverageAgent(verbose=verbose)
         self.vcov = VerilatorCoverageRunner(verbose=verbose)
+        self._tmp = TempFileManager("stage2")
 
-    def run(self, design_path: Path,
-            verilog_code: Optional[str] = None,
-            testbench_path: Optional[Path] = None,
-            unified_db=None,
-            target_coverage: float = 0.85,
-            max_iterations: int = 3) -> Stage2Result:
+    def cleanup(self):
+        self._tmp.cleanup()
+        if hasattr(self.tb_agent, 'cleanup'):
+            self.tb_agent.cleanup()
+
+    def run(self, design_path: Path, verilog_code: Optional[str] = None,
+            testbench_path: Optional[Path] = None, unified_db=None,
+            target_coverage: float = 0.85, max_iterations: int = 3,
+            user_context: str = "") -> Stage2Result:
 
         t0 = time.time()
         if self.verbose:
-            print("\n   ══════════════════════════════════════════")
+            print("\n   ═══════════════════════════════════════════")
             print("   🔍 STAGE 2: VERIFICATION")
-            print("   ══════════════════════════════════════════")
+            print("   ═══════════════════════════════════════════")
 
         design_path = Path(design_path)
-        
-        # Handle multi-file directory: merge into single file for agents
+        merged_path = None
+
+        # Handle multi-file directory
         all_vfiles = []
         if design_path.is_dir():
             all_vfiles = sorted(design_path.glob("*.v"))
             if not all_vfiles:
                 return Stage2Result(success=False, errors=["No .v files in directory"])
-            foundation_path = design_path   # directory for foundation
-            
-            # Merge all .v files into one (sub-modules first, top last)
+            foundation_path = design_path
             top_file = next((f for f in all_vfiles if f.stem == "top"), None)
             others = [f for f in all_vfiles if f != top_file] if top_file else all_vfiles[:-1]
             last = top_file if top_file else all_vfiles[-1]
             merged_code = ""
             for f in others + [last]:
                 merged_code += f"// === {f.name} ===\n{f.read_text()}\n\n"
-            import tempfile as _tf
-            merged_path = Path(_tf.NamedTemporaryFile(
-                suffix='.v', prefix='merged_', dir=_tf.gettempdir(), delete=False).name)
-            merged_path.write_text(merged_code)
+            merged_path = self._tmp.create_file(merged_code, suffix='.v', prefix='merged_')
             design_path = merged_path
         else:
             foundation_path = design_path
@@ -125,7 +128,7 @@ class Stage2Orchestrator:
         if verilog_code and not design_path.exists():
             design_path.write_text(verilog_code)
 
-        # ── Foundation ──
+        # Foundation
         if unified_db is None:
             if self.verbose: print("\n   📊 Building foundation...", flush=True)
             unified_db = build_foundation(foundation_path, run_tools=True, verbose=False)
@@ -136,26 +139,25 @@ class Stage2Orchestrator:
 
         result = Stage2Result(success=True)
 
-        # ══ STEP 1: CDC ══
+        # STEP 1: CDC
         if self.verbose: print()
         try:
             result.cdc = self.cdc_agent.detect_and_fix(design_path, unified_db=unified_db)
         except Exception as e:
             result.errors.append(f"CDC: {e}")
-            if self.verbose: print(f"      ⚠️  CDC error: {e}")
 
-        # ══ STEP 2: Testbench ══
+        # STEP 2: Testbench
         try:
             result.testbench = self.tb_agent.process(
                 design_path, testbench_path=testbench_path,
-                unified_db=unified_db, target_coverage=target_coverage)
+                unified_db=unified_db, target_coverage=target_coverage,
+                user_context=user_context)
             result.testbench_code = result.testbench.testbench_code
         except Exception as e:
             result.errors.append(f"Testbench: {e}")
-            if self.verbose: print(f"      ⚠️  Testbench error: {e}")
 
-        # ══ STEP 3: Simulation ══
-        tb_path = self._write_tb(result.testbench_code, design_path)
+        # STEP 3: Simulation
+        tb_path = self._write_tb(result.testbench_code)
         if not tb_path and testbench_path and testbench_path.exists():
             tb_path = testbench_path
 
@@ -168,7 +170,7 @@ class Stage2Orchestrator:
             except Exception as e:
                 result.errors.append(f"Simulation: {e}")
 
-        # ══ STEP 4: Coverage ══
+        # STEP 4: Coverage
         existing_cov = result.simulation.coverage if result.simulation else None
         vcd = result.simulation.vcd_file if result.simulation else None
         try:
@@ -180,7 +182,7 @@ class Stage2Orchestrator:
 
         result.iterations = 1
 
-        # ══ STEP 5: Verilator REAL line+branch coverage ══
+        # STEP 5: Verilator REAL coverage
         if self.vcov.available and result.coverage and result.coverage.coverage_data:
             try:
                 vcov = self.vcov.run(design_path, unified_db=unified_db, timeout=60)
@@ -196,13 +198,11 @@ class Stage2Orchestrator:
                         cd.branches_covered = vcov.covered_branches
                     cd.compute_overall()
             except Exception as e:
-                if self.verbose:
-                    print(f"      ℹ️  Verilator coverage skipped: {e}")
+                logger.debug(f"Verilator coverage skipped: {e}")
 
-        # ══ STEP 5: ITERATION LOOP ══
+        # STEP 6: ITERATION LOOP
         if (max_iterations > 1 and tb_path and result.testbench_code
                 and result.coverage and result.coverage.generated_tests):
-
             current_score = result.coverage_score
             current_tb = result.testbench_code
 
@@ -213,21 +213,16 @@ class Stage2Orchestrator:
                     break
 
                 tests = result.coverage.generated_tests
-                if not tests:
-                    break
+                if not tests: break
 
                 if self.verbose:
-                    print(f"\n      🔄 Iteration {i}: {current_score:.0%} → target {target_coverage:.0%} "
-                          f"({len(tests)} targeted tests)")
+                    print(f"\n      🔄 Iteration {i}: {current_score:.0%} → target {target_coverage:.0%}")
 
                 improved_tb = self._splice_tests(current_tb, tests)
-                if not improved_tb or improved_tb == current_tb:
-                    if self.verbose: print(f"         ⚠️  Could not splice tests")
-                    break
+                if not improved_tb or improved_tb == current_tb: break
 
-                new_tb_path = self._write_tb(improved_tb, design_path)
-                if not new_tb_path:
-                    break
+                new_tb_path = self._write_tb(improved_tb)
+                if not new_tb_path: break
                 if not self._check_compile(design_path, new_tb_path):
                     if self.verbose: print(f"         ⚠️  Improved TB doesn't compile")
                     break
@@ -238,16 +233,14 @@ class Stage2Orchestrator:
                 try:
                     new_sim = self.sim_agent.run(
                         design_path, new_tb_path, unified_db=unified_db, timeout=30)
-                except Exception:
-                    break
+                except Exception: break
 
                 try:
                     new_cov = self.cov_agent.analyze(
                         design_path, unified_db=unified_db,
                         vcd_file=new_sim.vcd_file if new_sim else None,
                         existing_coverage=new_sim.coverage if new_sim else None)
-                except Exception:
-                    break
+                except Exception: break
 
                 new_score = new_cov.coverage_data.overall if new_cov and new_cov.coverage_data else 0
 
@@ -255,11 +248,6 @@ class Stage2Orchestrator:
                     iteration=i, coverage_before=current_score,
                     coverage_after=new_score, tests_added=len(tests),
                     gaps_targeted=len(result.coverage.gaps)))
-
-                if self.verbose:
-                    delta = new_score - current_score
-                    print(f"         {current_score:.0%} → {new_score:.0%} "
-                          f"({'↑' if delta > 0 else '↓'}{abs(delta):.0%})")
 
                 if new_score > current_score:
                     current_score = new_score
@@ -269,10 +257,9 @@ class Stage2Orchestrator:
                     result.testbench_code = improved_tb
                     result.iterations = i
                 else:
-                    if self.verbose: print(f"         ⚠️  No improvement, reverting")
                     break
 
-        # ── Summary ──
+        # Summary
         result.total_time_seconds = time.time() - t0
         result.success = len(result.errors) == 0
 
@@ -280,24 +267,14 @@ class Stage2Orchestrator:
             print(f"\n   ── Stage 2 Complete ({result.total_time_seconds:.1f}s, "
                   f"{result.iterations} iter) ──")
             print(f"   {result.summary}")
-            for log in result.iteration_log:
-                print(f"   📈 Iter {log.iteration}: {log.coverage_before:.0%}→"
-                      f"{log.coverage_after:.0%} (+{log.tests_added} tests)")
             if result.errors:
                 for e in result.errors: print(f"   ⚠️  {e}")
             print()
 
-        # Clean up merged file if we created one
-        if all_vfiles:
-            merged = foundation_path / "_merged_design.v"
-            if merged.exists():
-                try: merged.unlink()
-                except: pass
-
+        self.cleanup()
         return result
 
     def _splice_tests(self, tb_code: str, tests) -> Optional[str]:
-        """Insert targeted test sequences before $finish."""
         new_tests = "\n        // ── AI-generated targeted tests ──\n"
         for t in tests:
             code = t.code.strip()
@@ -307,7 +284,6 @@ class Stage2Orchestrator:
                 line = line.strip()
                 if line: new_tests += f"        {line}\n"
             new_tests += "\n"
-
         m = re.search(r'(\s*\$finish\s*;)', tb_code)
         if m:
             return tb_code[:m.start()] + new_tests + tb_code[m.start():]
@@ -316,20 +292,18 @@ class Stage2Orchestrator:
             return tb_code[:m.start()] + new_tests + tb_code[m.start():]
         return None
 
-    def _write_tb(self, tb_code, design_path):
+    def _write_tb(self, tb_code):
         if not tb_code: return None
         try:
-            with tempfile.NamedTemporaryFile(
-                mode='w', suffix='.v', prefix='tb_',
-                dir=tempfile.gettempdir(), delete=False) as f:
-                f.write(tb_code)
-                return Path(f.name)
-        except: return None
+            return self._tmp.create_file(tb_code, suffix='.v', prefix='tb_')
+        except Exception:
+            return None
 
     def _check_compile(self, design_path, tb_path):
         try:
-            r = subprocess.run(
-                ["iverilog", "-g2005", "-o", "/dev/null", str(design_path), str(tb_path)],
-                capture_output=True, text=True, timeout=15)
-            return r.returncode == 0
-        except: return False
+            design_code = design_path.read_text()
+            tb_code = tb_path.read_text()
+            passed, errors = compile_check(design_code + "\n\n" + tb_code)
+            return passed
+        except Exception:
+            return False

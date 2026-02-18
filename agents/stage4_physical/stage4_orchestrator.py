@@ -1,6 +1,6 @@
 """
 ═══════════════════════════════════════════════════════════════════════════════
-STAGE 4 ORCHESTRATOR — Physical Design (OpenROAD + OpenSTA + DRC + LVS)
+STAGE 4 ORCHESTRATOR — Physical Design. Synthara. Perfected.
 
 Complete RTL-to-GDSII flow with autonomous healing and user escalation.
 
@@ -15,12 +15,9 @@ Flow:
   8. If any stage fails beyond healing capacity → escalate with options
 
 Decision Policy:
-  AUTO:  Clear fixes with >80% confidence (antenna diodes, area increase, freq reduce)
+  AUTO:  Clear fixes with >80% confidence
   USER:  Ambiguous tradeoffs (latency vs frequency, area vs timing)
   ABORT: Unrecoverable failures (synthesis crash, missing PDK)
-
-Author: RTL-Autopilot Team
-Date: February 8, 2026
 ═══════════════════════════════════════════════════════════════════════════════
 """
 
@@ -32,18 +29,16 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Optional, Dict, List, Any, Callable
 
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except ImportError:
-    pass
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
 
-logger = logging.getLogger("Stage4")
+from shared.config import (
+    get_ai_client, AI_MODEL, AI_TOKENS_SHORT,
+    extract_json_from_response
+)
 
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# RESULT
-# ═══════════════════════════════════════════════════════════════════════════════
+logger = logging.getLogger("synthara.stage4")
 
 @dataclass
 class Stage4Result:
@@ -106,25 +101,13 @@ class Stage4Result:
         return " | ".join(parts)
 
 
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # ORCHESTRATOR
 # ═══════════════════════════════════════════════════════════════════════════════
 
 class Stage4Orchestrator:
-    """
-    Stage 4: Physical Design with autonomous healing + user escalation.
-    
-    Usage:
-        s4 = Stage4Orchestrator(target_freq_mhz=100)
-        result = s4.run(verilog_code, "counter")
-        
-        # Check if user input needed
-        if result.user_decisions_needed:
-            for decision in result.user_decisions_needed:
-                print(decision["message"])
-                for opt in decision["options"]:
-                    print(f"  [{opt['id']}] {opt['label']}")
-    """
+    """Stage 4: Physical Design with autonomous healing + user escalation."""
 
     def __init__(self,
                  target_freq_mhz: float = 100.0,
@@ -134,12 +117,6 @@ class Stage4Orchestrator:
                  run_lvs: bool = True,
                  user_callback: Optional[Callable] = None,
                  verbose: bool = True):
-        """
-        Args:
-            user_callback: Optional function(decision_dict) -> choice_id string.
-                          If None, ambiguous decisions are logged and skipped.
-                          If provided, called synchronously for user input.
-        """
         self.target_freq_mhz = target_freq_mhz
         self.max_healing_iterations = max_healing_iterations
         self.run_full_pnr = run_full_pnr
@@ -147,6 +124,7 @@ class Stage4Orchestrator:
         self.run_lvs = run_lvs
         self.user_callback = user_callback
         self.verbose = verbose
+        self._ai = get_ai_client()  # For recommendations
 
         self._client = None
         self._reasoner = None
@@ -156,7 +134,6 @@ class Stage4Orchestrator:
         self._kg = None
 
     def _init_client(self):
-        """Initialize OpenROAD Docker client."""
         if self._client is None:
             try:
                 from agents.stage4_physical.openroad_client import OpenROADClient
@@ -165,12 +142,9 @@ class Stage4Orchestrator:
             except Exception as e:
                 raise RuntimeError(
                     f"OpenROAD client init failed: {e}. "
-                    "Make sure Docker is running and efabless/openlane:latest is pulled."
-                )
+                    "Make sure Docker is running and efabless/openlane:latest is pulled.")
 
     def _init_agents(self):
-        """Initialize all agents with KG connection."""
-        # Knowledge graph first
         if self._kg is None:
             try:
                 from agents.stage4_physical.pd_knowledge_graph.pd_knowledge_graph import PhysicalDesignKnowledgeGraph
@@ -183,7 +157,6 @@ class Stage4Orchestrator:
             except Exception as e:
                 logger.info(f"PD Knowledge Graph not available: {e}")
 
-        # Reasoner
         if self._reasoner is None:
             try:
                 from agents.stage4_physical.physical_reasoner_agent import PhysicalReasonerAgent
@@ -191,7 +164,6 @@ class Stage4Orchestrator:
             except Exception as e:
                 logger.warning(f"Reasoner init failed: {e}")
 
-        # Healer
         if self._healer is None:
             try:
                 from agents.stage4_physical.physical_healer_agent import PhysicalHealerAgent
@@ -199,7 +171,6 @@ class Stage4Orchestrator:
             except Exception as e:
                 logger.warning(f"Healer init failed: {e}")
 
-        # DRC Agent
         if self._drc_agent is None and self.run_drc:
             try:
                 from agents.stage4_physical.drc_agent import DRCAgent
@@ -207,17 +178,12 @@ class Stage4Orchestrator:
             except Exception as e:
                 logger.info(f"DRC agent not available: {e}")
 
-        # LVS Agent
         if self._lvs_agent is None and self.run_lvs:
             try:
                 from agents.stage4_physical.lvs_agent import LVSAgent
                 self._lvs_agent = LVSAgent(verbose=self.verbose)
             except Exception as e:
                 logger.info(f"LVS agent not available: {e}")
-
-    # ═══════════════════════════════════════════════════════════════════════════
-    # MAIN RUN
-    # ═══════════════════════════════════════════════════════════════════════════
 
     def run(self,
             verilog_code: str,
@@ -667,11 +633,15 @@ class Stage4Orchestrator:
     # USER ESCALATION
     # ═══════════════════════════════════════════════════════════════════════════
 
+    # ═══════════════════════════════════════════════════════════════════════════
+    # USER ESCALATION
+    # ═══════════════════════════════════════════════════════════════════════════
+
     def _escalate(self, result: Stage4Result, decision_id: str,
                   message: str, options: List[Dict]):
         """Add a user decision point with AI recommendation."""
         rec = self._ai_recommend(decision_id, message, options, result)
-        
+
         decision = {
             "id": decision_id,
             "message": message,
@@ -684,68 +654,62 @@ class Stage4Orchestrator:
 
     def _ai_recommend(self, decision_id: str, message: str,
                        options: List[Dict], result: Stage4Result) -> Dict:
-        """Generate AI recommendation for which option to pick."""
-        # Rule-based recommendation first (always works)
+        """Generate AI recommendation — rule-based first, AI-enhanced if available."""
+        # Rule-based recommendation (always works)
         rec = {"choice": None, "reason": "", "confidence": 0.0}
-        
+
         if decision_id == "pnr_failure":
             if result.num_cells < 200:
                 rec = {"choice": "increase_area",
-                       "reason": f"Only {result.num_cells} cells — die is too small for OpenROAD's placer. Increasing area is the safest fix.",
+                       "reason": f"Only {result.num_cells} cells — die too small. Increasing area is safest.",
                        "confidence": 0.9}
             else:
                 rec = {"choice": "reduce_density",
-                       "reason": f"With {result.num_cells} cells, reducing density gives the placer more room without increasing die cost.",
+                       "reason": f"With {result.num_cells} cells, reducing density gives placer more room.",
                        "confidence": 0.8}
-        
+
         elif decision_id == "timing_failure":
             if result.wns_ns > -0.5:
                 rec = {"choice": "accept_violation",
-                       "reason": f"WNS={result.wns_ns:.2f}ns is very close to meeting timing. Acceptable for most designs.",
+                       "reason": f"WNS={result.wns_ns:.2f}ns is very close. Acceptable for most designs.",
                        "confidence": 0.85}
             elif result.wns_ns > -2.0:
                 rec = {"choice": "reduce_freq",
-                       "reason": f"WNS={result.wns_ns:.2f}ns — moderate violation. Frequency reduction is the safest path to closure.",
+                       "reason": f"WNS={result.wns_ns:.2f}ns — moderate. Frequency reduction is safest.",
                        "confidence": 0.8}
             else:
                 rec = {"choice": "pipeline",
-                       "reason": f"WNS={result.wns_ns:.2f}ns — severe violation. RTL needs pipeline registers to meet this frequency.",
+                       "reason": f"WNS={result.wns_ns:.2f}ns — severe. RTL needs pipeline registers.",
                        "confidence": 0.75}
-        
+
         elif decision_id == "synthesis_failure":
             rec = {"choice": "simplify_rtl",
-                   "reason": "Synthesis failure usually means unsupported constructs. Going back to Stage 3 for simplification is safest.",
+                   "reason": "Synthesis failure usually means unsupported constructs. Stage 3 simplification is safest.",
                    "confidence": 0.7}
-        
-        # Try Claude API for better recommendation
-        api_key = os.environ.get("ANTHROPIC_API_KEY")
-        if api_key:
+
+        # AI-enhanced recommendation via shared.config
+        if self._ai:
             try:
-                import anthropic
-                client = anthropic.Anthropic(api_key=api_key)
-                
-                opts_text = "\n".join(f"  [{o['id']}] {o['label']} — {o.get('impact','')}" 
-                                      for o in options)
+                opts_text = "\n".join(
+                    f"  [{o['id']}] {o['label']} — {o.get('impact', '')}"
+                    for o in options)
                 context = (f"Design: {result.num_cells} cells, target {result.target_freq_mhz}MHz, "
                            f"WNS={result.wns_ns}ns, healed {result.healing_iterations}x")
-                
-                resp = client.messages.create(
-                    model="claude-sonnet-4-20250514", max_tokens=200,
-                    messages=[{"role": "user", "content": 
+
+                resp = self._ai.messages.create(
+                    model=AI_MODEL, max_tokens=AI_TOKENS_SHORT,
+                    messages=[{"role": "user", "content":
                         f"You are a chip design expert. Problem: {message}\n"
                         f"Context: {context}\nOptions:\n{opts_text}\n\n"
                         f"Reply with ONLY a JSON object: "
-                        f'{{\"choice\": \"option_id\", \"reason\": \"one sentence why\", \"confidence\": 0.0-1.0}}'}])
-                
-                import json as _json
-                text = resp.content[0].text.strip()
-                text = text.replace("```json", "").replace("```", "").strip()
-                ai_rec = _json.loads(text)
-                if ai_rec.get("choice") and ai_rec.get("confidence", 0) > rec.get("confidence", 0):
+                        f'{{"choice": "option_id", "reason": "one sentence why", "confidence": 0.0-1.0}}'}])
+
+                ai_rec = extract_json_from_response(resp.content[0].text)
+                if ai_rec and ai_rec.get("choice") and ai_rec.get("confidence", 0) > rec.get("confidence", 0):
                     rec = ai_rec
             except Exception as e:
                 logger.debug(f"AI recommendation failed: {e}")
-        
+
         return rec
 
     def _get_user_choice(self, decision: Dict) -> Optional[str]:
@@ -769,7 +733,6 @@ class Stage4Orchestrator:
         return 1000.0 / achieved_period if achieved_period > 0 else 0
 
     def close(self):
-        """Clean up resources."""
         if self._client:
             try:
                 self._client.cleanup()
@@ -790,13 +753,11 @@ def run_stage4(verilog_code: str, top_module: str,
                target_freq_mhz: float = 100.0,
                verbose: bool = True,
                user_callback=None) -> Stage4Result:
-    """Convenience function to run Stage 4."""
     s4 = Stage4Orchestrator(
         target_freq_mhz=target_freq_mhz,
         verbose=verbose,
         user_callback=user_callback)
     try:
-        return s4.run(verilog_code, top_module,
-                      target_freq_mhz=target_freq_mhz)
+        return s4.run(verilog_code, top_module, target_freq_mhz=target_freq_mhz)
     finally:
         s4.close()

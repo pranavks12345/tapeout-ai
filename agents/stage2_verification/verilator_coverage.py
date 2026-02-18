@@ -1,16 +1,24 @@
 """
-Verilator Real Coverage — Production Grade.
+═══════════════════════════════════════════════════════════════════════════
+VERILATOR REAL COVERAGE — TAPEOUT AI STAGE 2
+═══════════════════════════════════════════════════════════════════════════
 Auto-generates C++ testbench from foundation intel, runs verilator --coverage,
 parses real line + branch coverage data. Replaces proxy estimates with actual numbers.
+
+Author: TapeOut AI Team
+═══════════════════════════════════════════════════════════════════════════
 """
 
 from typing import Dict, List, Optional, Tuple
 from pathlib import Path
 from dataclasses import dataclass, field
-import subprocess, tempfile, shutil, os, sys, re
+import subprocess, tempfile, shutil, os, sys, re, logging
 
-project_root = Path(__file__).parent.parent.parent
-sys.path.insert(0, str(project_root))
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
+logger = logging.getLogger("tapeout_ai.verilator_cov")
 
 
 @dataclass
@@ -22,8 +30,8 @@ class VerilatorCovResult:
     covered_lines: int = 0
     total_branches: int = 0
     covered_branches: int = 0
-    line_details: Dict[str, int] = field(default_factory=dict)   # line_num -> hit_count
-    branch_details: Dict[str, int] = field(default_factory=dict) # "Ln:if/else" -> hit_count
+    line_details: Dict[str, int] = field(default_factory=dict)
+    branch_details: Dict[str, int] = field(default_factory=dict)
     uncovered_lines: List[int] = field(default_factory=list)
     uncovered_branches: List[str] = field(default_factory=list)
     errors: List[str] = field(default_factory=list)
@@ -46,28 +54,24 @@ class VerilatorCoverageRunner:
     def run(self, design_path: Path, unified_db,
             sim_cycles: int = 2000, timeout: int = 60) -> VerilatorCovResult:
         if self.verbose:
-            print("      📐 Verilator coverage:", end=" ", flush=True)
+            print("      🔍 Verilator coverage:", end=" ", flush=True)
 
         if not self.available:
             if self.verbose: print("❌ verilator not installed")
             return VerilatorCovResult(errors=["verilator not found"])
 
-        # Extract intel from foundation
         intel = self._extract_intel(unified_db)
 
         with tempfile.TemporaryDirectory() as tmpdir:
             tmpdir = Path(tmpdir)
 
-            # Copy design
             design_copy = tmpdir / design_path.name
             shutil.copy(design_path, design_copy)
 
-            # Generate C++ harness
             cpp_path = tmpdir / "tb.cpp"
             cpp_code = self._generate_cpp(intel, design_path.stem, sim_cycles)
             cpp_path.write_text(cpp_code)
 
-            # Verilator compile
             try:
                 comp = subprocess.run(
                     [self._verilator, "--cc", "--coverage",
@@ -84,13 +88,10 @@ class VerilatorCoverageRunner:
                 if self.verbose: print("❌ compile")
                 return VerilatorCovResult(errors=[comp.stderr[:200]])
 
-            # Find executable
             top_name = design_path.stem
-            # Verilator names the executable V<filename>
             exe_name = f"V{top_name}"
             exe_path = tmpdir / "obj_dir" / exe_name
             if not exe_path.exists():
-                # Try alternate naming
                 for candidate in (tmpdir / "obj_dir").glob("V*"):
                     if candidate.is_file() and os.access(candidate, os.X_OK):
                         exe_path = candidate
@@ -100,7 +101,6 @@ class VerilatorCoverageRunner:
                 if self.verbose: print("❌ no executable")
                 return VerilatorCovResult(errors=["executable not found"])
 
-            # Run simulation
             try:
                 run = subprocess.run(
                     [str(exe_path)], capture_output=True, text=True,
@@ -109,7 +109,6 @@ class VerilatorCoverageRunner:
                 if self.verbose: print("⏰ sim timeout")
                 return VerilatorCovResult(errors=["simulation timeout"])
 
-            # Parse coverage data
             cov_file = tmpdir / "coverage.dat"
             if not cov_file.exists():
                 if self.verbose: print("❌ no coverage.dat")
@@ -173,17 +172,14 @@ class VerilatorCoverageRunner:
         has_fsm = len(intel['fsms']) > 0
         num_states = intel['fsms'][0]['num_states'] if has_fsm else 1
 
-        # Build stimulus
         stim_lines = []
         data_inputs = intel['data_inputs']
 
-        # Normal FSM traversals
         for cycle in range(min(6, sim_cycles // (num_states + 5))):
             for name, w in data_inputs:
                 max_val = (1 << w) - 1
                 val = (cycle * 37 + 13) % (max_val + 1)
                 stim_lines.append(f"    top->{name} = {val};")
-            # Assert triggers (1-bit data inputs)
             for name, w in data_inputs:
                 if w == 1:
                     stim_lines.append(f"    top->{name} = 1;")
@@ -193,7 +189,6 @@ class VerilatorCoverageRunner:
                     stim_lines.append(f"    top->{name} = 0;")
             stim_lines.append(f"    for(int j=0;j<{num_states+3};j++) tick(top);")
 
-        # Repeated operations for counter overflow / error states
         stim_lines.append(f"    // Repeated ops for error states")
         for rep in range(15):
             for name, w in data_inputs:
@@ -205,13 +200,9 @@ class VerilatorCoverageRunner:
                     stim_lines.append(f"    top->{name} = 0;")
             stim_lines.append(f"    for(int j=0;j<{num_states+2};j++) tick(top);")
 
-        # Edge cases
         for name, w in data_inputs:
             max_val = (1 << w) - 1
-            if w > 1:
-                stim_lines.append(f"    top->{name} = {max_val};")
-            else:
-                stim_lines.append(f"    top->{name} = 1;")
+            stim_lines.append(f"    top->{name} = {max_val if w > 1 else 1};")
         stim_lines.append(f"    for(int i=0;i<{num_states*5};i++) tick(top);")
         for name, w in data_inputs:
             stim_lines.append(f"    top->{name} = 0;")
@@ -219,7 +210,6 @@ class VerilatorCoverageRunner:
 
         stim_block = "\n".join(stim_lines)
 
-        # Build zero-init for all inputs
         init_lines = []
         for name, w in intel['inputs']:
             if name != clk and name != rst:

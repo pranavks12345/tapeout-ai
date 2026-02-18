@@ -1,6 +1,6 @@
 """
 ═══════════════════════════════════════════════════════════════════════════════
-TIMING CLOSURE AGENT — RTL-AUTOPILOT
+TIMING CLOSURE AGENT — TapeOut AI. Perfected.
 
 Sits between Stage 3 (Optimization) and Stage 4 (Physical Design).
 Uses OpenSTA via Docker for REAL static timing analysis on synthesized netlists.
@@ -12,26 +12,14 @@ Capabilities:
   1. Synthesize optimized RTL with Sky130 (Yosys inside Docker)
   2. Run OpenSTA for real WNS/TNS/slack analysis
   3. Report timing violations with path details
-  4. Suggest SDC constraint adjustments
+  4. Accept user-provided SDC constraints or generate defaults
   5. Detect clock names from design (foundation-aware)
   6. Multi-file project support
-
-The timing agent does NOT modify RTL — it provides analysis to inform
-Stage 4's healing loop. If timing is clean here, Stage 4 can skip
-its own synthesis step and go straight to P&R.
-
-Author: RTL-Autopilot Team
-Date: February 8, 2026
 ═══════════════════════════════════════════════════════════════════════════════
 """
 
 import subprocess
 import os
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except ImportError:
-    pass
 import re
 import time
 import tempfile
@@ -41,7 +29,7 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Optional, Dict, List, Tuple, Any
 
-logger = logging.getLogger('TimingAgent')
+logger = logging.getLogger("tapeout_ai.timing")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -54,7 +42,7 @@ class TimingPath:
     startpoint: str = ""
     endpoint: str = ""
     slack_ns: float = 0.0
-    path_type: str = "setup"  # 'setup' or 'hold'
+    path_type: str = "setup"
     is_violation: bool = False
     data_arrival_ns: float = 0.0
     data_required_ns: float = 0.0
@@ -87,10 +75,10 @@ class TimingResult:
     num_dff: int = 0
 
     # Timing metrics
-    wns_ns: float = 0.0       # Worst Negative Slack (negative = violation)
-    tns_ns: float = 0.0       # Total Negative Slack
-    whs_ns: float = 0.0       # Worst Hold Slack
-    ths_ns: float = 0.0       # Total Hold Slack
+    wns_ns: float = 0.0
+    tns_ns: float = 0.0
+    whs_ns: float = 0.0
+    ths_ns: float = 0.0
     num_setup_violations: int = 0
     num_hold_violations: int = 0
 
@@ -106,10 +94,10 @@ class TimingResult:
     # Paths
     critical_paths: List[TimingPath] = field(default_factory=list)
 
-    # Files produced (can be reused by Stage 4)
-    netlist_path: Optional[str] = None   # Synthesized netlist
-    sdc_path: Optional[str] = None       # SDC constraints used
-    work_dir: Optional[str] = None       # Work directory (for Stage 4 reuse)
+    # Files produced (reusable by Stage 4)
+    netlist_path: Optional[str] = None
+    sdc_path: Optional[str] = None
+    work_dir: Optional[str] = None
 
     # Timing
     duration_s: float = 0.0
@@ -179,19 +167,7 @@ class TimingResult:
 class TimingAgent:
     """
     Static Timing Analysis agent using Yosys + OpenSTA via Docker.
-
-    Runs synthesis with Sky130 cell library, then OpenSTA for real timing.
-    Produces a synthesized netlist and SDC that Stage 4 can reuse
-    (avoiding redundant re-synthesis).
-
-    Usage:
-        agent = TimingAgent()
-        result = agent.analyze(
-            verilog_files={'counter.v': code},
-            top_module='counter',
-            target_freq_mhz=100.0
-        )
-        print(result.summary)
+    Produces a synthesized netlist and SDC that Stage 4 can reuse.
     """
 
     DOCKER_IMAGE = "efabless/openlane:latest"
@@ -217,9 +193,8 @@ class TimingAgent:
             elif legacy.exists():
                 self.pdk_root = legacy
             else:
-                self.pdk_root = volare  # default, may not exist
+                self.pdk_root = volare
 
-        # Liberty file path (inside the mounted PDK)
         self.liberty_file = "sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"
 
     # ═══════════════════════════════════════════════════════════════════════
@@ -232,17 +207,19 @@ class TimingAgent:
                 target_freq_mhz: float = 100.0,
                 clock_name: Optional[str] = None,
                 reset_name: str = "rst",
-                unified_db=None) -> TimingResult:
+                unified_db=None,
+                user_sdc: Optional[str] = None) -> TimingResult:
         """
         Run synthesis + STA on design files.
 
         Args:
-            verilog_files: Dict of {filename: code_string} for ALL project files
+            verilog_files: Dict of {filename: code_string}
             top_module: Name of the top-level module
             target_freq_mhz: Target clock frequency
-            clock_name: Clock signal name (auto-detected from foundation if None)
+            clock_name: Clock signal name (auto-detected if None)
             reset_name: Reset signal name
             unified_db: Foundation database (for clock detection)
+            user_sdc: User-provided SDC content (overrides auto-generated)
 
         Returns:
             TimingResult with synthesis and timing metrics
@@ -290,10 +267,15 @@ class TimingAgent:
             for filename, code in verilog_files.items():
                 (work_dir / filename).write_text(code)
 
-            # Generate SDC
-            sdc_content = self._generate_sdc(
-                result.clock_name, result.clock_period_ns,
-                reset_name, target_freq_mhz)
+            # ── SDC: use user-provided or generate ─────────────────────
+            if user_sdc:
+                sdc_content = user_sdc
+                if self.verbose:
+                    print("     SDC:   user-provided constraints")
+            else:
+                sdc_content = self._generate_sdc(
+                    result.clock_name, result.clock_period_ns,
+                    reset_name, target_freq_mhz)
             (work_dir / "constraints.sdc").write_text(sdc_content)
             result.sdc_path = str(work_dir / "constraints.sdc")
 
@@ -323,35 +305,24 @@ class TimingAgent:
 
     def _detect_clock(self, verilog_files: Dict[str, str],
                       unified_db=None) -> str:
-        """
-        Detect clock signal name. Priority:
-        1. Foundation database clock domains
-        2. Regex scan of Verilog for posedge/negedge patterns
-        3. Default to 'clk'
-        """
-        # Try foundation
+        """Detect clock signal name from foundation or regex."""
         if unified_db:
             try:
                 if hasattr(unified_db, 'design_db') and unified_db.design_db:
                     domains = unified_db.design_db.clock_domains
                     if domains:
-                        # Return the most-used clock domain name
                         return max(domains.keys(),
                                    key=lambda k: len(domains[k].signals))
-                # Try query interface
                 clocks = unified_db.get_clock_domains()
                 if clocks:
                     return sorted(clocks)[0]
             except Exception:
                 pass
 
-        # Regex scan: look for posedge/negedge in always blocks
         clock_candidates = {}
         for filename, code in verilog_files.items():
-            for m in re.finditer(
-                    r'(?:posedge|negedge)\s+(\w+)', code):
+            for m in re.finditer(r'(?:posedge|negedge)\s+(\w+)', code):
                 sig = m.group(1)
-                # Skip reset-like signals
                 if sig.lower() in ('rst', 'reset', 'rst_n', 'reset_n',
                                     'arst', 'areset'):
                     continue
@@ -359,7 +330,6 @@ class TimingAgent:
 
         if clock_candidates:
             return max(clock_candidates, key=clock_candidates.get)
-
         return "clk"
 
     # ═══════════════════════════════════════════════════════════════════════
@@ -369,18 +339,22 @@ class TimingAgent:
     def _generate_sdc(self, clock_name: str, period_ns: float,
                       reset_name: str, freq_mhz: float) -> str:
         """Generate SDC constraints file."""
-        return f"""# RTL-Autopilot Generated SDC
+        uncertainty = period_ns * 0.1
+        io_delay = period_ns * 0.2
+        max_trans = min(period_ns * 0.1, 0.5)
+
+        return f"""# TapeOut AI Generated SDC
 # Target: {freq_mhz} MHz ({period_ns:.3f} ns period)
 
 # Clock definition
 create_clock -name {clock_name} -period {period_ns:.3f} [get_ports {{{clock_name}}}]
 
 # Clock uncertainty (10% of period for pre-layout)
-set_clock_uncertainty {period_ns * 0.1:.3f} [get_clocks {clock_name}]
+set_clock_uncertainty {uncertainty:.3f} [get_clocks {clock_name}]
 
 # Input/output delays (20% of period)
-set_input_delay -clock {clock_name} {period_ns * 0.2:.3f} [all_inputs]
-set_output_delay -clock {clock_name} {period_ns * 0.2:.3f} [all_outputs]
+set_input_delay -clock {clock_name} {io_delay:.3f} [all_inputs]
+set_output_delay -clock {clock_name} {io_delay:.3f} [all_outputs]
 
 # Don't time reset
 set_false_path -from [get_ports {{{reset_name}}}]
@@ -389,7 +363,7 @@ set_false_path -from [get_ports {{{reset_name}}}]
 set_max_fanout 100 [current_design]
 
 # Max transition (10% of period, clamped to 0.5ns)
-set_max_transition {min(period_ns * 0.1, 0.5):.3f} [current_design]
+set_max_transition {max_trans:.3f} [current_design]
 """
 
     # ═══════════════════════════════════════════════════════════════════════
@@ -400,11 +374,10 @@ set_max_transition {min(period_ns * 0.1, 0.5):.3f} [current_design]
                        top_module: str, result: TimingResult) -> bool:
         """Run Yosys synthesis with Sky130 cell mapping."""
 
-        # Build Yosys script that reads ALL files
         read_cmds = "\n".join(f"read_verilog {f}" for f in filenames)
         liberty_container_path = f"/pdk/{self.liberty_file}"
 
-        yosys_script = f"""# RTL-Autopilot Timing Agent Synthesis
+        yosys_script = f"""# TapeOut AI Timing Agent Synthesis
 {read_cmds}
 hierarchy -check -top {top_module}
 proc
@@ -419,12 +392,10 @@ write_verilog -noattr synth.v
 """
         (work_dir / "synth.ys").write_text(yosys_script)
 
-        # Run in Docker
         stdout, stderr, rc = self._docker_run(
             work_dir, "yosys -s synth.ys 2>&1")
         result.synthesis_log = stdout
 
-        # Parse results
         if rc != 0 or 'ERROR' in stdout:
             result.synthesis_passed = False
             errors = re.findall(r'ERROR[:\s]+(.*)', stdout)
@@ -447,7 +418,6 @@ write_verilog -noattr synth.v
         for _, count in dff_m:
             result.num_dff += int(count)
 
-        # Also count sky130 DFFs
         sky_dff = re.findall(r'sky130_fd_sc_hd__dff\w*\s+(\d+)', stdout)
         for count in sky_dff:
             result.num_dff += int(count)
@@ -471,7 +441,7 @@ write_verilog -noattr synth.v
 
         liberty_container_path = f"/pdk/{self.liberty_file}"
 
-        sta_script = f"""# RTL-Autopilot Timing Agent STA
+        sta_script = f"""# TapeOut AI Timing Agent STA
 read_liberty {liberty_container_path}
 read_verilog synth.v
 link_design {top_module}
@@ -509,11 +479,10 @@ report_checks -path_delay min -format full_clock_expanded
         if tns_m:
             result.tns_ns = float(tns_m.group(1))
 
-        # Split log into setup and hold sections using Path Type markers
-        # Setup = path_delay max, Hold = path_delay min
+        # Split into setup/hold sections
         setup_section = ""
         hold_section = ""
-        current_section = "setup"  # default to setup
+        current_section = "setup"
         for line in stdout.split('\n'):
             if 'Path Type: max' in line or 'path_delay max' in line:
                 current_section = "setup"
@@ -524,8 +493,7 @@ report_checks -path_delay min -format full_clock_expanded
             else:
                 hold_section += line + '\n'
 
-        # Parse setup slacks only from setup section
-        # OpenSTA format: "  3.63   slack (MET)" — value BEFORE slack keyword
+        # Parse setup slacks
         setup_slacks = []
         setup_slack_matches = re.findall(
             r'([-\d.]+)\s+slack\s*\((MET|VIOLATED)\)', setup_section)
@@ -537,7 +505,7 @@ report_checks -path_delay min -format full_clock_expanded
                     result.wns_ns = slack
             setup_slacks.append(slack)
 
-        # Parse hold slacks from hold section
+        # Parse hold slacks
         hold_slacks = []
         hold_slack_matches = re.findall(
             r'([-\d.]+)\s+slack\s*\((MET|VIOLATED)\)', hold_section)
@@ -545,7 +513,7 @@ report_checks -path_delay min -format full_clock_expanded
             slack = float(slack_str)
             hold_slacks.append(slack)
 
-        # Parse critical paths from full log
+        # Parse critical paths
         path_blocks = re.findall(
             r'Startpoint:\s*(\S+).*?Endpoint:\s*(\S+).*?'
             r'([-\d.]+)\s+slack\s*\((?:MET|VIOLATED)\)',
@@ -559,21 +527,24 @@ report_checks -path_delay min -format full_clock_expanded
                 is_violation=(float(slack) < 0))
             result.critical_paths.append(path)
 
-        # Calculate achieved frequency from SETUP slack only
-        if result.wns_ns < 0:
-            # Setup violations: freq limited by worst path
-            effective_period = result.clock_period_ns - result.wns_ns
-            result.achieved_freq_mhz = 1000.0 / effective_period if effective_period > 0 else 0
-        elif setup_slacks:
-            # Timing met: compute max achievable freq from tightest SETUP slack
+        # ── Calculate achieved frequency from SETUP slack ──────────────
+        # FIX: properly report WNS whether positive or negative
+        if setup_slacks:
             min_setup_slack = min(setup_slacks)
-            min_period = result.clock_period_ns - min_setup_slack
-            if min_period > 0:
-                result.achieved_freq_mhz = 1000.0 / min_period
+            if min_setup_slack < 0:
+                # Setup violations: freq limited by worst path
+                effective_period = result.clock_period_ns - min_setup_slack
+                result.achieved_freq_mhz = 1000.0 / effective_period if effective_period > 0 else 0
+                result.wns_ns = min_setup_slack
             else:
-                result.achieved_freq_mhz = result.target_freq_mhz
-            # Store actual setup slack as WNS (positive = margin)
-            result.wns_ns = min_setup_slack
+                # Timing met: compute max achievable freq from tightest slack
+                min_period = result.clock_period_ns - min_setup_slack
+                if min_period > 0:
+                    result.achieved_freq_mhz = 1000.0 / min_period
+                else:
+                    result.achieved_freq_mhz = result.target_freq_mhz * 10  # way faster
+                # Report actual positive slack as WNS (margin)
+                result.wns_ns = min_setup_slack
         else:
             result.achieved_freq_mhz = result.target_freq_mhz
 
@@ -585,7 +556,7 @@ report_checks -path_delay min -format full_clock_expanded
         if self.verbose:
             if result.timing_passed:
                 print(f"     STA:   ✅ WNS={result.wns_ns:.2f}ns "
-                      f"({result.achieved_freq_mhz:.0f}MHz met)")
+                      f"({result.achieved_freq_mhz:.0f}MHz achievable)")
             else:
                 print(f"     STA:   ❌ WNS={result.wns_ns:.2f}ns "
                       f"({result.num_setup_violations} violations, "
@@ -644,7 +615,8 @@ report_checks -path_delay min -format full_clock_expanded
 def analyze_timing(verilog_code: str,
                    top_module: str,
                    target_freq_mhz: float = 100.0,
-                   clock_name: Optional[str] = None) -> TimingResult:
+                   clock_name: Optional[str] = None,
+                   user_sdc: Optional[str] = None) -> TimingResult:
     """
     Quick timing analysis for a single file.
 
@@ -653,6 +625,7 @@ def analyze_timing(verilog_code: str,
         top_module: Top module name
         target_freq_mhz: Target frequency
         clock_name: Clock signal name (auto-detected if None)
+        user_sdc: User-provided SDC constraints content
 
     Returns:
         TimingResult
@@ -662,4 +635,5 @@ def analyze_timing(verilog_code: str,
         verilog_files={f"{top_module}.v": verilog_code},
         top_module=top_module,
         target_freq_mhz=target_freq_mhz,
-        clock_name=clock_name)
+        clock_name=clock_name,
+        user_sdc=user_sdc)

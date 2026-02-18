@@ -1,6 +1,6 @@
 """
 ═══════════════════════════════════════════════════════════════════════════════
-RTL-AUTOPILOT: MASTER PIPELINE ORCHESTRATOR
+TAPEOUT AI: MASTER PIPELINE ORCHESTRATOR
 Chains Foundation → Stage 1 (Healing) → Stage 2 (Verification) → Stage 3 (Optimization) → Stage 4 (Physical Design)
 
 Handles:
@@ -16,24 +16,24 @@ Date: February 8, 2026
 
 import sys
 import os
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except ImportError:
-    pass
 import time
 import shutil
 import tempfile
+import logging
 from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Optional, List, Dict, Any
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
+logger = logging.getLogger("Pipeline")
+
 from foundation.foundation_orchestrator import build_foundation
 from agents.stage1_healing.stage1_orchestrator import Stage1Orchestrator, Stage1Result
 from agents.stage2_verification.stage2_orchestrator import Stage2Orchestrator, Stage2Result
 from agents.stage3_optimization.stage3_orchestrator import Stage3Orchestrator, Stage3Result
+from shared.constraints import ConstraintManager
+from shared.context_injection import safe_call_with_context
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -173,7 +173,10 @@ class PipelineOrchestrator:
                  optimize_power: bool = True,
                  optimize_area: bool = True,
                  verbose: bool = True,
-                 user_callback=None):
+                 user_callback=None,
+                 sdc_files: Optional[List[Path]] = None,
+                 vcd_files: Optional[List[Path]] = None,
+                 user_constraints: Optional[str] = None):
         self.target_freq_mhz = target_freq_mhz
         self.max_heal_iterations = max_heal_iterations
         self.target_coverage = target_coverage
@@ -181,6 +184,23 @@ class PipelineOrchestrator:
         self.optimize_area = optimize_area
         self.verbose = verbose
         self.user_callback = user_callback
+        self.sdc_files = sdc_files or []
+        self.vcd_files = vcd_files or []
+        self.user_constraints = user_constraints  # NLP constraints from dashboard
+
+        # ── Constraint Manager: central system for all user input ──────
+        self.cm = ConstraintManager()
+        self.cm.add_from_params(
+            target_freq_mhz=target_freq_mhz,
+            optimize_power=optimize_power,
+            optimize_area=optimize_area,
+            target_coverage=target_coverage)
+        for sdc in self.sdc_files:
+            self.cm.add_from_sdc_file(Path(sdc))
+        for vcd in self.vcd_files:
+            self.cm.add_from_vcd_file(Path(vcd))
+        if user_constraints:
+            self.cm.add_from_text(user_constraints)
     
     def run(self, input_path, output_dir: Optional[Path] = None,
             max_outer_loops: int = 3) -> PipelineResult:
@@ -241,8 +261,18 @@ class PipelineOrchestrator:
             # ── FOUNDATION (once) ───────────────────────────────────────
             unified_db = self._run_foundation(input_path, result)
             
+            # ── ENRICH FOUNDATION WITH USER VCD (if provided) ──────────
+            if unified_db and self.vcd_files:
+                self._enrich_with_vcd(unified_db)
+            
             # ── STAGE 1: INITIAL HEALING ────────────────────────────────
-            current_path = self._run_stage1(input_path, unified_db, work_dir, result)
+            _ctx1 = self.cm.get_context_for("healing")
+            current_path = self._run_stage1(input_path, unified_db, work_dir, result,
+                                             user_context=_ctx1)
+            _s1a = self._checkpoint("healing", result, result.stage1)
+            if _s1a == "skip":
+                result.duration_s = time.time() - t0
+                return result
             
             # ── OUTER HEALING LOOP ──────────────────────────────────────
             # S2 Verify → S3 Optimize → Re-verify → if broken, re-heal
@@ -254,7 +284,12 @@ class PipelineOrchestrator:
                     print(f"\n  🔄 HEALING LOOP iteration {outer}/{max_outer_loops}")
                 
                 # ── STAGE 2: VERIFICATION ───────────────────────────────
-                self._run_stage2(current_path, unified_db, result)
+                _ctx2 = self.cm.get_context_for("testbench")
+                self._run_stage2(current_path, unified_db, result,
+                                 user_context=_ctx2)
+                _s2a = self._checkpoint("verification", result, result.stage2)
+                if _s2a == "skip":
+                    break
                 
                 # Track best coverage
                 current_coverage = 0.0
@@ -264,7 +299,12 @@ class PipelineOrchestrator:
                         current_coverage = cd.overall
                 
                 # ── STAGE 3: OPTIMIZATION ───────────────────────────────
-                self._run_stage3(current_path, unified_db, result)
+                _ctx3 = self.cm.get_context_for("optimization")
+                self._run_stage3(current_path, unified_db, result,
+                                 user_context=_ctx3)
+                _s3a = self._checkpoint("optimization", result, result.stage3)
+                if _s3a == "skip":
+                    break
                 
                 # ── RE-VERIFY: did optimization break anything? ─────────
                 if result.stage3 and result.stage3.compile_ok and result.stage3.optimized_code:
@@ -300,7 +340,8 @@ class PipelineOrchestrator:
                             broken_path = self._write_code_to_work(
                                 optimized_code, current_path, work_dir, f"broken_{outer}")
                             current_path = self._run_stage1(
-                                broken_path, unified_db, work_dir, result)
+                                broken_path, unified_db, work_dir, result,
+                                user_context=_ctx1)
                         else:
                             # Max loops — fall back to pre-optimization code
                             if self.verbose:
@@ -335,6 +376,13 @@ class PipelineOrchestrator:
                 # Run timing analysis
                 timing_result = self._run_timing(result, unified_db, top)
                 result.timing = timing_result
+                
+                # Verify timing constraints
+                if timing_result:
+                    violations = self.cm.verify_after_stage("timing", timing_result)
+                    if violations and self.verbose:
+                        for v in violations:
+                            print(f"     ⚠️ Constraint: {v}")
             
             # ── STAGE 4: PHYSICAL DESIGN ────────────────────────────────
             # Only runs if Docker + OpenROAD are available
@@ -346,15 +394,17 @@ class PipelineOrchestrator:
                     clock_name=clock_name)
             
             # ── OUTPUT ──────────────────────────────────────────────────
-            result.total_time_seconds = time.time() - t0
-            result.success = len(result.errors) == 0
             self._write_outputs(current_path, result, output_dir)
             
         except Exception as e:
+            import traceback
+            tb = traceback.format_exc()
             result.errors.append(f"Pipeline error: {e}")
             result.success = False
             if self.verbose:
                 print(f"\n  ❌ Pipeline error: {e}")
+                print(f"     {tb.splitlines()[-2] if len(tb.splitlines()) > 1 else ''}")
+            logger.error(f"Pipeline error: {tb}")
         
         finally:
             # Clean up work dir
@@ -378,9 +428,10 @@ class PipelineOrchestrator:
         
         t = time.time()
         try:
-            # Suppress pyverilog's noisy LALR table generation
+            # Suppress pyverilog's noisy LALR table generation but log errors
             import io, contextlib
-            with contextlib.redirect_stderr(io.StringIO()), \
+            stderr_capture = io.StringIO()
+            with contextlib.redirect_stderr(stderr_capture), \
                  contextlib.redirect_stdout(io.StringIO()):
                 db = build_foundation(
                     input_path,
@@ -388,6 +439,11 @@ class PipelineOrchestrator:
                     run_tools=True,
                     verbose=False
                 )
+            
+            # Log any stderr (pyverilog warnings, etc)
+            stderr_text = stderr_capture.getvalue()
+            if stderr_text.strip():
+                logger.debug(f"Foundation stderr: {stderr_text[:500]}")
             
             mods = db.get_all_modules()
             sigs = db.get_all_signals()
@@ -416,7 +472,33 @@ class PipelineOrchestrator:
     # STAGE 1: HEALING
     # ───────────────────────────────────────────────────────────────────────
     
-    def _run_stage1(self, input_path, unified_db, work_dir, result):
+    def _enrich_with_vcd(self, unified_db):
+        """Enrich foundation signals with user-provided VCD toggle data."""
+        try:
+            from foundation.vcd_parser import parse_vcd
+            for vcd_path in self.vcd_files:
+                vcd_path = Path(vcd_path)
+                if not vcd_path.exists():
+                    continue
+                if self.verbose:
+                    print(f"  📊 Enriching foundation with VCD: {vcd_path.name}")
+                vcd = parse_vcd(vcd_path, verbose=False)
+                enriched = 0
+                for vname, act in vcd.signals.items():
+                    leaf = vname.rsplit('.', 1)[-1] if '.' in vname else vname
+                    sig = unified_db.get_signal(vname) or unified_db.get_signal(leaf)
+                    if sig:
+                        sig.toggle_count = act.toggle_count
+                        sig.switching_activity = act.toggle_rate
+                        sig.glitch_count = act.glitch_count
+                        enriched += 1
+                if self.verbose:
+                    print(f"     ✅ {enriched} signals enriched from VCD")
+        except Exception as e:
+            if self.verbose:
+                print(f"     ⚠️ VCD enrichment failed: {e}")
+
+    def _run_stage1(self, input_path, unified_db, work_dir, result, user_context=""):
         """
         Run healing. Returns path to healed code (file or directory).
         If healing modifies code, writes healed version to work_dir.
@@ -434,7 +516,9 @@ class PipelineOrchestrator:
             # Suppress pyverilog LALR table noise from Stage 1
             import io, contextlib
             with contextlib.redirect_stderr(io.StringIO()):
-                s1r = s1.run(input_path, unified_db=unified_db)
+                s1r = safe_call_with_context(
+                    s1.run, input_path, unified_db=unified_db,
+                    user_context=user_context)
             result.stage1 = s1r
             
             if self.verbose:
@@ -501,22 +585,39 @@ class PipelineOrchestrator:
     # STAGE 2: VERIFICATION
     # ───────────────────────────────────────────────────────────────────────
     
-    def _run_stage2(self, design_path, unified_db, result):
+    def _run_stage2(self, design_path, unified_db, result, user_context=""):
         if self.verbose:
             print("\n  🔍 STAGE 2: VERIFICATION")
         
         t = time.time()
         try:
             s2 = Stage2Orchestrator(verbose=False)
-            s2r = s2.run(
-                design_path,
+            
+            # Find VCD file for coverage enrichment
+            # User-provided VCD takes priority, otherwise use any from prior runs
+            vcd_path = None
+            if self.vcd_files:
+                for vf in self.vcd_files:
+                    if Path(vf).exists():
+                        vcd_path = Path(vf)
+                        break
+            
+            s2r = safe_call_with_context(
+                s2.run, design_path,
                 unified_db=unified_db,
-                target_coverage=self.target_coverage
+                target_coverage=self.target_coverage,
+                user_context=user_context
             )
             result.stage2 = s2r
             
             if self.verbose:
                 print(f"     ✅ {s2r.summary}")
+            
+            # Verify constraints
+            violations = self.cm.verify_after_stage("verification", s2r)
+            if violations and self.verbose:
+                for v in violations:
+                    print(f"     ⚠️ Constraint: {v}")
             
         except Exception as e:
             result.warnings.append(f"Stage 2: {e}")
@@ -529,7 +630,7 @@ class PipelineOrchestrator:
     # STAGE 3: OPTIMIZATION
     # ───────────────────────────────────────────────────────────────────────
     
-    def _run_stage3(self, design_path, unified_db, result):
+    def _run_stage3(self, design_path, unified_db, result, user_context=""):
         if self.verbose:
             print("\n  ⚡ STAGE 3: OPTIMIZATION")
         
@@ -539,12 +640,13 @@ class PipelineOrchestrator:
             # Suppress pyverilog LALR noise
             import io, contextlib
             with contextlib.redirect_stderr(io.StringIO()):
-                s3r = s3.run(
-                    design_path,
+                s3r = safe_call_with_context(
+                    s3.run, design_path,
                     unified_db=unified_db,
                     frequency_mhz=self.target_freq_mhz,
                     optimize_power=self.optimize_power,
-                    optimize_area=self.optimize_area
+                    optimize_area=self.optimize_area,
+                    user_context=user_context
                 )
             result.stage3 = s3r
             result.optimized_code = s3r.optimized_code
@@ -590,12 +692,27 @@ class PipelineOrchestrator:
             clock_name = self._detect_clock_name(unified_db, verilog_files)
             
             agent = TimingAgent(verbose=self.verbose)
+            
+            # Read user-provided SDC content if available
+            # Priority: user SDC file > ConstraintManager generated > timing agent default
+            user_sdc_content = self.cm.get_sdc_content()
+            if not user_sdc_content:
+                # Check raw files as fallback
+                for sdc_path in self.sdc_files:
+                    p = Path(sdc_path)
+                    if p.exists():
+                        user_sdc_content = p.read_text()
+                        if self.verbose:
+                            print(f"     SDC:   using {p.name}")
+                        break
+            
             timing_result = agent.analyze(
                 verilog_files=verilog_files,
                 top_module=top_module,
                 target_freq_mhz=self.target_freq_mhz,
                 clock_name=clock_name,
-                unified_db=unified_db)
+                unified_db=unified_db,
+                user_sdc=user_sdc_content)
             
             if self.verbose:
                 print(f"     {timing_result.summary}")
@@ -939,11 +1056,100 @@ class PipelineOrchestrator:
     def _header(self, input_path, files):
         print()
         print("  ══════════════════════════════════════════════════════════")
-        print("  🔥 RTL-AUTOPILOT PIPELINE")
+        print("  🔥 TAPEOUT AI PIPELINE")
         print(f"  Input: {input_path}")
         print(f"  Files: {len(files)} ({', '.join(files[:5])}{'...' if len(files) > 5 else ''})")
         print(f"  Target: {self.target_freq_mhz} MHz")
+        if self.cm.summary:
+            print(f"  Constraints: {self.cm.summary}")
         print("  ══════════════════════════════════════════════════════════")
+
+    def _checkpoint(self, stage_name: str, result, stage_result=None) -> str:
+        """
+        Stage boundary checkpoint. ALWAYS presents results to user for approval
+        when user_callback exists. This gives human control at every stage.
+        
+        Returns: "continue" | "retry" | "skip" | "abort"
+        """
+        # Verify constraints
+        violations = self.cm.verify_after_stage(stage_name, stage_result)
+        if violations and self.verbose:
+            for v in violations:
+                print(f"     ⚠️ Constraint: {v}")
+
+        # If no callback, auto-continue (CLI mode without interactive)
+        if not self.user_callback:
+            return "continue"
+
+        # Build stage summary for user review
+        summary_parts = []
+        has_issues = bool(violations)
+
+        if stage_result:
+            # Stage 1 summary
+            if hasattr(stage_result, 'total_errors_fixed'):
+                if stage_result.remaining_errors == 0 and stage_result.total_errors_fixed == 0:
+                    summary_parts.append("Design is clean — no errors found")
+                elif stage_result.remaining_errors == 0:
+                    summary_parts.append(f"Fixed {stage_result.total_errors_fixed} errors")
+                else:
+                    summary_parts.append(f"Fixed {stage_result.total_errors_fixed}, "
+                                         f"{stage_result.remaining_errors} remaining")
+                    has_issues = True
+            # Stage 2 summary
+            if hasattr(stage_result, 'coverage_score'):
+                score = stage_result.coverage_score
+                summary_parts.append(f"Coverage: {score:.0%}")
+                if score < self.target_coverage:
+                    summary_parts.append(f"Below target {self.target_coverage:.0%}")
+                    has_issues = True
+            if hasattr(stage_result, 'summary') and callable(getattr(stage_result, 'summary', None)):
+                pass  # Already covered
+            elif hasattr(stage_result, 'summary') and isinstance(stage_result.summary, str):
+                summary_parts.append(stage_result.summary)
+            # Stage 3 summary
+            if hasattr(stage_result, 'compile_ok'):
+                if not stage_result.compile_ok:
+                    summary_parts.append("Optimization output failed to compile")
+                    has_issues = True
+            # Generic success flag
+            if hasattr(stage_result, 'success') and not stage_result.success:
+                has_issues = True
+
+        if violations:
+            summary_parts.extend(violations)
+
+        summary = "; ".join(summary_parts) if summary_parts else f"{stage_name} completed"
+
+        # ALWAYS present to user for approval
+        decision = {
+            "id": f"checkpoint_{stage_name}",
+            "message": summary,
+            "stage": stage_name,
+            "has_issues": has_issues,
+            "options": [
+                {"id": "continue", "label": "Approve & continue to next stage",
+                 "impact": "Proceed with current results"},
+                {"id": "retry", "label": "Retry this stage",
+                 "impact": "Re-run with current constraints"},
+                {"id": "skip", "label": "Skip remaining stages",
+                 "impact": "Stop pipeline here, keep results so far"},
+            ],
+            "recommendation": {
+                "choice": "continue" if not has_issues else "retry",
+                "reason": "Results look good" if not has_issues else "Issues detected — consider retrying",
+                "confidence": 0.9 if not has_issues else 0.6,
+            },
+        }
+
+        try:
+            choice = self.user_callback(decision)
+            if choice in ("continue", "retry", "skip", "abort"):
+                return choice
+        except Exception as e:
+            logger.debug(f"Checkpoint callback error: {e}")
+
+        return "continue"
     
     def _footer(self, result):
         print()
@@ -975,7 +1181,11 @@ def run_pipeline(input_path,
                  target_freq_mhz=100.0,
                  optimize_power=True,
                  optimize_area=True,
-                 verbose=True) -> PipelineResult:
+                 verbose=True,
+                 user_callback=None,
+                 sdc_files=None,
+                 vcd_files=None,
+                 user_constraints=None) -> PipelineResult:
     """
     Run the complete RTL-Autopilot pipeline.
     
@@ -986,6 +1196,10 @@ def run_pipeline(input_path,
         optimize_power: Run power optimization
         optimize_area: Run area optimization
         verbose: Print progress
+        user_callback: Callback for user escalation decisions (Stage 4)
+        sdc_files: List of .sdc constraint file paths
+        vcd_files: List of .vcd waveform file paths for coverage
+        user_constraints: Natural language constraints string
     
     Returns:
         PipelineResult
@@ -998,7 +1212,11 @@ def run_pipeline(input_path,
         target_freq_mhz=target_freq_mhz,
         optimize_power=optimize_power,
         optimize_area=optimize_area,
-        verbose=verbose
+        verbose=verbose,
+        user_callback=user_callback,
+        sdc_files=sdc_files,
+        vcd_files=vcd_files,
+        user_constraints=user_constraints,
     )
     return orch.run(input_path, output_dir=output_dir)
 

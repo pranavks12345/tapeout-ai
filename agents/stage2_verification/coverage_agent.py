@@ -1,5 +1,7 @@
 """
-Coverage Agent — Production Grade
+═══════════════════════════════════════════════════════════════════════════
+COVERAGE AGENT — TAPEOUT AI STAGE 2
+═══════════════════════════════════════════════════════════════════════════
 Multi-dimensional coverage analysis + AI gap reasoning + targeted test generation.
 
 Uses REAL data:
@@ -8,6 +10,9 @@ Uses REAL data:
   - Critical path coverage from foundation graph
   - Branch coverage from always block analysis
   - AI-powered gap reasoning and targeted test generation
+
+Author: TapeOut AI Team
+═══════════════════════════════════════════════════════════════════════════
 """
 
 import json
@@ -15,16 +20,21 @@ from typing import Dict, List, Optional, Tuple
 from pathlib import Path
 from dataclasses import dataclass, field
 from enum import Enum
-import os, sys, re
+import os, sys, re, logging
 
-from dotenv import load_dotenv
-load_dotenv()
+# ── Shared utilities ──
+from shared.config import (
+    get_ai_client, AI_MODEL, AI_TOKENS_SHORT, AI_TOKENS_ANALYSIS,
+    extract_json_from_response, extract_json_array_from_response,
+)
 
-project_root = Path(__file__).parent.parent.parent
-sys.path.insert(0, str(project_root))
+# ── Foundation ──
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
 from foundation.foundation_orchestrator import build_foundation
 
-from agents.stage2_verification.utils import extract_json, extract_json_array, get_ai_client, AI_MODEL
+logger = logging.getLogger("tapeout_ai.coverage")
 
 
 class CoverageType(Enum):
@@ -58,7 +68,6 @@ class GeneratedTest:
 
 @dataclass
 class CoverageResult:
-    # Uses CoverageData from simulation agent as main metrics
     coverage_data: object = None  # CoverageData
     gaps: List[CoverageGap] = field(default_factory=list)
     generated_tests: List[GeneratedTest] = field(default_factory=list)
@@ -84,22 +93,14 @@ class UltimateCoverageAgent:
     def analyze(self, design_path: Path, unified_db=None,
                 vcd_file: Optional[Path] = None,
                 existing_coverage=None) -> CoverageResult:
-        """
-        Analyze coverage gaps and generate targeted tests.
-
-        Can accept pre-computed CoverageData from simulation agent,
-        or compute fresh from VCD + foundation.
-        """
         if self.verbose:
             print("      📊 Coverage:", end=" ", flush=True)
 
         if unified_db is None:
             unified_db = build_foundation(design_path, run_tools=False, verbose=False)
 
-        # If we don't have coverage data yet, compute it
         coverage_data = existing_coverage
         if coverage_data is None:
-            # Enrich from VCD if available
             if vcd_file and vcd_file.exists():
                 try:
                     from foundation.vcd_parser import parse_vcd
@@ -111,16 +112,18 @@ class UltimateCoverageAgent:
                             sig.toggle_count = act.toggle_count
                             sig.switching_activity = act.toggle_rate
                             sig.glitch_count = act.glitch_count
-                except: pass
+                except Exception as e:
+                    logger.debug(f"VCD enrichment failed: {e}")
 
-            # Use simulation agent to compute coverage
             from agents.stage2_verification.simulation_agent import UltimateSimulationAgent
             sim = UltimateSimulationAgent(verbose=False)
             vcd_analysis = None
             if vcd_file and vcd_file.exists():
                 from foundation.vcd_parser import parse_vcd
-                try: vcd_analysis = parse_vcd(vcd_file, verbose=False)
-                except: pass
+                try:
+                    vcd_analysis = parse_vcd(vcd_file, verbose=False)
+                except Exception as e:
+                    logger.debug(f"VCD parse failed: {e}")
             coverage_data = sim._compute_coverage(unified_db, vcd_analysis)
 
         # Find gaps
@@ -171,20 +174,22 @@ class UltimateCoverageAgent:
         for sname in cov_data.untoggled[:20]:
             sig = unified_db.get_signal(sname)
             if not sig: continue
-            if sig.fanout > 5:
+            fo = getattr(sig, 'fanout', 0)
+            if fo > 5:
                 sev = "critical"
-            elif sig.is_port:
+            elif getattr(sig, 'is_port', False):
                 sev = "high"
-            elif sig.fanout > 0:
+            elif fo > 0:
                 sev = "medium"
             else:
                 sev = "low"
             gaps.append(CoverageGap(
                 gap_type=CoverageType.SIGNAL, severity=sev,
-                description=f"Signal '{sname}' (type={sig.signal_type}, w={sig.width}, fanout={sig.fanout}) never toggled",
+                description=f"Signal '{sname}' (type={sig.signal_type}, w={sig.width}, fanout={fo}) never toggled",
                 signal_name=sname,
-                details={'width': sig.width, 'fanout': sig.fanout, 'type': sig.signal_type,
-                         'drivers': sig.drivers[:5], 'readers': sig.readers[:5]}))
+                details={'width': sig.width, 'fanout': fo, 'type': sig.signal_type,
+                         'drivers': getattr(sig, 'drivers', [])[:5],
+                         'readers': getattr(sig, 'readers', [])[:5]}))
 
         # 2. FSM state gaps (REAL from VCD)
         for fcd in cov_data.fsm_data:
@@ -194,12 +199,10 @@ class UltimateCoverageAgent:
                     description=f"FSM state {missed} (var={fcd.state_variable}) never reached",
                     details={'fsm_var': fcd.state_variable, 'state_value': missed,
                              'states_visited': list(fcd.states_visited)}))
-
-            # Transition gaps
             for fr, to in fcd.transitions_missed:
                 gaps.append(CoverageGap(
                     gap_type=CoverageType.FSM_TRANSITION, severity="high",
-                    description=f"FSM transition {fr}→{to} (var={fcd.state_variable}) never taken",
+                    description=f"FSM transition {fr}->{to} (var={fcd.state_variable}) never taken",
                     details={'from': fr, 'to': to, 'fsm_var': fcd.state_variable}))
 
         # 3. Uncovered critical paths
@@ -208,10 +211,10 @@ class UltimateCoverageAgent:
                 gap_type=CoverageType.PATH, severity="medium",
                 description=f"Critical path '{path_desc}' not exercised"))
 
-        # 4. Low toggle signals (barely tested)
+        # 4. Low toggle signals
         for name, count in cov_data.low_toggle[:5]:
             sig = unified_db.get_signal(name)
-            if sig and sig.fanout > 2:
+            if sig and getattr(sig, 'fanout', 0) > 2:
                 gaps.append(CoverageGap(
                     gap_type=CoverageType.SIGNAL, severity="medium",
                     description=f"Signal '{name}' barely toggled ({count}x), fanout={sig.fanout}",
@@ -229,18 +232,18 @@ class UltimateCoverageAgent:
         ctx_parts = [gap.description]
         if gap.details:
             ctx_parts.append(f"Details: {json.dumps(gap.details, default=str)}")
-
         try:
             resp = self.ai_client.messages.create(
-                model=AI_MODEL, max_tokens=300,
+                model=AI_MODEL, max_tokens=AI_TOKENS_SHORT,
                 messages=[{"role": "user", "content":
                     f"Coverage gap in RTL design:\n{'  '.join(ctx_parts)}\n\n"
                     f"Return ONLY JSON: {{\"reasoning\":\"why this gap exists\","
                     f"\"test_scenario\":\"specific stimulus to cover it\"}}"}])
-            data = extract_json(resp.content[0].text)
+            data = extract_json_from_response(resp.content[0].text)
             gap.ai_reasoning = data.get("reasoning")
             gap.suggested_test = data.get("test_scenario")
-        except: pass
+        except Exception as e:
+            logger.debug(f"AI gap reasoning failed: {e}")
 
     # ═══════════════════════════════════════════════════════════════════
     # TARGETED TEST GENERATION
@@ -257,10 +260,11 @@ class UltimateCoverageAgent:
         inputs = [(p.name, p.width) for p in unified_db.get_input_ports()]
         outputs = [(p.name, p.width) for p in unified_db.get_output_ports()]
 
-        # Get source code for context
         source = ""
-        try: source = design_path.read_text()[:2000]
-        except: pass
+        try:
+            source = design_path.read_text()[:2000]
+        except Exception:
+            pass
 
         prompt = (
             f"Generate 2-4 targeted Verilog test sequences for these coverage gaps.\n\n"
@@ -277,9 +281,9 @@ class UltimateCoverageAgent:
 
         try:
             resp = self.ai_client.messages.create(
-                model=AI_MODEL, max_tokens=3000,
+                model=AI_MODEL, max_tokens=AI_TOKENS_ANALYSIS,
                 messages=[{"role": "user", "content": prompt}])
-            arr = extract_json_array(resp.content[0].text)
+            arr = extract_json_array_from_response(resp.content[0].text)
             if arr:
                 return [GeneratedTest(
                     name=t.get("name", "test"),
@@ -288,5 +292,6 @@ class UltimateCoverageAgent:
                     reasoning=t.get("reasoning", ""),
                     expected_improvement=float(t.get("expected_improvement", 0.05))
                 ) for t in arr]
-        except: pass
+        except Exception as e:
+            logger.debug(f"AI test generation failed: {e}")
         return []

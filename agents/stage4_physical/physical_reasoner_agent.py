@@ -1,11 +1,11 @@
 """
 ═══════════════════════════════════════════════════════════════════════════════
-PHYSICAL REASONER AGENT — RTL-AUTOPILOT
+PHYSICAL REASONER AGENT — Synthara. Perfected.
 
 AI-powered root cause analysis for physical design failures.
 
 Uses:
-  1. Claude API for intelligent multi-factor reasoning
+  1. Claude API (via shared.config) for intelligent multi-factor reasoning
   2. Knowledge Graph for pattern-matched fix recommendations
   3. Rule-based fallback when API/KG unavailable
 
@@ -16,32 +16,26 @@ Analyzes:
   - CTS failures (skew, insertion delay, buffer overflow)
   - Routing failures (DRC, congestion, opens, shorts, antenna)
   - Power grid issues (IR drop, connectivity)
-
-Author: RTL-Autopilot Team
-Date: February 8, 2026
 ═══════════════════════════════════════════════════════════════════════════════
 """
 
-import os
-try:
-    from dotenv import load_dotenv
-    load_dotenv()
-except ImportError:
-    pass
+import sys
 import re
 import json
 import logging
 import math
+from pathlib import Path
 from enum import Enum
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple, Any
 
-logger = logging.getLogger("PhysicalReasoner")
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
 
+from shared.config import get_ai_client, AI_MODEL, AI_TOKENS_ANALYSIS, extract_json_from_response
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# ENUMS
-# ═══════════════════════════════════════════════════════════════════════════════
+logger = logging.getLogger("synthara.physical_reasoner")
 
 class FailureStage(Enum):
     SYNTHESIS = "synthesis"
@@ -257,23 +251,7 @@ class PhysicalReasonerAgent:
     def __init__(self, verbose: bool = True, kg=None):
         self.verbose = verbose
         self._kg = kg
-        self._anthropic_client = None
-        self._init_claude_client()
-
-    def _init_claude_client(self):
-        """Initialize Claude API client for intelligent reasoning."""
-        api_key = os.environ.get("ANTHROPIC_API_KEY")
-        if not api_key:
-            logger.info("ANTHROPIC_API_KEY not set — reasoner will use rule-based fallback")
-            return
-        try:
-            import anthropic
-            self._anthropic_client = anthropic.Anthropic(api_key=api_key)
-            logger.info("Claude API client initialized for physical reasoning")
-        except ImportError:
-            logger.info("anthropic package not installed — pip install anthropic")
-        except Exception as e:
-            logger.warning(f"Claude client init failed: {e}")
+        self._ai = get_ai_client()  # shared.config — no manual init
 
     def set_knowledge_graph(self, kg):
         """Attach a PhysicalDesignKnowledgeGraph instance."""
@@ -292,24 +270,19 @@ class PhysicalReasonerAgent:
         """Main entry point: analyze a physical design failure."""
         design_info = design_info or {}
 
-        # 1. Identify stage & category
         stage = self._identify_failure_stage(physical_result)
         category = self._categorize_failure(physical_result, stage)
         metrics = self._extract_metrics(physical_result)
 
-        # 2. Die area estimation
         num_cells = metrics.get("num_cells", design_info.get("num_cells", 0))
         die_est = DieAreaEstimator.estimate(num_cells) if num_cells > 0 else None
 
-        # 3. Query KG for pattern-matched fixes
         kg_fixes = self._query_kg(category, metrics)
 
-        # 4. Claude API deep reasoning (if available)
         ai_analysis = self._claude_reason(
             stage, category, metrics, physical_result, design_info, verilog_code
         )
 
-        # 5. Build hypotheses
         hypotheses = self._build_hypotheses(
             stage, category, metrics, design_info, kg_fixes, ai_analysis
         )
@@ -320,7 +293,6 @@ class PhysicalReasonerAgent:
         hypotheses.sort(key=lambda h: h.probability, reverse=True)
         best = hypotheses[0]
 
-        # 6. Determine fix level
         fix_level = self._determine_fix_level(hypotheses)
 
         summary = self._build_summary(best, stage, die_est)
@@ -350,16 +322,11 @@ class PhysicalReasonerAgent:
         if not self._kg:
             return []
         try:
-            error_type = category.value
-            wns = metrics.get("wns")
-            util = metrics.get("utilization")
-            path_depth = metrics.get("path_depth")
-
             result = self._kg.find_fixes_for_error(
-                error_type=error_type,
-                wns=wns,
-                utilization=util,
-                path_depth=path_depth,
+                error_type=category.value,
+                wns=metrics.get("wns"),
+                utilization=metrics.get("utilization"),
+                path_depth=metrics.get("path_depth"),
             )
             fixes = []
             for rec in result.fix_recommendations:
@@ -387,24 +354,18 @@ class PhysicalReasonerAgent:
     # ───────────────────────────────────────────────────────────────
 
     def _claude_reason(
-        self,
-        stage: FailureStage,
-        category: FailureCategory,
-        metrics: Dict,
-        physical_result: Dict,
-        design_info: Dict,
-        verilog_code: Optional[str],
+        self, stage, category, metrics, physical_result, design_info, verilog_code
     ) -> Optional[Dict]:
         """Use Claude to reason about the root cause and suggest fixes."""
-        if not self._anthropic_client:
+        if not self._ai:
             return None
         try:
             prompt = self._build_reasoning_prompt(
                 stage, category, metrics, physical_result, design_info, verilog_code
             )
-            response = self._anthropic_client.messages.create(
-                model="claude-sonnet-4-20250514",
-                max_tokens=2000,
+            response = self._ai.messages.create(
+                model=AI_MODEL,
+                max_tokens=AI_TOKENS_ANALYSIS,
                 messages=[{"role": "user", "content": prompt}],
             )
             text = response.content[0].text
@@ -444,7 +405,7 @@ Analyze the root cause and provide your response as JSON with this exact structu
   "root_cause": "concise description of what went wrong and why",
   "confidence": 0.0 to 1.0,
   "evidence": ["evidence point 1", "evidence point 2"],
-  "fix_strategy": "best fix strategy name (e.g. pipeline_insertion, frequency_reduction, area_increase, buffer_insertion, cts_rebalance, density_reduction, route_effort_high)",
+  "fix_strategy": "best fix strategy name",
   "fix_description": "what to do",
   "fix_actions": ["step 1", "step 2", "step 3"],
   "fix_level": "rtl | constraint | floorplan | placement | cts | routing",
@@ -452,20 +413,21 @@ Analyze the root cause and provide your response as JSON with this exact structu
   "secondary_fix": "optional second strategy if first is insufficient"
 }}
 
-Be specific. Reference actual metrics. If WNS is provided, calculate achievable frequency.
-Respond ONLY with the JSON object, no other text."""
+Be specific. Reference actual metrics. Respond ONLY with the JSON object."""
 
     def _parse_claude_response(self, text: str) -> Optional[Dict]:
-        """Parse Claude's JSON response."""
+        """Parse Claude's JSON response using shared utility."""
+        parsed = extract_json_from_response(text)
+        if parsed:
+            return parsed
+        # Fallback: manual extraction
         text = text.strip()
-        # Strip markdown fences
         if text.startswith("```"):
             text = re.sub(r"^```(?:json)?\s*", "", text)
             text = re.sub(r"\s*```$", "", text)
         try:
             return json.loads(text)
         except json.JSONDecodeError:
-            # Try to find JSON in response
             match = re.search(r"\{.*\}", text, re.DOTALL)
             if match:
                 try:
@@ -474,10 +436,6 @@ Respond ONLY with the JSON object, no other text."""
                     pass
             logger.warning("Could not parse Claude response as JSON")
             return None
-
-    # ───────────────────────────────────────────────────────────────
-    # HYPOTHESIS BUILDING
-    # ───────────────────────────────────────────────────────────────
 
     def _build_hypotheses(
         self, stage, category, metrics, design_info, kg_fixes, ai_analysis

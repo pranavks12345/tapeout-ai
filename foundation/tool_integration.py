@@ -126,6 +126,7 @@ class ToolIntegration:
         
         # Check tool availability
         self.tools_available = self._check_tools()
+        self._netlist_fanout = {}  # Populated by run_synthesis netlist parsing
     
     def _check_tools(self) -> Dict[str, bool]:
         """Check which tools are available"""
@@ -189,6 +190,12 @@ class ToolIntegration:
             except Exception as e:
                 if self.verbose:
                     print(f"   ⚠️  Lint failed: {e}")
+        
+        # Populate signal_fanouts from netlist parsing (if available)
+        if hasattr(self, '_netlist_fanout') and self._netlist_fanout:
+            results.signal_fanouts = self._netlist_fanout
+            if self.verbose:
+                print(f"   📊 Netlist fanout: {len(self._netlist_fanout)} signals")
         
         return results
     
@@ -292,8 +299,13 @@ class ToolIntegration:
         
         script_lines.append("proc")
         script_lines.append("opt")
-        script_lines.append("synth -top")
+        # hierarchy -top already set above; synth doesn't need -top again
+        script_lines.append("synth")
         script_lines.append("stat")
+        
+        # Write synthesized netlist for fanout analysis
+        netlist_file = Path(tempfile.mktemp(suffix='_synth.v'))
+        script_lines.append(f"write_verilog {netlist_file}")
         
         # Write script
         with tempfile.NamedTemporaryFile(mode='w', suffix='.ys', delete=False) as f:
@@ -309,8 +321,18 @@ class ToolIntegration:
                 timeout=60
             )
             
-            # Parse output
+            # Parse stat output
             synth_result = self._parse_yosys_output(result.stdout)
+            
+            # Parse netlist for real per-signal fanout
+            if netlist_file.exists():
+                try:
+                    fanout_data = self._parse_netlist_fanout(netlist_file)
+                    synth_result.cell_counts['_has_netlist'] = 1
+                    # Store in result for enricher
+                    self._netlist_fanout = fanout_data
+                except Exception:
+                    pass
             
             # Cache result
             self._save_cache(cache_key, synth_result)
@@ -322,6 +344,8 @@ class ToolIntegration:
         
         finally:
             script_file.unlink()
+            if netlist_file.exists():
+                netlist_file.unlink()
     
     def run_lint(self, verilog_files: List[Path]) -> LintResult:
         """
@@ -367,29 +391,59 @@ class ToolIntegration:
         return lint_result
     
     def _parse_yosys_output(self, output: str) -> SynthesisResult:
-        """Parse Yosys synthesis output"""
+        """Parse Yosys synthesis output — extracts full stat breakdown."""
         
         result = SynthesisResult(success=True)
         
-        # Look for gate count
-        # Example: "Number of cells:   152"
+        # Number of cells (total gate count)
         match = re.search(r'Number of cells:\s+(\d+)', output)
         if match:
             result.gate_count = int(match.group(1))
         
-        # Look for cell breakdown
-        # Example: "$_AND_  45"
-        for match in re.finditer(r'\$_(\w+)_?\s+(\d+)', output):
+        # Number of wires and wire bits
+        match = re.search(r'Number of wires:\s+(\d+)', output)
+        if match:
+            result.cell_counts['_wires'] = int(match.group(1))
+        match = re.search(r'Number of wire bits:\s+(\d+)', output)
+        if match:
+            result.cell_counts['_wire_bits'] = int(match.group(1))
+        
+        # Number of memories
+        match = re.search(r'Number of memories:\s+(\d+)', output)
+        if match:
+            result.cell_counts['_memories'] = int(match.group(1))
+        
+        # Cell breakdown: "$_AND_  45" or "$_DFF_P_  12" or "sky130_fd_sc_hd__and2_1  8"
+        ff_count = 0
+        for match in re.finditer(r'(\$_?\w+_?\w*)\s+(\d+)', output):
             cell_type = match.group(1)
             count = int(match.group(2))
+            
+            # Skip stat header lines like "Number of cells: 152"
+            if cell_type.startswith('Number'):
+                continue
+            
             result.cell_counts[cell_type] = count
+            
+            # Count flip-flops specifically for register count
+            cell_upper = cell_type.upper()
+            if any(ff in cell_upper for ff in ['DFF', 'DFFE', 'SDFF', 'ADFF', 'DLATCH']):
+                ff_count += count
         
-        # Rough area estimate (assume 1 gate = 1 unit area)
-        result.estimated_area = float(result.gate_count)
+        # Store FF count for downstream use
+        result.cell_counts['_ff_total'] = ff_count
+        
+        # Per-module breakdown: "=== module_name ===" sections
+        for mod_match in re.finditer(r'===\s+(\w+)\s+===.*?Number of cells:\s+(\d+)', output, re.DOTALL):
+            result.module_gates[mod_match.group(1)] = int(mod_match.group(2))
+        
+        # Area estimate: use gate count, but weight FFs higher (6 GE vs 1 GE for comb)
+        comb_count = max(0, result.gate_count - ff_count)
+        result.estimated_area = float(ff_count * 6 + comb_count)
         
         # Look for warnings
         for line in output.split('\n'):
-            if 'warning' in line.lower():
+            if 'warning' in line.lower() and line.strip():
                 result.warnings.append(line.strip())
         
         return result
@@ -417,6 +471,31 @@ class ToolIntegration:
         result.success = (result.error_count == 0)
         
         return result
+    
+    def _parse_netlist_fanout(self, netlist_file: Path) -> Dict[str, int]:
+        """
+        Parse Yosys-synthesized netlist to count real per-signal fanout.
+        
+        The netlist is structural Verilog with cell instantiations.
+        Each signal that appears as a port connection is a fanout endpoint.
+        """
+        content = netlist_file.read_text(errors='replace')
+        
+        fanout = {}  # signal_name -> count of connections
+        
+        # Count how many times each wire/signal appears in port connections
+        # Pattern: .port_name(signal_name) in cell instantiations
+        for match in re.finditer(r'\.\w+\((\w+(?:\[\d+\])?)\)', content):
+            sig = match.group(1)
+            # Strip bit select
+            base_sig = re.sub(r'\[\d+\]$', '', sig)
+            fanout[base_sig] = fanout.get(base_sig, 0) + 1
+        
+        # Subtract 1 from each (the driver connection itself)
+        for sig in fanout:
+            fanout[sig] = max(0, fanout[sig] - 1)
+        
+        return fanout
     
     def _get_cache_key(self, tool: str, files: List[Path]) -> str:
         """Generate cache key from tool + files"""

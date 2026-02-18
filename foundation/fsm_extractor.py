@@ -155,7 +155,7 @@ class FSMExtractor:
         return str(value)
     
     def _extract_regex(self, verilog_file: Path, verbose: bool) -> List[FSM]:
-        """Regex fallback for FSM detection."""
+        """Regex fallback for FSM detection — handles case statements AND if-else chains."""
         content = verilog_file.read_text(errors='replace')
         content = re.sub(r'//.*$', '', content, flags=re.MULTILINE)
         content = re.sub(r'/\*.*?\*/', '', content, flags=re.DOTALL)
@@ -171,25 +171,26 @@ class FSMExtractor:
             name, val = m.group(1), m.group(2)
             state_params[name] = val
         
-        # Find case statements on state-like variables
+        # Get current module name for each position
+        def _find_module_at(pos):
+            m = re.search(r'module\s+(\w+)', content[:pos])
+            return m.group(1) if m else ""
+        
+        # METHOD 1: case statements on state-like variables
         for m in re.finditer(r'case\s*\((\w+)\)(.*?)endcase', content, re.DOTALL):
             case_var = m.group(1)
             case_body = m.group(2)
             
-            # Check if case labels match known parameters
             case_labels = re.findall(r'(\w+)\s*:', case_body)
             matched = [l for l in case_labels if l in state_params or l == 'default']
             
             if len(matched) >= 2:
-                # Get module name
-                mod_match = re.search(
-                    r'module\s+(\w+)', content[:content.find(f'case({case_var})')])
-                mod_name = mod_match.group(1) if mod_match else ""
+                mod_name = _find_module_at(m.start())
                 
                 fsm = FSM(
                     state_signal=case_var,
                     module=mod_name,
-                    detection_method='regex',
+                    detection_method='regex_case',
                 )
                 
                 for label in case_labels:
@@ -197,12 +198,65 @@ class FSMExtractor:
                         fsm.states.append(FSMState(
                             name=label, value=state_params.get(label, 0)))
                 
-                # Find transitions (state <= NEXT_STATE)
-                for tm in re.finditer(
-                    rf'{case_var}\s*<=\s*(\w+)', case_body):
+                for tm in re.finditer(rf'{case_var}\s*<=\s*(\w+)', case_body):
                     next_state = tm.group(1)
                     fsm.transitions.append(FSMTransition(
                         from_state='?', to_state=next_state))
+                
+                fsm.num_states = len(fsm.states)
+                if fsm.num_states >= 2:
+                    fsms.append(fsm)
+        
+        # METHOD 2: if-else chain FSMs
+        # Pattern: if (state == IDLE) ... else if (state == RUN) ...
+        # Look for variables compared against 3+ known state params
+        for var_match in re.finditer(
+            r'if\s*\(\s*(\w+)\s*==\s*(\w+)\s*\)(.*?)(?=\n\s*(?:end\b|always|assign|$))',
+            content, re.DOTALL
+        ):
+            state_var = var_match.group(1)
+            first_state = var_match.group(2)
+            body = var_match.group(3)
+            
+            # Skip if first state isn't a known parameter
+            if first_state not in state_params:
+                continue
+            
+            # Count how many state params this variable is compared against
+            compared_states = {first_state}
+            for cmp in re.finditer(rf'{re.escape(state_var)}\s*==\s*(\w+)', body):
+                if cmp.group(1) in state_params:
+                    compared_states.add(cmp.group(1))
+            
+            if len(compared_states) >= 3:
+                # This is an if-else chain FSM
+                mod_name = _find_module_at(var_match.start())
+                
+                # Check we haven't already found this FSM from a case statement
+                already_found = any(
+                    f.state_signal == state_var and f.module == mod_name
+                    for f in fsms
+                )
+                if already_found:
+                    continue
+                
+                fsm = FSM(
+                    state_signal=state_var,
+                    module=mod_name,
+                    detection_method='regex_ifelse',
+                )
+                
+                for state_name in compared_states:
+                    fsm.states.append(FSMState(
+                        name=state_name, value=state_params.get(state_name, 0)))
+                
+                # Find transitions
+                full_block = content[var_match.start():var_match.start() + len(body) + 500]
+                for tm in re.finditer(rf'{state_var}\s*<=\s*(\w+)', full_block):
+                    next_state = tm.group(1)
+                    if next_state in state_params:
+                        fsm.transitions.append(FSMTransition(
+                            from_state='?', to_state=next_state))
                 
                 fsm.num_states = len(fsm.states)
                 if fsm.num_states >= 2:

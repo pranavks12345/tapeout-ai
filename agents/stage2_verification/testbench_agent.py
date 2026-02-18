@@ -1,30 +1,43 @@
 """
-Testbench Agent — Production Grade
+═══════════════════════════════════════════════════════════════════════════
+TESTBENCH AGENT — TAPEOUT AI STAGE 2
+═══════════════════════════════════════════════════════════════════════════
 Generate, validate, fix, and improve testbenches using foundation + AI.
 
 Key capabilities:
   - Extract deep design intelligence (ports, FSMs, clocks, always blocks)
   - Generate comprehensive testbenches with FSM state coverage
-  - Validate with iverilog compile + run
-  - AI-powered fix for broken testbenches
+  - Validate with shared.validation compile check
+  - AI-powered fix for broken testbenches with SV sanitization
   - Coverage measurement via simulation agent
   - Iterative improvement loop
+
+Author: TapeOut AI Team
+═══════════════════════════════════════════════════════════════════════════
 """
 
 from typing import Dict, List, Optional, Tuple
 from pathlib import Path
 from dataclasses import dataclass, field
 from enum import Enum
-import subprocess, tempfile, re, os, sys
+import re, os, sys, logging
 
-from dotenv import load_dotenv
-load_dotenv()
+# ── Shared utilities (single source of truth) ──
+from shared.config import (
+    get_ai_client, AI_MODEL,
+    AI_TOKENS_LARGE_CODE, AI_TOKENS_CODE_GEN,
+    extract_verilog_from_response,
+)
+from shared.validation import compile_check, sanitize_to_verilog2001, detect_systemverilog
+from shared.temp_manager import TempFileManager
 
-project_root = Path(__file__).parent.parent.parent
-sys.path.insert(0, str(project_root))
+# ── Foundation ──
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
 from foundation.foundation_orchestrator import build_foundation
 
-from agents.stage2_verification.utils import extract_verilog, get_ai_client, AI_MODEL
+logger = logging.getLogger("tapeout_ai.testbench")
 
 
 class TestbenchQuality(Enum):
@@ -60,13 +73,20 @@ class UltimateTestbenchAgent:
     def __init__(self, verbose=True):
         self.verbose = verbose
         self.client = get_ai_client()
+        self._sim_agent = None  # Lazy-init, reuse across calls
+        self._tmp = TempFileManager("testbench")
+
+    def cleanup(self):
+        self._tmp.cleanup()
 
     # ═══════════════════════════════════════════════════════════════════
     # MAIN ENTRY
     # ═══════════════════════════════════════════════════════════════════
 
     def process(self, design_path: Path, testbench_path: Optional[Path] = None,
-                unified_db=None, target_coverage: float = 0.85) -> TestbenchResult:
+                unified_db=None, target_coverage: float = 0.85,
+                user_context: str = "") -> TestbenchResult:
+        self._user_context = user_context
         if self.verbose:
             print("      🧪 Testbench:", end=" ", flush=True)
         if unified_db is None:
@@ -84,7 +104,8 @@ class UltimateTestbenchAgent:
 
     def _handle_existing(self, design_path, tb_path, unified_db, target):
         tb_code = tb_path.read_text()
-        ok, errors = self._compile_check(design_path, tb_path)
+        design_code = design_path.read_text()
+        ok, errors = self._compile_pair(design_code, tb_code)
 
         # Fix if broken
         if not ok and self.client:
@@ -92,15 +113,15 @@ class UltimateTestbenchAgent:
             fixed = self._ai_fix(tb_code, errors, design_path, unified_db)
             if fixed:
                 tb_code = fixed
-                tb_path = self._save_temp(fixed, design_path.parent, "fixed_tb")
-                ok, errors = self._compile_check(design_path, tb_path)
+                ok, errors = self._compile_pair(design_code, tb_code)
 
         if not ok:
             return TestbenchResult(quality=TestbenchQuality.BROKEN, testbench_code=tb_code,
                                    recommendations=errors[:5])
 
         # Run sim
-        sim_result = self._run_sim(design_path, tb_path, unified_db)
+        tb_tmp = self._save_temp(tb_code, "user_tb")
+        sim_result = self._run_sim(design_path, tb_tmp, unified_db)
         return self._build_result(tb_code, ok, sim_result)
 
     # ═══════════════════════════════════════════════════════════════════
@@ -116,32 +137,40 @@ class UltimateTestbenchAgent:
         if self.client:
             tb_code = self._ai_generate(intel, source, unified_db)
 
-        # Validate AI output
+        # Validate + fix AI output
         if tb_code:
-            tb_path = self._save_temp(tb_code, design_path.parent, "gen_tb")
-            ok, errors = self._compile_check(design_path, tb_path)
+            # Auto-sanitize SV constructs before compiling
+            sv_issues = detect_systemverilog(tb_code)
+            if sv_issues:
+                logger.info(f"AI testbench has SV constructs: {sv_issues[:3]}")
+                tb_code = sanitize_to_verilog2001(tb_code)
+
+            ok, errors = self._compile_pair(source, tb_code)
             if not ok:
                 # Try to fix — up to 2 attempts
                 for attempt in range(2):
                     fixed = self._ai_fix(tb_code, errors, design_path, unified_db)
                     if fixed:
-                        tb_code = fixed
-                        tb_path = self._save_temp(fixed, design_path.parent, "gen_fixed")
-                        ok, errors = self._compile_check(design_path, tb_path)
+                        tb_code = sanitize_to_verilog2001(fixed)
+                        ok, errors = self._compile_pair(source, tb_code)
                         if ok:
                             break
                 if not ok:
+                    logger.info(f"AI testbench failed after fixes: {errors[:2]}")
                     tb_code = None  # Fall through to template
 
         # Fallback to template
         if not tb_code:
+            if self.verbose: print("         (template fallback)", flush=True)
             tb_code = self._template(intel)
-            tb_path = self._save_temp(tb_code, design_path.parent, "gen_tpl")
-            ok, _ = self._compile_check(design_path, tb_path)
+            ok, errors = self._compile_pair(source, tb_code)
             if not ok:
-                return TestbenchResult(quality=TestbenchQuality.BROKEN, testbench_code=tb_code)
+                logger.warning(f"Template TB also failed: {errors[:2]}")
+                return TestbenchResult(quality=TestbenchQuality.BROKEN, testbench_code=tb_code,
+                                       recommendations=errors[:5])
 
         # Run simulation
+        tb_path = self._save_temp(tb_code, "gen_tb")
         sim_result = self._run_sim(design_path, tb_path, unified_db)
         result = self._build_result(tb_code, ok, sim_result)
 
@@ -156,10 +185,8 @@ class UltimateTestbenchAgent:
 
     def _extract_intel(self, unified_db):
         top_name = unified_db.enriched.db.top_module
-        
+
         # CRITICAL: Only use top module's ports, not all modules' ports
-        # get_input_ports() / get_output_ports() return ALL signals from ALL modules
-        # which causes duplicate declarations and wrong port connections
         top_mod = unified_db.get_module(top_name) if top_name else None
         if top_mod and hasattr(top_mod, 'ports') and top_mod.ports:
             inputs = [(p.name, p.width) for p in top_mod.ports.values()
@@ -167,31 +194,18 @@ class UltimateTestbenchAgent:
             outputs = [(p.name, p.width) for p in top_mod.ports.values()
                        if p.port_direction == 'output']
         else:
-            # Fallback: filter get_all_signals to top module only
+            # Fallback: filter to top module only
             inputs = [(p.name, p.width) for p in unified_db.get_input_ports()
                       if p.module == top_name]
             outputs = [(p.name, p.width) for p in unified_db.get_output_ports()
                        if p.module == top_name]
-            # If still empty (top_name detection failed), use all
+            # If still empty, use all + deduplicate
             if not inputs and not outputs:
-                inputs = [(p.name, p.width) for p in unified_db.get_input_ports()]
-                outputs = [(p.name, p.width) for p in unified_db.get_output_ports()]
-                # Deduplicate by name
-                seen = set()
-                deduped = []
-                for n, w in inputs:
-                    if n not in seen:
-                        seen.add(n)
-                        deduped.append((n, w))
-                inputs = deduped
-                seen = set()
-                deduped = []
-                for n, w in outputs:
-                    if n not in seen:
-                        seen.add(n)
-                        deduped.append((n, w))
-                outputs = deduped
-        
+                inputs = list(dict.fromkeys(
+                    (p.name, p.width) for p in unified_db.get_input_ports()))
+                outputs = list(dict.fromkeys(
+                    (p.name, p.width) for p in unified_db.get_output_ports()))
+
         clocks = list(unified_db.get_clock_domains())
 
         # Identify clock and reset from inputs
@@ -219,7 +233,7 @@ class UltimateTestbenchAgent:
             fsm_info.append({'var': var, 'states': states, 'transitions': transitions,
                              'encoding': f.encoding, 'num_states': f.num_states})
 
-        # Always block info for understanding logic
+        # Always block info
         always_info = []
         raw_db = unified_db.enriched.db
         for mname, mod in raw_db.modules.items():
@@ -313,32 +327,43 @@ MANDATORY REQUIREMENTS:
 13. All wire/reg declarations before any procedural code
 14. Instantiate DUT as: {intel['module_name']} dut(...)
 
-CRITICAL — DO NOT USE THESE (they cause compile errors):
-- NO 'logic' keyword (use 'reg' or 'wire' instead)
+ABSOLUTE BANNED SYNTAX (causes iverilog -g2005 compile errors):
+- NO 'logic' keyword (use 'reg' or 'wire')
 - NO 'always_ff' or 'always_comb' (use 'always @(posedge clk)' or 'always @(*)')
-- NO 'bit' type
+- NO 'bit' type (use 'reg')
 - NO '++' or '--' operators (use 'x = x + 1')
 - NO 'string' type
 - NO 'interface' or 'modport'
 - NO 'unique case' or 'priority case' (use plain 'case')
-- NO 'assert' or 'assume' statements
-- NO 'foreach' loops (use 'for' with integer)
+- NO 'assert' or 'assume' or 'property'
+- NO 'foreach' loops (use 'for' with integer variable)
 - NO 'automatic' keyword in tasks
+- NO 'void' functions
+- NO 'return' in tasks
+- NO shortint, longint, byte
+- NO typedef, struct, union, enum
+- NO 'inside' operator
 
 Output ONLY the testbench code. No explanation. Start with `timescale.
 ```verilog"""
 
+        # Inject user constraints if provided
+        if hasattr(self, '_user_context') and self._user_context:
+            prompt += f"\n\nUSER REQUIREMENTS (prioritize these):\n{self._user_context}\n"
+
         try:
             resp = self.client.messages.create(
-                model=AI_MODEL, max_tokens=12000, temperature=0.15,
+                model=AI_MODEL, max_tokens=AI_TOKENS_LARGE_CODE, temperature=0.15,
                 messages=[{"role": "user", "content": prompt}])
-            return self._extract_code(resp.content[0].text)
+            code = extract_verilog_from_response(resp.content[0].text)
+            return sanitize_to_verilog2001(code)
         except Exception as e:
-            if self.verbose: print(f"         AI gen failed: {e}")
+            logger.warning(f"AI testbench generation failed: {e}")
             return None
 
     def _ai_fix(self, tb_code, errors, design_path, unified_db):
-        if not self.client: return None
+        if not self.client:
+            return None
         intel = self._extract_intel(unified_db)
         prompt = (
             f"Fix this Verilog testbench. It must compile with iverilog -g2005.\n\n"
@@ -347,14 +372,19 @@ Output ONLY the testbench code. No explanation. Start with `timescale.
             f"INPUTS: {intel['inputs']}\n"
             f"OUTPUTS: {intel['outputs']}\n\n"
             f"BROKEN TESTBENCH:\n```verilog\n{tb_code[:4000]}\n```\n\n"
+            f"CRITICAL: Use ONLY Verilog-2001 syntax. NO 'logic', NO 'always_ff', "
+            f"NO 'assert', NO '++', NO typedef/struct/enum.\n\n"
             f"Fix ALL errors. Keep all test logic. Output ONLY fixed code.\n```verilog"
         )
         try:
             resp = self.client.messages.create(
-                model=AI_MODEL, max_tokens=8000, temperature=0.1,
+                model=AI_MODEL, max_tokens=AI_TOKENS_LARGE_CODE, temperature=0.1,
                 messages=[{"role": "user", "content": prompt}])
-            return self._extract_code(resp.content[0].text)
-        except: return None
+            code = extract_verilog_from_response(resp.content[0].text)
+            return sanitize_to_verilog2001(code)
+        except Exception as e:
+            logger.warning(f"AI testbench fix failed: {e}")
+            return None
 
     # ═══════════════════════════════════════════════════════════════════
     # TEMPLATE GENERATION (deterministic fallback)
@@ -377,8 +407,14 @@ Output ONLY the testbench code. No explanation. Start with `timescale.
             decls.append(f"    wire {dtype}{name};")
             conns.append(f".{name}({name})")
 
-        rst_assert = f"        {rst} = {'0' if active_low else '1'};" if rst else ""
-        rst_deassert = f"        {rst} = {'1' if active_low else '0'};" if rst else ""
+        # Handle missing reset gracefully
+        if rst:
+            rst_assert = f"        {rst} = {'0' if active_low else '1'};"
+            rst_deassert = f"        {rst} = {'1' if active_low else '0'};"
+        else:
+            rst_assert = "        // No reset signal detected"
+            rst_deassert = "        // No reset signal detected"
+
         inits = "\n".join(f"        {n} = 0;" for n, _ in intel['inputs'] if n != clk)
 
         # Build test sequences
@@ -387,7 +423,6 @@ Output ONLY the testbench code. No explanation. Start with `timescale.
         # --- Reset verification ---
         tests.append("        // === Reset verification ===")
         tests.append("        test_count = test_count + 1;")
-        # Check all outputs are zero/default after reset
         for oname, ow in intel['outputs']:
             tests.append(f"        if ({oname} === 0) pass_count = pass_count + 1;")
             tests.append(f"        else begin fail_count = fail_count + 1; "
@@ -414,30 +449,26 @@ Output ONLY the testbench code. No explanation. Start with `timescale.
                 num_states = fi['num_states']
 
                 tests.append(f"")
-                tests.append(f"        // === FSM \'{var}\': {num_states} states, "
+                tests.append(f"        // === FSM '{var}': {num_states} states, "
                              f"{len(transitions)} transitions ===")
 
                 trigger_inputs = [n for n, w in intel['data_inputs'] if w == 1]
                 data_inputs_wide = [(n, w) for n, w in intel['data_inputs'] if w > 1]
 
-                # Full FSM traversal: assert triggers + data, hold stable, let FSM walk
+                # Full FSM traversal patterns
                 for cycle in range(4):
                     tests.append(f"        // --- FSM traversal {cycle+1} ---")
-                    # Set up data BEFORE triggering
                     for dn, dw in data_inputs_wide:
                         val = (cycle * 37 + 13) % ((1 << dw) - 1) + 1
                         tests.append(f"        {dn} = {val};")
-                    # Assert all triggers
                     for ti in trigger_inputs:
                         tests.append(f"        {ti} = 1;")
-                    # Hold stable for enough cycles to traverse all states
                     tests.append(f"        repeat({num_states + 3}) #10;")
-                    # Deassert triggers, let FSM return to idle
                     for ti in trigger_inputs:
                         tests.append(f"        {ti} = 0;")
                     tests.append(f"        repeat({num_states + 2}) #10;")
 
-                # Repeated operations to increment counters (hits error states)
+                # Repeated operations for counter overflow / error states
                 if data_inputs_wide:
                     tests.append(f"        // --- Repeated ops for counter overflow / error states ---")
                     for rep in range(15):
@@ -472,11 +503,21 @@ Output ONLY the testbench code. No explanation. Start with `timescale.
                     tests.append(f"        {ti} = 0;")
                 tests.append(f"        repeat(10) #10;")
 
+                # Alternating patterns for better transition coverage
+                tests.append(f"        // --- Alternating patterns ---")
+                for rep in range(8):
+                    for dn, dw in data_inputs_wide:
+                        val = ((1 << dw) - 1) if rep % 2 == 0 else 0
+                        tests.append(f"        {dn} = {val};")
+                    for ti in trigger_inputs:
+                        tests.append(f"        {ti} = {1 if rep % 2 == 0 else 0};")
+                    tests.append(f"        repeat({num_states + 1}) #10;")
+
         else:
-            # No FSM — just exercise all data inputs with multiple patterns
+            # No FSM — exercise all data inputs with multiple patterns
             tests.append("")
             tests.append("        // === Combinational/sequential test patterns ===")
-            for cycle in range(5):
+            for cycle in range(8):
                 for name, w in intel['data_inputs']:
                     max_val = (1 << w) - 1
                     val = (cycle * 51 + 7) % (max_val + 1)
@@ -526,9 +567,10 @@ endmodule
     # ═══════════════════════════════════════════════════════════════════
 
     def _run_sim(self, design_path, tb_path, unified_db):
-        from agents.stage2_verification.simulation_agent import UltimateSimulationAgent
-        sim = UltimateSimulationAgent(verbose=False)
-        return sim.run(design_path, tb_path, unified_db=unified_db, timeout=30)
+        if self._sim_agent is None:
+            from agents.stage2_verification.simulation_agent import UltimateSimulationAgent
+            self._sim_agent = UltimateSimulationAgent(verbose=False)
+        return self._sim_agent.run(design_path, tb_path, unified_db=unified_db, timeout=30)
 
     def _build_result(self, tb_code, compiles, sim_result):
         cov = sim_result.coverage if sim_result else None
@@ -551,32 +593,13 @@ endmodule
     # UTILITIES
     # ═══════════════════════════════════════════════════════════════════
 
-    def _compile_check(self, design, tb):
-        try:
-            r = subprocess.run(["iverilog", "-g2005", "-o", "/dev/null",
-                                str(design), str(tb)],
-                               capture_output=True, text=True, timeout=15)
-            if r.returncode == 0: return True, []
-            errs = [l.strip() for l in r.stderr.split('\n')
-                    if l.strip() and ('error' in l.lower() or 'syntax' in l.lower())]
-            return False, errs if errs else [r.stderr[:300]]
-        except Exception as e:
-            return False, [str(e)]
+    def _compile_pair(self, design_code: str, tb_code: str) -> Tuple[bool, List[str]]:
+        """Compile design + testbench using shared.validation."""
+        combined = design_code + "\n\n" + tb_code
+        return compile_check(combined)
 
-    def _save_temp(self, code, parent, prefix):
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.v', prefix=prefix+'_',
-                                          dir=tempfile.gettempdir(), delete=False) as f:
-            f.write(code)
-            return Path(f.name)
-
-    def _extract_code(self, text):
-        blocks = re.findall(r'```(?:verilog|systemverilog|v)?\s*\n(.*?)\n\s*```', text, re.DOTALL)
-        for b in blocks:
-            if 'module' in b: return b.strip()
-        m = re.search(r'(`timescale.*?endmodule)', text, re.DOTALL)
-        if m: return m.group(1).strip()
-        m = re.search(r'(module\s+\w+[\s\S]*?endmodule)', text)
-        return m.group(1).strip() if m else text.strip()
+    def _save_temp(self, code, prefix) -> Path:
+        return self._tmp.create_file(code, suffix='.v', prefix=prefix + '_')
 
     def _assess(self, cov):
         if not cov: return TestbenchQuality.BROKEN
