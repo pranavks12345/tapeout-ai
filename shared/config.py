@@ -21,6 +21,13 @@ import re
 import json
 import logging
 
+# Ensure .env is loaded before any API key lookup
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 logger = logging.getLogger("synthara.config")
 
 # ═══════════════════════════════════════════════════════════════════════════════

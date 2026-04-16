@@ -133,6 +133,43 @@ def _stv(sig) -> str:
     return st.value if hasattr(st, 'value') else str(st)
 
 
+def _split_modules(code: str) -> list:
+    """
+    Split Verilog source into individual modules.
+    Handles real-world Verilog with multi-line parameter blocks,
+    nested parentheses, and complex port declarations.
+
+    Returns list of (module_code, module_name, start_idx, end_idx)
+    where code[start_idx:end_idx] == module_code exactly.
+    """
+    modules = []
+    lines = code.split('\n')
+    current_start_line = -1
+    current_name = ""
+    # Precompute cumulative line offsets for O(1) index lookup
+    offsets = [0]
+    for line in lines:
+        offsets.append(offsets[-1] + len(line) + 1)  # +1 for '\n'
+
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        m = re.match(r'module\s+(\w+)', stripped)
+        if m and current_start_line == -1:
+            current_start_line = i
+            current_name = m.group(1)
+        elif stripped == 'endmodule' and current_start_line >= 0:
+            start_idx = offsets[current_start_line]
+            end_idx = offsets[i + 1]
+            # Use the original code slice so splice is byte-exact:
+            # code[:start] + mod_code + code[end:] == code
+            mod_code = code[start_idx:end_idx]
+            modules.append((mod_code, current_name, start_idx, end_idx))
+            current_start_line = -1
+            current_name = ""
+
+    return modules
+
+
 def find_clock_gating(db, pb: PowerBreakdown) -> List[Opportunity]:
     opps = []
     for sig in db.get_all_signals():
@@ -252,34 +289,74 @@ class PowerOptimizer:
         compile_ok = False
 
         if self.ai and opps:
-            ai_code = self._ai_optimize(code, opps[:5])
-            if ai_code and ai_code != code and 'module' in ai_code:
-                ai_code = sanitize_to_verilog2001(ai_code)
-                ok, errors = compile_check(ai_code)
-                if ok:
-                    optimized_code = ai_code
-                    compile_ok = True
-                    with tempfile.NamedTemporaryFile(suffix='.v', mode='w', delete=False) as f:
-                        f.write(ai_code); opt_path = Path(f.name)
-                    try:
-                        synth_after = run_synthesis(opt_path)
-                    finally:
-                        opt_path.unlink(missing_ok=True)
-                    for o in opps[:5]:
-                        applied.append({'technique': o.technique, 'target': o.target, 'savings_mw': o.savings_mw})
+            # Apply optimizations one at a time on targeted code regions.
+            # Each optimization modifies only the relevant always block or
+            # signal declaration — never rewrites the entire file.
+            current_code = code
+            for opp in opps[:5]:
+                ai_code = self._ai_optimize_targeted(current_code, opp)
+                if ai_code and ai_code != current_code and 'module' in ai_code:
+                    ai_code = sanitize_to_verilog2001(ai_code)
+                    ok, errors = compile_check(ai_code)
+                    if ok:
+                        current_code = ai_code
+                        applied.append({
+                            'technique': opp.technique,
+                            'target': opp.target,
+                            'savings_mw': opp.savings_mw,
+                        })
+                        if self.verbose:
+                            print(f"      ⚡ Applied: {opp.technique} on '{opp.target}'")
+                    else:
+                        if self.verbose:
+                            logger.debug(f"Power opt '{opp.technique}' on '{opp.target}' "
+                                         f"failed compile: {errors[:1]}")
 
-        total_savings = sum(o.savings_mw for o in opps[:5]) if applied else 0
-        max_savings = original.total_mw * 0.40
-        total_savings = min(total_savings, max_savings)
+            if applied:
+                optimized_code = current_code
+                compile_ok = True
+                with tempfile.NamedTemporaryFile(suffix='.v', mode='w', delete=False) as f:
+                    f.write(current_code)
+                    opt_path = Path(f.name)
+                try:
+                    synth_after = run_synthesis(opt_path)
+                finally:
+                    opt_path.unlink(missing_ok=True)
 
-        opt_power = PowerBreakdown(
-            total_mw=max(0.0001, original.total_mw - total_savings) if original.total_mw > 0 else 0.0,
-            dynamic_mw=max(0.0, original.dynamic_mw - total_savings * 0.7),
-            leakage_mw=max(0.0, original.leakage_mw - total_savings * 0.3),
-            clock_tree_mw=original.clock_tree_mw * (0.7 if any(a['technique'] == 'clock_gating' for a in applied) else 1.0),
-            combinational_mw=original.combinational_mw * (0.85 if any(a['technique'] == 'operand_isolation' for a in applied) else 1.0),
-            sequential_mw=original.sequential_mw * (0.75 if any(a['technique'] == 'clock_gating' for a in applied) else 1.0),
-            frequency_mhz=frequency_mhz, tech_node=original.tech_node, top_signals=original.top_signals)
+        # Re-analyze actual optimized code through the same analysis pipeline
+        # instead of fabricating numbers from hardcoded ratios
+        if applied and synth_after and synth_after.success:
+            # Real measurement: analyze the actual optimized netlist
+            opt_power = self.analyzer.analyze(unified_db, synth_after, frequency_mhz)
+        elif applied:
+            # Synth failed on optimized code but compile passed —
+            # re-run synthesis on the optimized code to get real numbers
+            with tempfile.NamedTemporaryFile(suffix='.v', mode='w', delete=False) as f:
+                f.write(optimized_code)
+                retry_path = Path(f.name)
+            try:
+                retry_synth = run_synthesis(retry_path)
+                if retry_synth.success:
+                    synth_after = retry_synth
+                    opt_power = self.analyzer.analyze(unified_db, retry_synth, frequency_mhz)
+                else:
+                    # Cannot measure — use original (no claimed savings)
+                    opt_power = PowerBreakdown(
+                        total_mw=original.total_mw, dynamic_mw=original.dynamic_mw,
+                        leakage_mw=original.leakage_mw, clock_tree_mw=original.clock_tree_mw,
+                        combinational_mw=original.combinational_mw, sequential_mw=original.sequential_mw,
+                        frequency_mhz=frequency_mhz, tech_node=original.tech_node,
+                        top_signals=original.top_signals)
+            finally:
+                retry_path.unlink(missing_ok=True)
+        else:
+            # No optimizations applied — power unchanged
+            opt_power = PowerBreakdown(
+                total_mw=original.total_mw, dynamic_mw=original.dynamic_mw,
+                leakage_mw=original.leakage_mw, clock_tree_mw=original.clock_tree_mw,
+                combinational_mw=original.combinational_mw, sequential_mw=original.sequential_mw,
+                frequency_mhz=frequency_mhz, tech_node=original.tech_node,
+                top_signals=original.top_signals)
 
         reduction = original.total_mw - opt_power.total_mw
         pct = (reduction / original.total_mw * 100) if original.total_mw > 0 else 0
@@ -295,41 +372,131 @@ class PowerOptimizer:
             opportunities=opps, applied=applied,
             synth_before=synth, synth_after=synth_after, compile_ok=compile_ok)
 
-    def _ai_optimize(self, code: str, opps: List[Opportunity]) -> Optional[str]:
-        if not self.ai: return None
-        opp_desc = "\n".join(f"  {i+1}. {o.technique}: {o.description}" for i, o in enumerate(opps))
+    def _extract_module_containing_signal(self, code: str, signal_name: str) -> tuple:
+        """
+        Extract the single module that contains the target signal.
+        Uses module/endmodule markers (not regex on port lists) to handle
+        real-world Verilog with multi-line parameter blocks.
+        Returns (module_code, module_name, start_idx, end_idx) or (None,...) if not found.
+        """
+        modules = _split_modules(code)
+
+        # First pass: match by signal declaration or assignment
+        sig_pattern = re.compile(
+            r'(?:input|output|inout|wire|reg|localparam|parameter)\s+.*?\b'
+            + re.escape(signal_name) + r'\b'
+            r'|\b' + re.escape(signal_name) + r'\s*<=\s*'
+            r'|\b' + re.escape(signal_name) + r'\s*=\s*',
+        )
+        for mod_code, mod_name, start, end in modules:
+            if sig_pattern.search(mod_code):
+                return mod_code, mod_name, start, end
+
+        # Second pass: any word-boundary match in module body
+        word_pattern = re.compile(r'\b' + re.escape(signal_name) + r'\b')
+        for mod_code, mod_name, start, end in modules:
+            if word_pattern.search(mod_code):
+                return mod_code, mod_name, start, end
+
+        return None, None, -1, -1
+
+    def _ai_optimize_targeted(self, code: str, opp: Opportunity) -> Optional[str]:
+        """
+        Apply a SINGLE optimization to a SINGLE module.
+
+        Instead of sending the entire multi-module file to Claude,
+        extract just the module containing the target signal, send
+        that module with the specific optimization instruction, and
+        splice the result back into the full file.
+        """
+        if not self.ai:
+            return None
+
+        # Extract the module containing the target signal
+        module_code, module_name, start, end = self._extract_module_containing_signal(
+            code, opp.target)
+
+        if module_code is None:
+            logger.debug(f"Could not find module containing '{opp.target}'")
+            return None
+
+        # Query KG for similar successful optimizations
+        kg_context = self._get_kg_context(opp)
+
         prompt = f"""You are an expert RTL power optimization engineer.
-Apply these optimizations to the Verilog code below:
+Apply exactly ONE optimization to this Verilog module:
 
-OPTIMIZATIONS:
-{opp_desc}
-
-ORIGINAL VERILOG:
+OPTIMIZATION: {opp.technique} — {opp.description}
+REASONING: {opp.reasoning}
+TARGET SIGNAL: {opp.target}
+{kg_context}
+MODULE TO OPTIMIZE:
 ```verilog
-{code}
+{module_code}
 ```
 
 RULES:
-1. Output ONLY the complete optimized Verilog module(s). No explanations.
-2. Maintain functional equivalence — same inputs/outputs/behavior.
-3. Add comments like "// POWER OPT: clock gating" where changes are made.
-4. For clock gating: add gated clock with ICG pattern (latch + AND).
-5. For operand isolation: AND-gate datapath inputs with enable.
-6. For FSM re-encoding: change localparam encoding to Gray code.
-7. Must be syntactically valid Verilog-2001. Do NOT change module interface (ports).
+1. Output ONLY the complete optimized module (from 'module' to 'endmodule'). No explanations.
+2. Apply ONLY the single optimization described above. Do not change anything else.
+3. Preserve the EXACT module name and port list — do NOT add, remove, or rename ports.
+4. Maintain functional equivalence — same behavior for all inputs.
+5. Add a comment like "// POWER OPT: {opp.technique}" at each changed line.
+6. Must be syntactically valid Verilog-2001.
+7. Do NOT use SystemVerilog constructs (no logic, always_ff, always_comb, ++, enum, etc).
 
-BANNED SYNTAX (Verilog-2001 ONLY):
-- No logic/bit/byte/shortint/longint (use wire/reg/integer)
-- No always_ff/always_comb (use always @(posedge clk) / always @(*))
-- No ++/-- operators, No typedef/enum/struct/union/interface
-- No unique case/priority case, No assert/assume/cover
+Output the optimized module:"""
 
-Output the complete optimized Verilog:"""
         try:
-            resp = self.ai.messages.create(model=AI_MODEL, max_tokens=AI_TOKENS_CODE_GEN,
-                messages=[{"role": "user", "content": prompt}])
-            v = extract_verilog_from_response(resp.content[0].text)
-            return v if v and 'module' in v else None
+            resp = self.ai.messages.create(
+                model=AI_MODEL,
+                max_tokens=AI_TOKENS_CODE_GEN,
+                messages=[{"role": "user", "content": prompt}],
+            )
+            optimized_module = extract_verilog_from_response(resp.content[0].text)
+
+            if not optimized_module or 'module' not in optimized_module:
+                return None
+
+            optimized_module = sanitize_to_verilog2001(optimized_module)
+
+            # Verify the module name wasn't changed
+            m = re.search(r'module\s+(\w+)', optimized_module)
+            if not m or m.group(1) != module_name:
+                logger.debug(f"Module name changed from '{module_name}' to "
+                             f"'{m.group(1) if m else '?'}' — rejecting")
+                return None
+
+            # Splice the optimized module back into the full file.
+            # Ensure the optimized module ends with a newline so the
+            # next module (or EOF) starts on a fresh line.
+            if not optimized_module.endswith('\n'):
+                optimized_module += '\n'
+            result = code[:start] + optimized_module + code[end:]
+            return result
+
         except Exception as e:
-            logger.debug(f"Power AI optimization failed: {e}")
+            logger.debug(f"Power AI optimization failed for {opp.target}: {e}")
             return None
+
+    def _get_kg_context(self, opp: Opportunity) -> str:
+        """Retrieve relevant KG examples for this optimization type."""
+        try:
+            from utils.neo4j_client import Neo4jKnowledgeGraph
+            kg = Neo4jKnowledgeGraph()
+            results = kg.find_similar_errors(
+                f"{opp.technique} {opp.description}", limit=2)
+            kg.close()
+
+            if results:
+                lines = ["REFERENCE EXAMPLES FROM KNOWLEDGE GRAPH:"]
+                for r in results[:2]:
+                    before = r.get('fix_before', '')
+                    after = r.get('fix_after', '')
+                    if before and after and len(before) > 20:
+                        lines.append(f"  Example ({r.get('error_type', '?')}):")
+                        lines.append(f"    Before: {before[:150]}")
+                        lines.append(f"    After:  {after[:150]}")
+                return "\n".join(lines) + "\n"
+        except Exception:
+            pass
+        return ""

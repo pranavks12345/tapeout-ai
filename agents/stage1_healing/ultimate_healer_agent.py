@@ -35,6 +35,7 @@ from shared.config import (
 from shared.validation import (
     validate_modified_verilog,
 )
+from kg.auto_updater import record_successful_fix
 
 # ── Foundation ──
 import sys
@@ -271,6 +272,23 @@ class UltimateHealerAgent:
                     if val_result.warnings:
                         for w in val_result.warnings[:2]:
                             print(f"           ⚠ {w}")
+
+                # ── Auto-update KG with successful fix ──
+                err_type = errors[0].get("error_type", "UNKNOWN") if errors else "UNKNOWN"
+                err_msg = errors[0].get("message", "") if errors else ""
+                record_successful_fix(
+                    original_code=original_code,
+                    fixed_code=attempt.generated_code,
+                    error_type=err_type,
+                    error_message=err_msg,
+                    fix_strategy=strategy.value,
+                    tool=errors[0].get("tool", "iverilog") if errors else "iverilog",
+                    confidence=attempt.confidence,
+                    stage="stage1",
+                    iteration=len(attempts),
+                    reasoning=attempt.reasoning,
+                )
+
                 return HealingResult(
                     success=True,
                     iterations_used=len(attempts),

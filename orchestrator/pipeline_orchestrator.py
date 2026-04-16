@@ -407,6 +407,12 @@ class PipelineOrchestrator:
             logger.error(f"Pipeline error: {tb}")
         
         finally:
+            # Flush KG auto-updater
+            try:
+                from kg.auto_updater import shutdown_auto_updater
+                shutdown_auto_updater()
+            except Exception:
+                pass
             # Clean up work dir
             shutil.rmtree(work_dir, ignore_errors=True)
         

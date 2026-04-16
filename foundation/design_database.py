@@ -1142,9 +1142,12 @@ class DesignDatabase:
                 
                 # Continuous assigns: assign lhs = rhs;
                 for ca_m in re.finditer(r'assign\s+(\w+(?:\[.*?\])?)\s*=\s*([^;]+);', body):
+                    rhs_text = ca_m.group(2).strip()
+                    rhs_sigs = [s.strip() for s in re.findall(r'\b([a-zA-Z_]\w*)\b', rhs_text)
+                                if s not in ('b0', 'b1', 'h0', 'h1')]
                     mod.continuous_assigns.append(
-                        ContinuousAssign(lhs=ca_m.group(1).strip(), 
-                                        rhs=ca_m.group(2).strip()))
+                        ContinuousAssign(lhs=ca_m.group(1).strip(),
+                                        rhs_signals=rhs_sigs))
                 
                 # Module instances: module_type [#(...)] instance_name (...);
                 for inst_m in re.finditer(
@@ -1159,7 +1162,7 @@ class DesignDatabase:
                                      'function', 'task', 'generate', 'for'):
                         continue
                     mi = ModuleInstance(
-                        name=inst_name, module_name=inst_type, module=mod_name)
+                        name=inst_name, module_type=inst_type)
                     mod.instances.append(mi)
                     # Build hierarchy
                     if mod_name not in self.module_hierarchy:

@@ -1,10 +1,16 @@
 """
 Stage 3 Orchestrator — Synthara. Perfected.
 Runs power + area optimization with real tech library,
-Yosys synthesis validation, and before/after metrics.
+Yosys synthesis validation, formal equivalence checking, and before/after metrics.
+
+FEC Integration:
+  After each optimization pass (power, area) and at final validation,
+  formal equivalence checking (FEC) is run as a HARD GATE to prove that
+  the optimization preserved functional behavior. If FEC fails, the
+  optimization is reverted.
 """
 
-from typing import Optional, List
+from typing import Optional, List, Any
 from pathlib import Path
 from dataclasses import dataclass, field
 import sys, time, shutil, tempfile, logging
@@ -14,6 +20,10 @@ if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
 from shared.validation import compile_check
+from shared.formal_equivalence import (
+    formal_equivalence_check, assert_equivalent,
+    FECResult, FECStatus, yosys_available,
+)
 
 from agents.stage3_optimization.tech_library import TechNode
 from agents.stage3_optimization.synthesis import run_synthesis, SynthResult
@@ -38,6 +48,11 @@ class Stage3Result:
     # Multi-file support
     project_files: dict = field(default_factory=dict)
     top_module_name: str = ""
+    # Formal Equivalence Checking
+    fec_result: Optional[Any] = None       # FECResult from formal_equivalence
+    fec_passed: bool = False               # Hard gate: did FEC prove equivalence?
+    fec_power_result: Optional[Any] = None # FEC after power optimization
+    fec_area_result: Optional[Any] = None  # FEC after area optimization
 
     @property
     def summary(self) -> str:
@@ -58,6 +73,8 @@ class Stage3Result:
                 parts.append(f"Area: {self.area.original_area.total_gates} gates")
         if self.synth_before:
             parts.append(f"Synth: {self.synth_before.total_cells} cells")
+        if self.fec_result:
+            parts.append(f"FEC: {'PASS' if self.fec_passed else 'FAIL'}")
         return " | ".join(parts) if parts else "No results"
 
 
@@ -135,20 +152,43 @@ class Stage3Orchestrator:
             current_path = design_path
 
         # ── Power Optimization ──────────────────────────────────────────
+        pre_power_code = current_code
         if optimize_power:
             try:
                 result.power = self.power_opt.optimize(
                     current_path, unified_db=unified_db,
                     frequency_mhz=frequency_mhz)
                 if result.power.compile_ok and result.power.optimized_code != current_code:
-                    current_code = result.power.optimized_code
-                    current_path = self._write_temp(current_code)
+                    # ── FEC HARD GATE: verify power optimization preserved behavior ──
+                    fec = self._run_fec(
+                        result.original_code, result.power.optimized_code,
+                        "power_optimization")
+                    result.fec_power_result = fec
+                    if fec and fec.status == FECStatus.EQUIVALENT:
+                        current_code = result.power.optimized_code
+                        current_path = self._write_temp(current_code)
+                        if self.verbose:
+                            print(f"      FEC: power optimization verified equivalent")
+                    elif fec and fec.status != FECStatus.EQUIVALENT:
+                        # HARD GATE FAIL: revert power optimization
+                        if self.verbose:
+                            print(f"      FEC FAIL: power optimization changed behavior — reverting")
+                            print(f"           {fec.message}")
+                        result.errors.append(f"Power FEC: {fec.summary}")
+                        result.power.applied = False
+                    else:
+                        # FEC unavailable (no Yosys) — HARD GATE: reject unverified optimization
+                        if self.verbose:
+                            print(f"      FEC UNAVAILABLE: cannot verify power optimization — reverting")
+                        result.errors.append("Power FEC: Yosys not available, optimization rejected")
+                        result.power.applied = False
             except Exception as e:
                 result.errors.append(f"Power: {e}")
                 if self.verbose:
                     print(f"      ⚠️ Power error: {e}")
 
         # ── Area Optimization ───────────────────────────────────────────
+        pre_area_code = current_code
         if optimize_area:
             try:
                 synth_input_area = (run_synthesis(current_path)
@@ -157,8 +197,33 @@ class Stage3Orchestrator:
                 result.area = self.area_opt.optimize(
                     current_path, unified_db=unified_db, synth=synth_input_area)
                 if result.area.compile_ok and result.area.optimized_code != current_code:
-                    current_code = result.area.optimized_code
-                    current_path = self._write_temp(current_code)
+                    # ── FEC HARD GATE: verify area optimization preserved behavior ──
+                    fec = self._run_fec(
+                        result.original_code, result.area.optimized_code,
+                        "area_optimization")
+                    result.fec_area_result = fec
+                    if fec and fec.status == FECStatus.EQUIVALENT:
+                        current_code = result.area.optimized_code
+                        current_path = self._write_temp(current_code)
+                        if self.verbose:
+                            print(f"      FEC: area optimization verified equivalent")
+                    elif fec and fec.status != FECStatus.EQUIVALENT:
+                        # HARD GATE FAIL: revert area optimization
+                        if self.verbose:
+                            print(f"      FEC FAIL: area optimization changed behavior — reverting")
+                            print(f"           {fec.message}")
+                        result.errors.append(f"Area FEC: {fec.summary}")
+                        result.area.applied = False
+                        current_code = pre_area_code
+                        current_path = self._write_temp(current_code)
+                    else:
+                        # FEC unavailable (no Yosys) — HARD GATE: reject unverified optimization
+                        if self.verbose:
+                            print(f"      FEC UNAVAILABLE: cannot verify area optimization — reverting")
+                        result.errors.append("Area FEC: Yosys not available, optimization rejected")
+                        result.area.applied = False
+                        current_code = pre_area_code
+                        current_path = self._write_temp(current_code)
             except Exception as e:
                 result.errors.append(f"Area: {e}")
                 if self.verbose:
@@ -190,6 +255,33 @@ class Stage3Orchestrator:
 
         if ok and current_code != result.original_code:
             result.synth_after = run_synthesis(final_path)
+
+            # ── FINAL FEC HARD GATE ─────────────────────────────────────
+            # Prove the complete optimized design is equivalent to original
+            if self.verbose:
+                print("   FEC: running final formal equivalence check...",
+                      end=" ", flush=True)
+            fec = self._run_fec(
+                result.original_code, current_code, "stage3_final")
+            result.fec_result = fec
+            if fec and fec.status == FECStatus.EQUIVALENT:
+                result.fec_passed = True
+                if self.verbose:
+                    print(f"PASS ({fec.runtime_seconds:.1f}s)")
+            elif fec and fec.status != FECStatus.EQUIVALENT:
+                result.fec_passed = False
+                result.optimized_code = result.original_code
+                result.compile_ok = False
+                if self.verbose:
+                    print(f"FAIL — reverting to original")
+                    print(f"      {fec.message}")
+                result.errors.append(f"Final FEC: {fec.summary}")
+            else:
+                # FEC unavailable (no Yosys)
+                result.fec_passed = False
+                if self.verbose:
+                    print("SKIPPED (Yosys not available)")
+
         elif not ok:
             result.optimized_code = result.original_code
             result.compile_ok = False
@@ -235,6 +327,30 @@ class Stage3Orchestrator:
             print()
 
         return result
+
+    def _run_fec(
+        self, gold_code: str, gate_code: str, context: str,
+    ) -> Optional[FECResult]:
+        """
+        Run formal equivalence check between gold and gate designs.
+        Returns FECResult, or None if Yosys is not available.
+        """
+        if not yosys_available():
+            logger.warning("FEC skipped: Yosys not installed")
+            return None
+        try:
+            return assert_equivalent(
+                gold_code=gold_code,
+                gate_code=gate_code,
+                context=context,
+                timeout_seconds=120,
+            )
+        except Exception as e:
+            logger.error(f"FEC error ({context}): {e}")
+            return FECResult(
+                status=FECStatus.ERROR,
+                message=str(e),
+            )
 
     def _write_temp(self, code: str) -> Path:
         if hasattr(self, '_work_dir') and self._work_dir and hasattr(self, '_top_name'):

@@ -239,50 +239,63 @@ class AreaOptimizer:
         real_opps = [o for o in opps if o.reduction_gates > 0]
 
         if self.ai and real_opps:
-            opt = self._ai_optimize(code, real_opps[:4], unified_db)
-            if opt and opt != code:
-                opt = sanitize_to_verilog2001(opt)
-                ok, errors = compile_check(opt)
-                if ok:
-                    if self._validate_equivalence(code, opt):
-                        optimized_code = opt
-                        with tempfile.NamedTemporaryFile(suffix='.v', mode='w', delete=False) as f:
-                            f.write(opt); opt_path = Path(f.name)
-                        try:
-                            synth_after = run_synthesis(opt_path)
-                        finally:
-                            opt_path.unlink(missing_ok=True)
-                        for o in real_opps[:4]:
-                            applied.append({'technique': o.technique, 'target': o.target, 'reduction_gates': o.reduction_gates})
-                    elif self.verbose:
-                        print("      📐 Area: AI output failed equivalence check, reverting")
+            # Apply optimizations one at a time on targeted code regions.
+            current_code = code
+            for opp in real_opps[:4]:
+                opt = self._ai_optimize_targeted(current_code, opp)
+                if opt and opt != current_code:
+                    opt = sanitize_to_verilog2001(opt)
+                    ok, errors = compile_check(opt)
+                    if ok and self._validate_structural_sanity(code, opt):
+                        current_code = opt
+                        applied.append({
+                            'technique': opp.technique,
+                            'target': opp.target,
+                            'reduction_gates': opp.reduction_gates,
+                        })
+                        if self.verbose:
+                            print(f"      📐 Applied: {opp.technique} on '{opp.target}'")
+                    else:
+                        if self.verbose:
+                            logger.debug(f"Area opt '{opp.technique}' on '{opp.target}' "
+                                         f"failed validation")
 
-        # Build optimized area using same measurement method as original
+            if applied:
+                optimized_code = current_code
+                with tempfile.NamedTemporaryFile(suffix='.v', mode='w', delete=False) as f:
+                    f.write(current_code)
+                    opt_path = Path(f.name)
+                try:
+                    synth_after = run_synthesis(opt_path)
+                finally:
+                    opt_path.unlink(missing_ok=True)
+
+        # Measure optimized area from actual synthesis — never fabricate numbers
         if applied and synth_after and synth_after.success and synth_after.total_cells > 0:
+            # Real measurement: analyze the actual optimized netlist
             opt_area = self.analyzer.analyze(unified_db, synth_after)
-            if not before_used_yosys and opt_area.total_gates < original.total_gates * 0.5:
-                total_red = sum(o.reduction_gates for o in real_opps[:4])
-                opt_gates = max(original.total_gates - total_red, int(original.total_gates * 0.7))
-                scale = opt_gates / max(1, original.total_gates)
-                opt_area = AreaBreakdown(
-                    total_um2=original.total_um2*scale, cell_area_um2=original.cell_area_um2*scale,
-                    wire_area_um2=original.wire_area_um2*scale, routing_um2=original.routing_um2*scale,
-                    total_gates=opt_gates, total_dff=original.total_dff,
-                    total_comb=max(0, original.total_comb - total_red),
-                    gate_equivalents=original.gate_equivalents*scale,
-                    tech_node=original.tech_node, cell_counts=original.cell_counts)
         elif applied:
-            total_red = min(sum(o.reduction_gates for o in real_opps[:4]), int(original.total_gates * 0.30))
-            opt_gates = max(1, original.total_gates - total_red)
-            scale = opt_gates / max(1, original.total_gates)
-            opt_area = AreaBreakdown(
-                total_um2=original.total_um2*scale, cell_area_um2=original.cell_area_um2*scale,
-                wire_area_um2=original.wire_area_um2*scale, routing_um2=original.routing_um2*scale,
-                total_gates=opt_gates, total_dff=original.total_dff,
-                total_comb=max(0, original.total_comb - total_red),
-                gate_equivalents=original.gate_equivalents*scale,
-                tech_node=original.tech_node, cell_counts=original.cell_counts)
+            # Synth didn't produce results — re-run on optimized code
+            with tempfile.NamedTemporaryFile(suffix='.v', mode='w', delete=False) as f:
+                f.write(optimized_code)
+                retry_path = Path(f.name)
+            try:
+                retry_synth = run_synthesis(retry_path)
+                if retry_synth.success and retry_synth.total_cells > 0:
+                    synth_after = retry_synth
+                    opt_area = self.analyzer.analyze(unified_db, retry_synth)
+                else:
+                    # Cannot measure — report no change (don't fabricate savings)
+                    opt_area = AreaBreakdown(
+                        total_um2=original.total_um2, cell_area_um2=original.cell_area_um2,
+                        wire_area_um2=original.wire_area_um2, routing_um2=original.routing_um2,
+                        total_gates=original.total_gates, total_dff=original.total_dff,
+                        total_comb=original.total_comb, gate_equivalents=original.gate_equivalents,
+                        tech_node=original.tech_node, cell_counts=dict(original.cell_counts))
+            finally:
+                retry_path.unlink(missing_ok=True)
         else:
+            # No optimizations applied — area unchanged
             opt_area = AreaBreakdown(
                 total_um2=original.total_um2, cell_area_um2=original.cell_area_um2,
                 wire_area_um2=original.wire_area_um2, routing_um2=original.routing_um2,
@@ -307,55 +320,128 @@ class AreaOptimizer:
             opportunities=opps, applied=applied, synth_before=synth, synth_after=synth_after,
             compile_ok=compile_ok if applied else True)
 
-    def _validate_equivalence(self, original_code: str, optimized_code: str) -> bool:
+    def _validate_structural_sanity(self, original_code: str, optimized_code: str) -> bool:
+        """
+        Pre-filter: reject obviously broken AI output before running FEC.
+        This is NOT an equivalence check — FEC in the Stage 3 orchestrator
+        is the actual hard gate. This only catches gross structural damage.
+        """
         def extract_module_info(code):
             m = re.search(r'module\s+(\w+)', code)
             name = m.group(1) if m else ""
             ports = set(re.findall(r'(?:input|output|inout)\s+(?:reg\s+)?(?:\[[\d:]+\]\s*)?(\w+)', code))
-            always_count = len(re.findall(r'always\s*@', code))
-            lines = len([l for l in code.split('\n') if l.strip() and not l.strip().startswith('//')])
-            return name, ports, always_count, lines
-        orig_name, orig_ports, orig_always, orig_lines = extract_module_info(original_code)
-        opt_name, opt_ports, opt_always, opt_lines = extract_module_info(optimized_code)
-        if orig_name != opt_name: return False
-        if not orig_ports.issubset(opt_ports): return False
-        if opt_lines < orig_lines * 0.4: return False
-        if opt_always < orig_always - 1: return False
+            has_endmodule = 'endmodule' in code
+            return name, ports, has_endmodule
+        orig_name, orig_ports, _ = extract_module_info(original_code)
+        opt_name, opt_ports, opt_has_end = extract_module_info(optimized_code)
+        # Module name must match
+        if orig_name != opt_name:
+            return False
+        # All original ports must be preserved
+        if not orig_ports.issubset(opt_ports):
+            return False
+        # Must have endmodule
+        if not opt_has_end:
+            return False
         return True
 
-    def _ai_optimize(self, code, opps, db):
-        if not self.ai: return None
-        opp_desc = "\n".join(f"  {i+1}. {o.technique}: {o.description}" for i, o in enumerate(opps))
-        prompt = f"""You are an expert RTL area optimization engineer. Apply these optimizations:
+    def _extract_module_containing_signal(self, code: str, signal_name: str) -> tuple:
+        """
+        Extract the module containing the target signal.
+        If the target IS a module name, extract that module directly.
+        Uses line-based module splitting to handle real-world Verilog.
+        """
+        from agents.stage3_optimization.power_optimizer import _split_modules
+        modules = _split_modules(code)
 
-OPTIMIZATIONS:
-{opp_desc}
+        # First: check if the target is a module name
+        for mod_code, mod_name, start, end in modules:
+            if mod_name == signal_name:
+                return mod_code, mod_name, start, end
 
-ORIGINAL VERILOG:
+        # Second: match by signal declaration or assignment
+        sig_pattern = re.compile(
+            r'(?:input|output|inout|wire|reg|localparam|parameter)\s+.*?\b'
+            + re.escape(signal_name) + r'\b'
+            r'|\b' + re.escape(signal_name) + r'\s*<=\s*'
+            r'|\b' + re.escape(signal_name) + r'\s*=\s*',
+        )
+        for mod_code, mod_name, start, end in modules:
+            if sig_pattern.search(mod_code):
+                return mod_code, mod_name, start, end
+
+        # Fallback: word-boundary match in body
+        word_pattern = re.compile(r'\b' + re.escape(signal_name) + r'\b')
+        for mod_code, mod_name, start, end in modules:
+            if word_pattern.search(mod_code):
+                return mod_code, mod_name, start, end
+
+        return None, None, -1, -1
+
+    def _ai_optimize_targeted(self, code: str, opp: AreaOpportunity) -> Optional[str]:
+        """
+        Apply a SINGLE area optimization to a SINGLE module.
+        Extracts the target module, sends it with the specific
+        optimization instruction, splices the result back.
+        """
+        if not self.ai:
+            return None
+
+        # Extract the module containing the target
+        module_code, module_name, start, end = self._extract_module_containing_signal(
+            code, opp.target)
+
+        if module_code is None:
+            logger.debug(f"Could not find module containing '{opp.target}'")
+            return None
+
+        prompt = f"""You are an expert RTL area optimization engineer.
+Apply exactly ONE optimization to this Verilog module:
+
+OPTIMIZATION: {opp.technique} — {opp.description}
+REASONING: {opp.reasoning}
+TARGET: {opp.target}
+
+MODULE TO OPTIMIZE:
 ```verilog
-{code}
+{module_code}
 ```
 
 RULES:
-1. Output ONLY the complete optimized Verilog module(s). No explanations.
-2. Maintain EXACT functional equivalence. Same inputs/outputs/behavior.
-3. Add comments like "// AREA OPT: resource sharing" where changes are made.
-4. Must be syntactically valid Verilog-2001.
-5. Do NOT add or remove ports or always blocks.
-6. Only apply the specific optimizations listed above.
+1. Output ONLY the complete optimized module (from 'module' to 'endmodule'). No explanations.
+2. Apply ONLY the single optimization described above. Do not change anything else.
+3. Preserve the EXACT module name and port list — do NOT add, remove, or rename ports.
+4. Maintain functional equivalence — same behavior for all inputs.
+5. Add a comment like "// AREA OPT: {opp.technique}" at each changed line.
+6. Must be syntactically valid Verilog-2001.
+7. Do NOT use SystemVerilog constructs (no logic, always_ff, always_comb, ++, enum, etc).
 
-BANNED SYNTAX (Verilog-2001 ONLY):
-- No logic/bit/byte/shortint/longint (use wire/reg/integer)
-- No always_ff/always_comb (use always @(posedge clk) / always @(*))
-- No ++/-- operators, No typedef/enum/struct/union/interface
-- No unique case/priority case, No assert/assume/cover
+Output the optimized module:"""
 
-Output the complete optimized Verilog:"""
         try:
-            response = self.ai.messages.create(model=AI_MODEL, max_tokens=AI_TOKENS_CODE_GEN,
-                messages=[{"role": "user", "content": prompt}])
-            v = extract_verilog_from_response(response.content[0].text)
-            if v and 'module' in v: return v
+            response = self.ai.messages.create(
+                model=AI_MODEL,
+                max_tokens=AI_TOKENS_CODE_GEN,
+                messages=[{"role": "user", "content": prompt}],
+            )
+            optimized_module = extract_verilog_from_response(response.content[0].text)
+
+            if not optimized_module or 'module' not in optimized_module:
+                return None
+
+            optimized_module = sanitize_to_verilog2001(optimized_module)
+
+            # Verify module name wasn't changed
+            m = re.search(r'module\s+(\w+)', optimized_module)
+            if not m or m.group(1) != module_name:
+                logger.debug(f"Module name changed — rejecting")
+                return None
+
+            # Splice back
+            if not optimized_module.endswith('\n'):
+                optimized_module += '\n'
+            return code[:start] + optimized_module + code[end:]
+
         except Exception as e:
-            logger.debug(f"Area AI optimization failed: {e}")
-        return None
+            logger.debug(f"Area AI optimization failed for {opp.target}: {e}")
+            return None

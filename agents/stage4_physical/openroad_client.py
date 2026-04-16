@@ -493,30 +493,36 @@ class OpenROADClient:
         )
     """
     
-    DOCKER_IMAGE = "efabless/openlane:latest"
     CONTAINER_WORKSPACE = "/workspace"
-    
+
     def __init__(
         self,
         work_dir: Optional[str] = None,
-        docker_image: str = DOCKER_IMAGE,
+        docker_image: Optional[str] = None,
         timeout_seconds: int = 600,
         verbose: bool = True,
-        pdk_path: Optional[str] = None
+        pdk_path: Optional[str] = None,
+        pdk_name: str = "sky130hd",
     ):
         """
         Initialize the OpenROAD client.
-        
+
         Args:
             work_dir: Local directory for input/output files. Uses temp dir if None.
-            docker_image: Docker image to use (default: efabless/openlane:latest)
+            docker_image: Docker image override. If None, uses PDK config default.
             timeout_seconds: Maximum time for any single operation
             verbose: Enable detailed logging
+            pdk_path: Explicit host-side PDK root directory
+            pdk_name: PDK identifier (sky130hd, gf180mcu, asap7, ihp_sg13g2, freepdk45)
         """
-        self.docker_image = docker_image
+        # Load PDK configuration — all PDK-specific paths come from here
+        from core.pdk_config import get_pdk_config
+        self.pdk = get_pdk_config(pdk_name)
+
+        self.docker_image = docker_image or self.pdk.docker_image
         self.timeout = timeout_seconds
         self.verbose = verbose
-        
+
         # Set up work directory
         if work_dir:
             self.work_dir = Path(work_dir).expanduser().resolve()
@@ -525,32 +531,25 @@ class OpenROADClient:
         else:
             self._temp_dir = tempfile.mkdtemp(prefix="openroad_")
             self.work_dir = Path(self._temp_dir)
-        
-        # Set up PDK path: check ~/.volare first, then ~/rtl-autopilot/pdk
+
+        # Set up PDK path: use PDK config's detection logic
         if pdk_path:
             self.pdk_path = Path(pdk_path).expanduser().resolve()
         else:
-            volare_pdk = Path.home() / ".volare"
-            legacy_pdk = Path.home() / "rtl-autopilot" / "pdk"
-            if (volare_pdk / "sky130A").exists():
-                self.pdk_path = volare_pdk
-            elif legacy_pdk.exists():
-                self.pdk_path = legacy_pdk
-            else:
-                self.pdk_path = None
-        
-        # Liberty file path (relative to PDK root)
-        self.liberty_file = "sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"
-        
+            self.pdk_path = self.pdk.find_pdk_root()
+
+        # Liberty file path (from PDK config)
+        self.liberty_file = self.pdk.liberty_file
+
         # Initialize parsers
         self.yosys_parser = YosysSynthesisParser()
         self.sta_parser = OpenSTATimingParser()
         self.log_parser = OpenROADLogParser()
-        
+
         # Verify Docker is available
         self._verify_docker()
-        
-        logger.info(f"OpenROAD client initialized | work_dir={self.work_dir}")
+
+        logger.info(f"OpenROAD client initialized | pdk={self.pdk.name} | work_dir={self.work_dir}")
     
     def __del__(self):
         """Cleanup temp directory if we created one"""
@@ -684,20 +683,8 @@ class OpenROADClient:
                     read_cmds += f"read_verilog {fname}\n"
         
         if self.pdk_path and (self.pdk_path / self.liberty_file).exists():
-            yosys_script = f"""
-{read_cmds}
-hierarchy -check -top {top_module}
-proc
-flatten
-opt
-synth -top {top_module}
-dfflibmap -liberty /pdk/{self.liberty_file}
-abc -liberty /pdk/{self.liberty_file}
-hilomap -hicell sky130_fd_sc_hd__conb_1 HI -locell sky130_fd_sc_hd__conb_1 LO
-opt_clean
-stat
-write_verilog -noattr -noexpr -nodec {output_netlist}
-"""
+            yosys_script = self.pdk.generate_synthesis_tcl(
+                top_module, read_cmds, output_netlist)
         else:
             yosys_script = f"""
 {read_cmds}
@@ -961,112 +948,19 @@ report_wns
         top_module: str,
         constraints: DesignConstraints
     ) -> str:
-        """Generate OpenROAD TCL script for full flow"""
-        
-        # Use actual Sky130 PDK paths (mounted at /pdk)
-        pdk_root = "/pdk/sky130A"
-        lib_file = f"{pdk_root}/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"
-        lef_file = f"{pdk_root}/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef"
-        tlef_file = f"{pdk_root}/libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef"
-        
-        # Use the liberty file from the standalone pdk dir if full PDK not available
-        if not self.pdk_path or not (self.pdk_path / "sky130A").exists():
-            # Fallback: can only do synthesis + STA, not full P&R
-            lib_file = f"/pdk/{self.liberty_file}"
-        
-        script = f"""# OpenROAD Flow Script
-# Design: {top_module}
-# Target: {constraints.target_frequency_mhz} MHz
-
-# Read PDK
-read_liberty {lib_file}
-read_lef {tlef_file}
-read_lef {lef_file}
-
-# Read design
-read_verilog synth.v
-link_design {top_module}
-
-
-# Read constraints
-read_sdc constraints.sdc
-
-# Floorplan — auto-sized from synthesis cell count
-# For small designs (<100 cells), use explicit minimum die area
-# For larger designs, let OpenROAD auto-size from utilization
-initialize_floorplan -utilization 40 -aspect_ratio 1 -site unithd
-
-# Define tracks for Sky130
-make_tracks li1 -x_offset 0.23 -x_pitch 0.46 -y_offset 0.17 -y_pitch 0.34
-make_tracks met1 -x_offset 0.17 -x_pitch 0.34 -y_offset 0.17 -y_pitch 0.34
-make_tracks met2 -x_offset 0.23 -x_pitch 0.46 -y_offset 0.23 -y_pitch 0.46
-make_tracks met3 -x_offset 0.34 -x_pitch 0.68 -y_offset 0.34 -y_pitch 0.68
-make_tracks met4 -x_offset 0.46 -x_pitch 0.92 -y_offset 0.46 -y_pitch 0.92
-make_tracks met5 -x_offset 1.70 -x_pitch 3.40 -y_offset 1.70 -y_pitch 3.40
-
-# IO placement
-place_pins -hor_layers met3 -ver_layers met2
-
-# Global placement
-global_placement -density 0.6
-
-# Detailed placement
-detailed_placement
-check_placement
-
-# Clock (ideal for now — CTS with Sky130 buffers is fragile in OpenROAD)
-create_clock -period {(1000.0 / constraints.target_frequency_mhz):.2f} [get_ports clk]
-
-
-# Global routing
-set_global_routing_layer_adjustment met1 0.8
-set_global_routing_layer_adjustment met2 0.7
-set_routing_layers -signal met1-met5 -clock met3-met5
-global_route -guide_file route.guide
-
-# Detailed routing
-detailed_route -output_drc route_drc.rpt -bottom_routing_layer met1 -top_routing_layer met5
-
-# Final timing
-report_checks -path_delay max
-report_tns
-report_wns
-
-# Report area
-report_design_area
-
-# Write outputs
-write_verilog {top_module}_final.v
-write_def {top_module}.def
-
-puts "Flow complete"
-"""
-        return script
+        """Generate OpenROAD TCL script for full flow using PDK config."""
+        return self.pdk.generate_flow_script(
+            top_module, constraints.target_frequency_mhz)
     
     def _generate_gdsii(self, top_module: str) -> Optional[Path]:
-        """Generate GDSII from DEF using Magic with Sky130 cell GDS library."""
+        """Generate GDSII from DEF using Magic with PDK cell GDS library."""
         try:
-            pdk_root = "/pdk/sky130A"
-            
-            magic_script = f"""# Load Sky130 technology
-tech load {pdk_root}/libs.tech/magic/sky130A.tech
-cif istyle sky130(vendor)
-gds readonly true
-gds flatten false
-
-# Read standard cell GDS (real cell layouts)
-gds read {pdk_root}/libs.ref/sky130_fd_sc_hd/gds/sky130_fd_sc_hd.gds
-
-# Read LEF for placement info
-lef read {pdk_root}/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef
-
-# Read placed & routed DEF
-def read {top_module}.def
-load {top_module}
-
-# Write GDSII
-gds write {top_module}.gds
-puts "GDSII generation complete"
+            magic_script = self.pdk.generate_gdsii_script(top_module)
+            if magic_script is None:
+                logger.warning(
+                    f"GDSII generation not supported for {self.pdk.name} "
+                    f"(no Magic tech file or cell GDS configured)")
+                return None
 quit -noprompt
 """
             self._write_file("def2gds.tcl", magic_script)
@@ -1202,15 +1096,9 @@ check
         }
     
     def get_supported_pdks(self) -> List[str]:
-        """Return list of supported PDKs in the Docker image"""
-        # Check what's available in the image
-        stdout, _, _ = self._run_docker_command(
-            "ls -d $OPENLANE_ROOT/pdk/* 2>/dev/null || echo 'sky130'",
-            timeout=30
-        )
-        
-        # Common PDKs in OpenLane
-        return ["sky130hd", "sky130hs", "gf180mcu"]
+        """Return list of all registered PDK configurations."""
+        from core.pdk_config import list_available_pdks
+        return [p.name for p in list_available_pdks()]
     
     def cleanup(self) -> None:
         """Clean up work directory"""

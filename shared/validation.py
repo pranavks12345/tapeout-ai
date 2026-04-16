@@ -378,36 +378,45 @@ def validate_modified_verilog(
     extra_files: Optional[Dict[str, str]] = None,
     compile: bool = True,
     context: str = "modification",
+    formal_equiv: bool = False,
 ) -> ValidationResult:
     """
     Full validation pipeline for AI-modified Verilog code.
-    
+
     Runs in order:
       1. Structural validity check
       2. Equivalence check (module name, ports, size)
       3. iverilog compilation (if compile=True)
-    
+      4. Formal equivalence check (if formal_equiv=True) — HARD GATE
+
+    Step 4 (FEC) uses Yosys SAT-based proving to verify that the modified
+    design is functionally identical to the original. This is a HARD GATE:
+    if FEC fails, the validation fails. Used for optimization passes where
+    behavior must be preserved.
+
     This is the ONE function all agents should call after AI generates
     or modifies Verilog. Replaces the fragmented validation across
     Stage 1 healer, Stage 3 optimizers, and Stage 4 healer.
-    
+
     Args:
         original_code: Original Verilog before AI modification
         modified_code: AI-generated modified Verilog
         extra_files: Sub-module files for multi-file compilation
         compile: Whether to run iverilog compilation
         context: Description for logging ("healing", "optimization", etc.)
-    
+        formal_equiv: Whether to run formal equivalence checking (HARD GATE).
+                      Should be True for optimization, False for healing.
+
     Returns:
         ValidationResult with all errors and warnings
     """
     # Step 1+2: Structure + equivalence
     result = validate_verilog_equivalence(original_code, modified_code)
-    
+
     if not result.passed:
         logger.info(f"Validation failed ({context}): {result.errors}")
         return result
-    
+
     # Step 3: Compilation
     if compile:
         passed, compile_errors = compile_check(
@@ -417,7 +426,27 @@ def validate_modified_verilog(
             result.passed = False
             result.errors.extend(compile_errors)
             logger.info(f"Compilation failed ({context}): {compile_errors}")
-    
+            return result
+
+    # Step 4: Formal Equivalence Check (HARD GATE)
+    if formal_equiv:
+        from shared.formal_equivalence import assert_equivalent, FECStatus
+
+        fec_result = assert_equivalent(
+            gold_code=original_code,
+            gate_code=modified_code,
+            context=context,
+        )
+
+        # HARD GATE: anything other than EQUIVALENT is a failure
+        if fec_result.status != FECStatus.EQUIVALENT:
+            result.passed = False
+            result.errors.append(f"FEC: {fec_result.message or fec_result.summary}")
+            logger.info(f"FEC failed ({context}): {fec_result.summary}")
+        else:
+            result.warnings.append(f"FEC: {fec_result.summary}")
+            logger.info(f"FEC passed ({context}): {fec_result.summary}")
+
     return result
 
 

@@ -9,7 +9,8 @@ import json, os, sys, time, shutil, threading, tempfile, queue, io, re
 from pathlib import Path
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
-import cgi
+from email.parser import BytesParser
+from email.policy import default as default_policy
 
 try:
     from shared.config import get_ai_client, AI_MODEL, AI_TOKENS_ANALYSIS
@@ -260,15 +261,21 @@ class Handler(BaseHTTPRequestHandler):
     def _handle_upload(self):
         ct = self.headers.get("Content-Type", "")
         if "multipart" not in ct: self._json({"error": "multipart required"}, 400); return
-        form = cgi.FieldStorage(fp=self.rfile, headers=self.headers, environ={"REQUEST_METHOD":"POST","CONTENT_TYPE":ct})
+        content_length = int(self.headers.get("Content-Length", 0))
+        body = self.rfile.read(content_length)
+        # Parse multipart using email module (cgi removed in Python 3.13)
+        header_bytes = f"Content-Type: {ct}\r\n\r\n".encode()
+        msg = BytesParser(policy=default_policy).parsebytes(header_bytes + body)
         ud = state.get("upload_dir","")
         if not ud: ud = tempfile.mkdtemp(prefix="tapeout_"); update(upload_dir=ud)
         d = Path(ud); saved = []; categorized = {}
-        items = form["files"] if "files" in form else []
-        if not isinstance(items, list): items = [items]
-        for item in items:
-            if item.filename:
-                fn = Path(item.filename).name; (d/fn).write_bytes(item.file.read())
+        for part in msg.iter_attachments():
+            fn_raw = part.get_filename()
+            if not fn_raw: continue
+            fn = Path(fn_raw).name
+            payload = part.get_payload(decode=True)
+            if payload:
+                (d/fn).write_bytes(payload)
                 cat = classify_file(fn); saved.append(fn); categorized.setdefault(cat,[]).append(fn)
                 with lock: state["uploaded_files"].append({"filename":fn,"category":cat,"size":(d/fn).stat().st_size})
         if categorized.get("rtl") and state.get("wizard_step",0)==0:

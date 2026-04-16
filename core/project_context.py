@@ -17,9 +17,11 @@ from enum import Enum
 
 class Technology(Enum):
     """Target technology node"""
-    SKY130 = "sky130"       # SkyWater 130nm
-    GF180 = "gf180"         # GlobalFoundries 180nm
+    SKY130 = "sky130hd"     # SkyWater 130nm High-Density
+    GF180 = "gf180mcu"      # GlobalFoundries 180nm MCU
     ASAP7 = "asap7"         # ASAP 7nm (academic)
+    IHP_SG13G2 = "ihp_sg13g2"  # IHP 130nm SiGe BiCMOS
+    FREEPDK45 = "freepdk45"    # FreePDK 45nm / NanGate
     GENERIC = "generic"     # Technology-independent
 
 
