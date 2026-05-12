@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM22",
+  "file": "controller.v",
+  "language": "verilog",
+  "lines": 333,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 3.74,
+      "signals": 16,
+      "modules": 1,
+      "fsms": 1,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

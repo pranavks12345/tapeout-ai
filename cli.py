@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 ═══════════════════════════════════════════════════════════════════════════════
-SYNTHARA CLI — TapeOut AI
+TapeOut AI CLI — TapeOut AI
 
 Usage:
   python3 cli.py run design.v [OPTIONS]
@@ -41,7 +41,7 @@ except ImportError:
 def print_banner():
     print("""
 ╔══════════════════════════════════════════════════════════════╗
-║                      SYNTHARA                                ║
+║                      TapeOut AI                                ║
 ║              TapeOut AI — Autonomous Chip Design             ║
 ║                                                              ║
 ║    RTL → Verification → Optimization → Timing → GDS         ║
@@ -181,8 +181,8 @@ def run_pipeline(args):
 
 def main():
     parser = argparse.ArgumentParser(
-        prog="synthara",
-        description="Synthara — TapeOut AI: Autonomous Chip Design")
+        prog="tapeout_ai",
+        description="TapeOut AI — TapeOut AI: Autonomous Chip Design")
 
     subparsers = parser.add_subparsers(dest="command")
 

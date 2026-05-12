@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM93",
+  "file": "traffic_light_control.v",
+  "language": "verilog",
+  "lines": 287,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 1.67,
+      "signals": 3,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM32",
+  "file": "elevator.v",
+  "language": "verilog",
+  "lines": 260,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 1.6,
+      "signals": 12,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 4
+    }
+  },
+  "errors": []
+}

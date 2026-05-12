@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM51",
+  "file": "Fsm_hdlc.v",
+  "language": "verilog",
+  "lines": 48,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.49,
+      "signals": 8,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

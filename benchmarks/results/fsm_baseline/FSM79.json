@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM79",
+  "file": "moore1.v",
+  "language": "verilog",
+  "lines": 26,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.26,
+      "signals": 6,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

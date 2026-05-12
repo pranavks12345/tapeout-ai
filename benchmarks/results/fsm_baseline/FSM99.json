@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM99",
+  "file": "example4.sv",
+  "language": "systemverilog",
+  "lines": 162,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 1.77,
+      "signals": 0,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 0
+    }
+  },
+  "errors": []
+}

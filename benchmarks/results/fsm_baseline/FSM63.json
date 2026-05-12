@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM63",
+  "file": "inputcond.v",
+  "language": "verilog",
+  "lines": 30,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.09,
+      "signals": 5,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 2
+    }
+  },
+  "errors": []
+}

@@ -1,0 +1,55 @@
+{
+  "design": "picorv32",
+  "timestamp": "2026-04-16T00:17:28.240424",
+  "success": false,
+  "total_duration_s": 7.65,
+  "qor": {
+    "design": "picorv32",
+    "pdk": "sky130hd",
+    "target_freq_mhz": 50.0,
+    "healing_errors_found": 1,
+    "healing_errors_fixed": 0,
+    "healing_errors_remaining": 1,
+    "healing_iterations": 2
+  },
+  "stages": {
+    "foundation": {
+      "passed": false,
+      "skipped": false,
+      "duration_s": 0.87,
+      "metrics": {},
+      "errors": [
+        "ModuleInstance.__init__() got an unexpected keyword argument 'module_name'"
+      ],
+      "warnings": []
+    },
+    "healing": {
+      "passed": false,
+      "skipped": false,
+      "duration_s": 6.11,
+      "metrics": {
+        "errors_found": 1,
+        "errors_fixed": 0,
+        "errors_remaining": 1,
+        "iterations": 2
+      },
+      "errors": [
+        "name 'work_dir' is not defined"
+      ],
+      "warnings": [
+        "1 errors remaining"
+      ]
+    },
+    "optimization": {
+      "passed": false,
+      "skipped": false,
+      "duration_s": 0.66,
+      "metrics": {},
+      "errors": [
+        "ModuleInstance.__init__() got an unexpected keyword argument 'module_name'"
+      ],
+      "warnings": []
+    }
+  },
+  "errors": []
+}

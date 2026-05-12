@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM7",
+  "file": "2014_q3fsm.v",
+  "language": "verilog",
+  "lines": 58,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.15,
+      "signals": 9,
+      "modules": 1,
+      "fsms": 1,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

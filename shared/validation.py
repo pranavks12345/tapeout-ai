@@ -1,6 +1,6 @@
 """
 ═══════════════════════════════════════════════════════════════════════════════
-SHARED VALIDATION — SYNTHARA
+SHARED VALIDATION — TapeOut AI
 
 Unified Verilog validation utilities used by all agents that generate
 or modify Verilog code.
@@ -21,7 +21,7 @@ Usage:
     # Compilation check (with optional multi-file support)
     ok, errors = compile_check(code, extra_files={"sub.v": sub_code})
 
-Author: Synthara Team
+Author: TapeOut AI Team
 ═══════════════════════════════════════════════════════════════════════════════
 """
 
@@ -34,7 +34,7 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set, Tuple
 
-logger = logging.getLogger("synthara.validation")
+logger = logging.getLogger("tapeout_ai.validation")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -312,7 +312,7 @@ def compile_check(
     """
     tmpdir = None
     try:
-        tmpdir = tempfile.mkdtemp(prefix="synthara_compile_")
+        tmpdir = tempfile.mkdtemp(prefix="tapeout_ai_compile_")
         tmpdir_path = Path(tmpdir)
         
         # Write main file

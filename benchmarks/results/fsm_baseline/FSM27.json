@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM27",
+  "file": "Div_CU.v",
+  "language": "verilog",
+  "lines": 213,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.32,
+      "signals": 18,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

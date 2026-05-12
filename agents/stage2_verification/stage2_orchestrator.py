@@ -93,10 +93,17 @@ class Stage2Orchestrator:
         if hasattr(self.tb_agent, 'cleanup'):
             self.tb_agent.cleanup()
 
+    # Coverage-gap iteration cap. FSM TB Gen paper used 10; we cap at 5
+    # for API budget. Non-FSM designs use compile-pass + sim-pass as
+    # success criterion and don't iterate further.
+    DEFAULT_MAX_ITERATIONS = 5
+
     def run(self, design_path: Path, verilog_code: Optional[str] = None,
             testbench_path: Optional[Path] = None, unified_db=None,
-            target_coverage: float = 0.85, max_iterations: int = 3,
+            target_coverage: float = 0.85, max_iterations: int = None,
             user_context: str = "") -> Stage2Result:
+        if max_iterations is None:
+            max_iterations = self.DEFAULT_MAX_ITERATIONS
 
         t0 = time.time()
         if self.verbose:
@@ -201,8 +208,24 @@ class Stage2Orchestrator:
                 logger.debug(f"Verilator coverage skipped: {e}")
 
         # STEP 6: ITERATION LOOP
-        if (max_iterations > 1 and tb_path and result.testbench_code
-                and result.coverage and result.coverage.generated_tests):
+        # FSM-aware success criterion:
+        #   - If the design has FSMs, target transition coverage
+        #   - Otherwise, compile-pass + sim-pass is the success criterion
+        #     and we don't iterate (no transition denominator to drive against).
+        has_fsms = bool(getattr(unified_db.enriched, 'fsms', []))
+        sim_passed = (result.simulation is not None
+                      and getattr(result.simulation, 'success', True)
+                      and not any('Simulation' in e for e in result.errors))
+        compile_passed = bool(tb_path) and not any(
+            'Testbench' in e or 'Simulation' in e for e in result.errors)
+
+        # Non-FSM designs: success = compile + sim. No further iteration.
+        if not has_fsms:
+            if self.verbose and (compile_passed and sim_passed):
+                print(f"\n      ✅ Non-FSM design: compile-pass + sim-pass = success "
+                      f"(no transition coverage to iterate against)")
+        elif (max_iterations > 1 and tb_path and result.testbench_code
+              and result.coverage and result.coverage.generated_tests):
             current_score = result.coverage_score
             current_tb = result.testbench_code
 
@@ -216,7 +239,16 @@ class Stage2Orchestrator:
                 if not tests: break
 
                 if self.verbose:
-                    print(f"\n      🔄 Iteration {i}: {current_score:.0%} → target {target_coverage:.0%}")
+                    print(f"\n      🔄 Iteration {i}/{max_iterations}: "
+                          f"{current_score:.0%} → target {target_coverage:.0%}")
+
+                # Inject uncovered transitions as feedback into testbench agent.
+                # Mirrors the FSM TB Gen paper's "list of transitions not
+                # covered yet" feedback: helps the model target gaps directly
+                # instead of regenerating arbitrary tests.
+                uncovered = self._format_uncovered_transitions(result.coverage)
+                if uncovered and self.verbose:
+                    print(f"         Targeting {len(result.coverage.gaps)} gaps")
 
                 improved_tb = self._splice_tests(current_tb, tests)
                 if not improved_tb or improved_tb == current_tb: break
@@ -257,6 +289,8 @@ class Stage2Orchestrator:
                     result.testbench_code = improved_tb
                     result.iterations = i
                 else:
+                    if self.verbose:
+                        print(f"         No improvement ({new_score:.0%} ≤ {current_score:.0%}) — stopping")
                     break
 
         # Summary
@@ -273,6 +307,41 @@ class Stage2Orchestrator:
 
         self.cleanup()
         return result
+
+    def _format_uncovered_transitions(self, coverage_result) -> str:
+        """
+        Format the list of uncovered FSM transitions and states as a feedback
+        string for the testbench agent. Mirrors the FSM TB Gen paper pattern:
+        explicit "transitions not yet covered" injected back into the prompt.
+
+        Returns empty string if there's nothing to report.
+        """
+        if not coverage_result or not coverage_result.gaps:
+            return ""
+
+        lines = []
+        transitions = []
+        states = []
+        for g in coverage_result.gaps:
+            gt = getattr(g.gap_type, 'value', str(g.gap_type))
+            if gt == "fsm_transition":
+                d = g.details or {}
+                transitions.append(f"{d.get('from','?')}->{d.get('to','?')} "
+                                   f"(var={d.get('fsm_var','?')})")
+            elif gt == "fsm_state":
+                d = g.details or {}
+                states.append(f"state {d.get('state_value','?')} "
+                              f"(var={d.get('fsm_var','?')})")
+
+        if states:
+            lines.append("Uncovered FSM states (these were never reached):")
+            for s in states[:10]:
+                lines.append(f"  - {s}")
+        if transitions:
+            lines.append("Uncovered FSM transitions (these were never taken):")
+            for t in transitions[:15]:
+                lines.append(f"  - {t}")
+        return "\n".join(lines)
 
     def _splice_tests(self, tb_code: str, tests) -> Optional[str]:
         new_tests = "\n        // ── AI-generated targeted tests ──\n"

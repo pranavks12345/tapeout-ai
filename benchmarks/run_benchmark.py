@@ -1,6 +1,6 @@
 """
 ===============================================================================
-BENCHMARK RUNNER — SYNTHARA
+BENCHMARK RUNNER — TapeOut AI
 
 Runs real-world RTL designs through the full pipeline and collects QoR metrics.
 Produces a standardized results table for comparison against baseline tools.
@@ -12,7 +12,7 @@ Usage:
     python -m benchmarks.run_benchmark picorv32 --stages foundation,healing
                                                           # Run specific stages
 
-Author: Synthara
+Author: TapeOut AI
 ===============================================================================
 """
 
@@ -150,6 +150,20 @@ class BenchmarkResult:
                 else:
                     print(f"  {k:<30s} {str(v):>15s}")
 
+        # Cost (per-stage + total)
+        try:
+            from shared.cost_tracker import get_stage_cost_report
+            cost = get_stage_cost_report()
+            if cost.get("total_calls", 0) > 0:
+                print(f"\n  {'Stage':<25s} {'Calls':>6s} {'In tokens':>10s} {'Out tokens':>10s} {'Cost (USD)':>11s}")
+                print(f"  {'-'*65}")
+                for stage_name, s in cost.get("by_stage", {}).items():
+                    print(f"  {stage_name:<25s} {s['calls']:>6} {s['input_tokens']:>10} {s['output_tokens']:>10} {s['cost_usd']:>11.6f}")
+                print(f"  {'-'*65}")
+                print(f"  {'TOTAL':<25s} {cost['total_calls']:>6} {'':>10s} {'':>10s} {cost['total_cost_usd']:>11.6f}")
+        except Exception:
+            pass
+
         # Errors
         if self.errors:
             print(f"\n  Errors:")
@@ -226,32 +240,42 @@ class BenchmarkRunner:
         run_all = stages is None
         stages_set = set(stages) if stages else set()
 
+        # Reset cost tracker for this benchmark run so counts are isolated
+        from shared.cost_tracker import reset_cost_tracker, set_active_stage
+        reset_cost_tracker()
+
         # ── FOUNDATION ──
         unified_db = None
         if run_all or "foundation" in stages_set:
+            set_active_stage("foundation")
             unified_db = self._run_foundation(input_path, result)
 
         # ── STAGE 1: HEALING ──
         current_path = input_path
         if run_all or "healing" in stages_set:
+            set_active_stage("stage1_healing")
             current_path = self._run_healing(
                 input_path, unified_db, result)
 
         # ── STAGE 2: VERIFICATION ──
         if run_all or "verification" in stages_set:
+            set_active_stage("stage2_verification")
             self._run_verification(current_path, unified_db, result)
 
         # ── STAGE 3: OPTIMIZATION ──
         if run_all or "optimization" in stages_set:
+            set_active_stage("stage3_optimization")
             self._run_optimization(
                 current_path, unified_db, design, result)
 
         # ── TIMING ──
         if run_all or "timing" in stages_set:
+            set_active_stage("timing")
             self._run_timing(result, unified_db, design)
 
         # ── STAGE 4: PHYSICAL ──
         if run_all or "physical" in stages_set:
+            set_active_stage("stage4_physical")
             self._run_physical(result, design)
 
         # ── COMPILE QoR SUMMARY ──
@@ -564,6 +588,13 @@ class BenchmarkRunner:
         """Save results to JSON."""
         out = self.results_dir / f"{result.design_name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
 
+        # Pull cost report from tracker (per-stage tokens + USD)
+        try:
+            from shared.cost_tracker import get_stage_cost_report
+            cost_report = get_stage_cost_report()
+        except Exception:
+            cost_report = {"total_cost_usd": 0.0, "total_calls": 0, "by_stage": {}}
+
         # Remove internal stages and non-serializable data
         data = {
             "design": result.design_name,
@@ -573,10 +604,26 @@ class BenchmarkRunner:
             "qor": result.qor,
             "stages": {},
             "errors": result.errors,
+            "cost": cost_report,
         }
         for name, sr in result.stages.items():
             if name.startswith("_"):
                 continue
+            stage_cost = cost_report.get("by_stage", {}).get(
+                f"stage{name[0]}_{name}" if name in {"healing", "verification", "optimization", "physical"} else name,
+                {},
+            )
+            # Map our stage label → cost tracker key (they differ by prefix)
+            cost_key_map = {
+                "foundation": "foundation",
+                "healing": "stage1_healing",
+                "verification": "stage2_verification",
+                "optimization": "stage3_optimization",
+                "timing": "timing",
+                "physical": "stage4_physical",
+            }
+            cost_key = cost_key_map.get(name, name)
+            stage_cost = cost_report.get("by_stage", {}).get(cost_key, {})
             data["stages"][name] = {
                 "passed": sr.passed,
                 "skipped": sr.skipped,
@@ -585,6 +632,7 @@ class BenchmarkRunner:
                             if not isinstance(v, (bytes, type))},
                 "errors": sr.errors[:5],
                 "warnings": sr.warnings[:5],
+                "cost": stage_cost,
             }
 
         out.write_text(json.dumps(data, indent=2, default=str))
@@ -598,7 +646,7 @@ class BenchmarkRunner:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Run RTL benchmarks through SYNTHARA pipeline")
+        description="Run RTL benchmarks through TapeOut AI pipeline")
     parser.add_argument("design", nargs="?",
                         help="Design name (e.g., picorv32)")
     parser.add_argument("--all", action="store_true",

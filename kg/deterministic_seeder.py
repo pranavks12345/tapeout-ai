@@ -1,6 +1,6 @@
 """
 ===============================================================================
-DETERMINISTIC KNOWLEDGE GRAPH SEEDER — SYNTHARA
+DETERMINISTIC KNOWLEDGE GRAPH SEEDER — TapeOut AI
 
 Populates Neo4j with gold-standard, full-module before/after Verilog patterns
 for every known error type. Zero LLM API calls — all patterns are hardcoded
@@ -35,7 +35,7 @@ Usage:
     python -m kg.deterministic_seeder --dry-run   # Preview without writing
     python -m kg.deterministic_seeder --verify     # Verify patterns compile
 
-Author: Synthara
+Author: TapeOut AI
 ===============================================================================
 """
 
@@ -51,7 +51,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-logger = logging.getLogger("synthara.kg.seeder")
+logger = logging.getLogger("tapeout_ai.kg.seeder")
 
 
 # =============================================================================
@@ -2710,7 +2710,7 @@ def main():
     patterns = get_all_patterns()
 
     print("=" * 70)
-    print("DETERMINISTIC KG SEEDER — SYNTHARA")
+    print("DETERMINISTIC KG SEEDER — TapeOut AI")
     print("=" * 70)
 
     # Summarize

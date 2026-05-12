@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM69",
+  "file": "Lemmings3.v",
+  "language": "verilog",
+  "lines": 96,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.45,
+      "signals": 12,
+      "modules": 1,
+      "fsms": 1,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

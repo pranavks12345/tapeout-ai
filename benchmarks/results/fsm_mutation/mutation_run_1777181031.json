@@ -1,0 +1,404 @@
+{
+  "total_attempts": 27,
+  "by_outcome": {
+    "verified_equivalent": 0,
+    "fec_not_equivalent": 0,
+    "fec_undetermined": 0,
+    "fec_error": 0,
+    "mutation_not_applicable": 11,
+    "healer_returned_none": 0,
+    "healed_does_not_compile": 0,
+    "other": 16
+  },
+  "by_mutation": {
+    "swap_blocking": {
+      "total": 3,
+      "verified": 0
+    },
+    "drop_default": {
+      "total": 3,
+      "verified": 0
+    },
+    "break_sens_list": {
+      "total": 3,
+      "verified": 0
+    },
+    "drop_reset": {
+      "total": 3,
+      "verified": 0
+    },
+    "drop_semicolon": {
+      "total": 3,
+      "verified": 0
+    },
+    "drop_end": {
+      "total": 3,
+      "verified": 0
+    },
+    "width_truncate": {
+      "total": 3,
+      "verified": 0
+    },
+    "typo_signal": {
+      "total": 3,
+      "verified": 0
+    },
+    "drop_else": {
+      "total": 3,
+      "verified": 0
+    }
+  },
+  "results": [
+    {
+      "fsm_id": "FSM1",
+      "mutation": "swap_blocking",
+      "error_type": "BLKSEQ",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "mutation_not_applicable",
+      "location_desc": "",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM1",
+      "mutation": "drop_default",
+      "error_type": "LATCH",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "mutation_not_applicable",
+      "location_desc": "",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM1",
+      "mutation": "break_sens_list",
+      "error_type": "SENSITIVITY_ERROR",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "mutation_not_applicable",
+      "location_desc": "",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM1",
+      "mutation": "drop_reset",
+      "error_type": "UNDRIVEN",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "mutation_not_applicable",
+      "location_desc": "",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM1",
+      "mutation": "drop_semicolon",
+      "error_type": "SYNTAX",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "dry_run",
+      "location_desc": "dropped semicolon at offset 107",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM1",
+      "mutation": "drop_end",
+      "error_type": "SYNTAX",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "mutation_not_applicable",
+      "location_desc": "",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM1",
+      "mutation": "width_truncate",
+      "error_type": "WIDTH_MISMATCH",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "mutation_not_applicable",
+      "location_desc": "",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM1",
+      "mutation": "typo_signal",
+      "error_type": "UNDEFINED_SIGNAL",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "mutation_not_applicable",
+      "location_desc": "",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM1",
+      "mutation": "drop_else",
+      "error_type": "LATCH",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "mutation_not_applicable",
+      "location_desc": "",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM2",
+      "mutation": "swap_blocking",
+      "error_type": "BLKSEQ",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "dry_run",
+      "location_desc": "swapped <= for = at offset 840",
+      "mutation_compiles": true
+    },
+    {
+      "fsm_id": "FSM2",
+      "mutation": "drop_default",
+      "error_type": "LATCH",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "mutation_not_applicable",
+      "location_desc": "",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM2",
+      "mutation": "break_sens_list",
+      "error_type": "SENSITIVITY_ERROR",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "dry_run",
+      "location_desc": "replaced @(*) with @(posedge clk) at offset 222",
+      "mutation_compiles": true
+    },
+    {
+      "fsm_id": "FSM2",
+      "mutation": "drop_reset",
+      "error_type": "UNDRIVEN",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "dry_run",
+      "location_desc": "dropped reset clause at offset 812",
+      "mutation_compiles": true
+    },
+    {
+      "fsm_id": "FSM2",
+      "mutation": "drop_semicolon",
+      "error_type": "SYNTAX",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "dry_run",
+      "location_desc": "dropped semicolon at offset 178",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM2",
+      "mutation": "drop_end",
+      "error_type": "SYNTAX",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "dry_run",
+      "location_desc": "dropped 'end' at offset 764",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM2",
+      "mutation": "width_truncate",
+      "error_type": "WIDTH_MISMATCH",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "dry_run",
+      "location_desc": "narrowed [2:0]->[1:0] at offset 184",
+      "mutation_compiles": true
+    },
+    {
+      "fsm_id": "FSM2",
+      "mutation": "typo_signal",
+      "error_type": "UNDEFINED_SIGNAL",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "dry_run",
+      "location_desc": "typo'd 'state' -> 'state_xx' at offset 253",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM2",
+      "mutation": "drop_else",
+      "error_type": "LATCH",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "dry_run",
+      "location_desc": "dropped else clause at offset 854",
+      "mutation_compiles": true
+    },
+    {
+      "fsm_id": "FSM3",
+      "mutation": "swap_blocking",
+      "error_type": "BLKSEQ",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "dry_run",
+      "location_desc": "swapped <= for = at offset 990",
+      "mutation_compiles": true
+    },
+    {
+      "fsm_id": "FSM3",
+      "mutation": "drop_default",
+      "error_type": "LATCH",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "mutation_not_applicable",
+      "location_desc": "",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM3",
+      "mutation": "break_sens_list",
+      "error_type": "SENSITIVITY_ERROR",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "dry_run",
+      "location_desc": "replaced @(*) with @(posedge clk) at offset 243",
+      "mutation_compiles": true
+    },
+    {
+      "fsm_id": "FSM3",
+      "mutation": "drop_reset",
+      "error_type": "UNDRIVEN",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "mutation_not_applicable",
+      "location_desc": "",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM3",
+      "mutation": "drop_semicolon",
+      "error_type": "SYNTAX",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "dry_run",
+      "location_desc": "dropped semicolon at offset 199",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM3",
+      "mutation": "drop_end",
+      "error_type": "SYNTAX",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "dry_run",
+      "location_desc": "dropped 'end' at offset 517",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM3",
+      "mutation": "width_truncate",
+      "error_type": "WIDTH_MISMATCH",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "dry_run",
+      "location_desc": "narrowed [1:0]->[0:0] at offset 205",
+      "mutation_compiles": true
+    },
+    {
+      "fsm_id": "FSM3",
+      "mutation": "typo_signal",
+      "error_type": "UNDEFINED_SIGNAL",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "dry_run",
+      "location_desc": "typo'd 'state' -> 'state_xx' at offset 273",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM3",
+      "mutation": "drop_else",
+      "error_type": "LATCH",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "dry_run",
+      "location_desc": "dropped else clause at offset 361",
+      "mutation_compiles": true
+    }
+  ]
+}

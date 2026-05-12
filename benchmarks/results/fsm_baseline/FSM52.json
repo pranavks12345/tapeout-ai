@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM52",
+  "file": "Fsm_onehot.v",
+  "language": "verilog",
+  "lines": 22,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.13,
+      "signals": 5,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 0
+    }
+  },
+  "errors": []
+}

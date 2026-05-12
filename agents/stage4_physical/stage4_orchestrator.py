@@ -1,6 +1,6 @@
 """
 ═══════════════════════════════════════════════════════════════════════════════
-STAGE 4 ORCHESTRATOR — Physical Design. Synthara. Perfected.
+STAGE 4 ORCHESTRATOR — Physical Design. TapeOut AI. Perfected.
 
 Complete RTL-to-GDSII flow with autonomous healing and user escalation.
 
@@ -38,7 +38,7 @@ from shared.config import (
     extract_json_from_response
 )
 
-logger = logging.getLogger("synthara.stage4")
+logger = logging.getLogger("tapeout_ai.stage4")
 
 @dataclass
 class Stage4Result:

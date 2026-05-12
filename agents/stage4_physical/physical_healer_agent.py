@@ -1,6 +1,6 @@
 """
 ═══════════════════════════════════════════════════════════════════════════════
-PHYSICAL HEALER AGENT — Synthara. Perfected.
+PHYSICAL HEALER AGENT — TapeOut AI. Perfected.
 
 AI-powered fix generation for physical design failures.
 Uses shared.config for AI, shared.validation for compile checking and
@@ -40,7 +40,7 @@ from agents.stage4_physical.physical_reasoner_agent import (
     FixLevel, FixRecommendation, PhysicalReasoningResult, DieAreaEstimator,
 )
 
-logger = logging.getLogger("synthara.physical_healer")
+logger = logging.getLogger("tapeout_ai.physical_healer")
 
 class FixType(Enum):
     RTL_MODIFICATION = "rtl_modification"

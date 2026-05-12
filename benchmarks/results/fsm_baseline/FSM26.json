@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM26",
+  "file": "debounced_counter.v",
+  "language": "verilog",
+  "lines": 96,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.29,
+      "signals": 8,
+      "modules": 1,
+      "fsms": 1,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

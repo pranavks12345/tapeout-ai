@@ -1,5 +1,5 @@
 """
-Synthara shared utilities.
+TapeOut AI shared utilities.
 
 Centralizes AI client management, Verilog validation, and temp file handling
 across all pipeline stages.

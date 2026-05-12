@@ -1,0 +1,23 @@
+{
+  "success": true,
+  "total_time_s": 0.0,
+  "input_files": 1,
+  "modules": 1,
+  "s1_errors_fixed": 0,
+  "s1_errors_remaining": 0,
+  "power_mw": 0.1819,
+  "area_gates": 7,
+  "synth_cells": 0,
+  "compile_ok": true,
+  "timing_passed": true,
+  "timing_wns_ns": 6.56,
+  "timing_achieved_freq_mhz": 290.6976744186046,
+  "timing_num_cells": 71,
+  "clock_name": "clk",
+  "s4_synth_passed": true,
+  "s4_timing_passed": true,
+  "s4_wns_ns": 0.0,
+  "s4_achieved_freq_mhz": 100.0,
+  "s4_num_cells": 71,
+  "gds_file": "/Users/sriyajammula/Documents/TapeOut AI/rtl-autopilot/benchmarks/results/fsm_full_pipeline/FSM83/Project_COE312.gds"
+}

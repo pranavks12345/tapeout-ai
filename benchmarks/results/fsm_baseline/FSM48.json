@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM48",
+  "file": "fsmCPU.v",
+  "language": "verilog",
+  "lines": 55,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.3,
+      "signals": 7,
+      "modules": 1,
+      "fsms": 1,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

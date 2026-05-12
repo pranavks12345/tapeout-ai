@@ -1,5 +1,5 @@
 """
-Stage 3 Orchestrator — Synthara. Perfected.
+Stage 3 Orchestrator — TapeOut AI. Perfected.
 Runs power + area optimization with real tech library,
 Yosys synthesis validation, formal equivalence checking, and before/after metrics.
 
@@ -30,7 +30,7 @@ from agents.stage3_optimization.synthesis import run_synthesis, SynthResult
 from agents.stage3_optimization.power_optimizer import PowerOptimizer, PowerResult
 from agents.stage3_optimization.area_optimizer import AreaOptimizer, AreaResult
 
-logger = logging.getLogger("synthara.stage3")
+logger = logging.getLogger("tapeout_ai.stage3")
 
 
 @dataclass
@@ -175,13 +175,31 @@ class Stage3Orchestrator:
                             print(f"      FEC FAIL: power optimization changed behavior — reverting")
                             print(f"           {fec.message}")
                         result.errors.append(f"Power FEC: {fec.summary}")
-                        result.power.applied = False
+                        result.power.applied = []
+                        # Record failure to KG as negative training signal
+                        try:
+                            from kg.auto_updater import record_fec_failure
+                            record_fec_failure(
+                                original_code=result.original_code,
+                                attempted_code=result.power.optimized_code,
+                                transformation="power_opt",
+                                error_type="power_optimization",
+                                error_message=fec.message,
+                                counterexample=str(fec.counterexample) if fec.counterexample else "",
+                                yosys_log=fec.yosys_log,
+                                stage="stage3",
+                                module_name=getattr(self, '_top_name', '') or '',
+                                fec_method=fec.method.value if fec.method else "",
+                                fec_runtime_s=fec.runtime_seconds,
+                            )
+                        except Exception:
+                            pass
                     else:
                         # FEC unavailable (no Yosys) — HARD GATE: reject unverified optimization
                         if self.verbose:
                             print(f"      FEC UNAVAILABLE: cannot verify power optimization — reverting")
                         result.errors.append("Power FEC: Yosys not available, optimization rejected")
-                        result.power.applied = False
+                        result.power.applied = []
             except Exception as e:
                 result.errors.append(f"Power: {e}")
                 if self.verbose:
@@ -213,15 +231,33 @@ class Stage3Orchestrator:
                             print(f"      FEC FAIL: area optimization changed behavior — reverting")
                             print(f"           {fec.message}")
                         result.errors.append(f"Area FEC: {fec.summary}")
-                        result.area.applied = False
+                        result.area.applied = []
                         current_code = pre_area_code
                         current_path = self._write_temp(current_code)
+                        # Record failure to KG as negative training signal
+                        try:
+                            from kg.auto_updater import record_fec_failure
+                            record_fec_failure(
+                                original_code=result.original_code,
+                                attempted_code=result.area.optimized_code,
+                                transformation="area_opt",
+                                error_type="area_optimization",
+                                error_message=fec.message,
+                                counterexample=str(fec.counterexample) if fec.counterexample else "",
+                                yosys_log=fec.yosys_log,
+                                stage="stage3",
+                                module_name=getattr(self, '_top_name', '') or '',
+                                fec_method=fec.method.value if fec.method else "",
+                                fec_runtime_s=fec.runtime_seconds,
+                            )
+                        except Exception:
+                            pass
                     else:
                         # FEC unavailable (no Yosys) — HARD GATE: reject unverified optimization
                         if self.verbose:
                             print(f"      FEC UNAVAILABLE: cannot verify area optimization — reverting")
                         result.errors.append("Area FEC: Yosys not available, optimization rejected")
-                        result.area.applied = False
+                        result.area.applied = []
                         current_code = pre_area_code
                         current_path = self._write_temp(current_code)
             except Exception as e:
@@ -270,12 +306,31 @@ class Stage3Orchestrator:
                     print(f"PASS ({fec.runtime_seconds:.1f}s)")
             elif fec and fec.status != FECStatus.EQUIVALENT:
                 result.fec_passed = False
+                attempted = current_code  # capture before revert
                 result.optimized_code = result.original_code
                 result.compile_ok = False
                 if self.verbose:
                     print(f"FAIL — reverting to original")
                     print(f"      {fec.message}")
                 result.errors.append(f"Final FEC: {fec.summary}")
+                # Record failure to KG as negative training signal
+                try:
+                    from kg.auto_updater import record_fec_failure
+                    record_fec_failure(
+                        original_code=result.original_code,
+                        attempted_code=attempted,
+                        transformation="stage3_final",
+                        error_type="optimization_combined",
+                        error_message=fec.message,
+                        counterexample=str(fec.counterexample) if fec.counterexample else "",
+                        yosys_log=fec.yosys_log,
+                        stage="stage3",
+                        module_name=getattr(self, '_top_name', '') or '',
+                        fec_method=fec.method.value if fec.method else "",
+                        fec_runtime_s=fec.runtime_seconds,
+                    )
+                except Exception:
+                    pass
             else:
                 # FEC unavailable (no Yosys)
                 result.fec_passed = False

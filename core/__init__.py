@@ -15,8 +15,6 @@ from .project_context import (
 
 from .project_manager import ProjectManager
 
-from .orchestrator_perfect import PerfectOrchestrator
-
 from .design_state import DesignState, Stage, FixStatus
 
 from .metrics import MetricsCollector
@@ -32,13 +30,12 @@ __all__ = [
     'CoverageTarget',
     'create_simple_project',
     'create_multi_file_project',
-    
+
     # Orchestration
-    'PerfectOrchestrator',
     'DesignState',
     'Stage',
     'FixStatus',
-    
+
     # Metrics
     'MetricsCollector'
 ]

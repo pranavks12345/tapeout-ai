@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM43",
+  "file": "Fsm3onehot.v",
+  "language": "verilog",
+  "lines": 18,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 3.15,
+      "signals": 4,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 0
+    }
+  },
+  "errors": []
+}

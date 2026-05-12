@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM84",
+  "file": "review2015_fsmonehot.v",
+  "language": "verilog",
+  "lines": 28,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.57,
+      "signals": 12,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 0
+    }
+  },
+  "errors": []
+}

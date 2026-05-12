@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM81",
+  "file": "moore_seq_detect.v",
+  "language": "verilog",
+  "lines": 65,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 1.86,
+      "signals": 6,
+      "modules": 1,
+      "fsms": 1,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

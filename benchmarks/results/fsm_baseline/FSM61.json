@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM61",
+  "file": "Full_Calculator_CU.v",
+  "language": "verilog",
+  "lines": 326,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 1.61,
+      "signals": 10,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

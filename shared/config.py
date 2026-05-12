@@ -1,6 +1,6 @@
 """
 ═══════════════════════════════════════════════════════════════════════════════
-SHARED CONFIG — SYNTHARA
+SHARED CONFIG — TapeOut AI
 
 Centralized AI client, model constants, and response parsing utilities.
 Every agent imports from here instead of managing its own API key / model.
@@ -12,7 +12,7 @@ Usage:
     if client:
         resp = client.messages.create(model=AI_MODEL, ...)
 
-Author: Synthara Team
+Author: TapeOut AI Team
 ═══════════════════════════════════════════════════════════════════════════════
 """
 
@@ -28,7 +28,7 @@ try:
 except ImportError:
     pass
 
-logger = logging.getLogger("synthara.config")
+logger = logging.getLogger("tapeout_ai.config")
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # AI MODEL CONFIGURATION
@@ -83,7 +83,14 @@ def get_ai_client():
     
     try:
         import anthropic
-        _cached_client = anthropic.Anthropic(api_key=api_key)
+        real_client = anthropic.Anthropic(api_key=api_key)
+        # Wrap with cost tracker so every agent's calls are recorded
+        try:
+            from shared.cost_tracker import TrackedAnthropicClient
+            _cached_client = TrackedAnthropicClient(real_client)
+        except Exception as e:
+            logger.debug(f"Cost tracker wrap failed (using raw client): {e}")
+            _cached_client = real_client
         logger.info(f"AI client initialized (model: {AI_MODEL})")
         return _cached_client
     except ImportError:

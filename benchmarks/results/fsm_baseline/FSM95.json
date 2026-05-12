@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM95",
+  "file": "vending_machine.v",
+  "language": "verilog",
+  "lines": 78,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 1.92,
+      "signals": 6,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

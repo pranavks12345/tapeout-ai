@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM28",
+  "file": "dp_fsm.v",
+  "language": "verilog",
+  "lines": 93,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.28,
+      "signals": 14,
+      "modules": 1,
+      "fsms": 1,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

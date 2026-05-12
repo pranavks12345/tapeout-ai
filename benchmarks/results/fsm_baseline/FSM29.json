@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM29",
+  "file": "ece241_2013_q4.v",
+  "language": "verilog",
+  "lines": 47,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.24,
+      "signals": 9,
+      "modules": 1,
+      "fsms": 1,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

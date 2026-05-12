@@ -231,23 +231,30 @@ class PipelineOrchestrator:
                 print(f"\n  ❌ Input not found: {input_path}")
             return result
         
-        if input_path.is_file() and not input_path.suffix == '.v':
-            result.errors.append(f"Not a Verilog file: {input_path}")
+        # Accept Verilog and SystemVerilog. SV files are converted to V2001
+        # in Foundation via sv2v before parsing — see foundation/sv_converter.py.
+        _RTL_SUFFIXES = {".v", ".sv", ".vh", ".svh"}
+        if input_path.is_file() and input_path.suffix.lower() not in _RTL_SUFFIXES:
+            result.errors.append(
+                f"Not an RTL file: {input_path} (expected one of {_RTL_SUFFIXES})")
             result.success = False
             if self.verbose:
-                print(f"\n  ❌ Not a Verilog file: {input_path}")
+                print(f"\n  ❌ Not an RTL file: {input_path}")
             return result
-        
+
         # Set up output directory
         if output_dir is None:
             output_dir = Path(tempfile.mkdtemp(prefix="rtl_autopilot_"))
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
         result.output_dir = output_dir
-        
-        # Catalog input files
+
+        # Catalog input files (both .v and .sv if directory was given)
         if input_path.is_dir():
-            result.input_files = [f.name for f in sorted(input_path.glob("*.v"))]
+            result.input_files = sorted(
+                f.name for f in input_path.iterdir()
+                if f.is_file() and f.suffix.lower() in _RTL_SUFFIXES
+            )
         else:
             result.input_files = [input_path.name]
         

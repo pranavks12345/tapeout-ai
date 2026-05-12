@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM10",
+  "file": "authentication.v",
+  "language": "verilog",
+  "lines": 222,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 1.67,
+      "signals": 9,
+      "modules": 2,
+      "fsms": 0,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

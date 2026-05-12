@@ -1,6 +1,6 @@
 """
 ═══════════════════════════════════════════════════════════════════════════════
-PHYSICAL REASONER AGENT — Synthara. Perfected.
+PHYSICAL REASONER AGENT — TapeOut AI. Perfected.
 
 AI-powered root cause analysis for physical design failures.
 
@@ -35,7 +35,7 @@ if str(_PROJECT_ROOT) not in sys.path:
 
 from shared.config import get_ai_client, AI_MODEL, AI_TOKENS_ANALYSIS, extract_json_from_response
 
-logger = logging.getLogger("synthara.physical_reasoner")
+logger = logging.getLogger("tapeout_ai.physical_reasoner")
 
 class FailureStage(Enum):
     SYNTHESIS = "synthesis"

@@ -145,21 +145,76 @@ class FoundationOrchestrator:
     def _parse_design(self, bundle) -> DesignDatabase:
         if self.verbose:
             print("🔍 Stage 2: Parsing design...")
-        
+
         try:
+            # Pre-parse: convert any SystemVerilog files to Verilog-2001 via sv2v.
+            # The parser receives a transformed file list; the original bundle
+            # is left untouched. If conversion fails, the original file is kept
+            # and the parser will (correctly) fail on it.
+            from foundation.sv_converter import convert_files_if_needed
+            rewritten_files, conv_diagnostics = convert_files_if_needed(
+                bundle.rtl_files)
+            if self.verbose:
+                for msg in conv_diagnostics:
+                    print(f"   {msg}")
+
             db = DesignDatabase()
-            db.load_from_files(bundle.rtl_files, verbose=self.verbose)
-            
+            db.load_from_files(rewritten_files, verbose=self.verbose)
+
             if self.verbose:
                 print(f"   Modules: {len(db.modules)}")
                 print(f"   Signals: {db.total_signals}")
                 print(f"   Clock domains: {len(db.clock_domains)}")
-            
+
+            # Sanity check: count `module` keywords in source files vs parsed
+            # modules. If source has modules but the AST is empty, parser
+            # silently dropped the file. Fail loudly with diagnosis.
+            # Note: we check the (possibly converted) files we actually parsed.
+            self._verify_parse_completeness_paths(rewritten_files, db)
+
             return db
         except Exception as e:
             if self.verbose:
                 print(f"   ⚠️  Error parsing design: {e}")
             raise
+
+    def _verify_parse_completeness_paths(self, rtl_paths, db: DesignDatabase) -> None:
+        """
+        Catch silent parse failures. If the source contains module declarations
+        but the AST has zero modules, the parser produced an empty result.
+        Raise with a useful diagnosis listing the SV features that triggered
+        the problem (if any).
+        """
+        import re
+        from foundation.dialect_detector import sv_features_used
+
+        source_module_count = 0
+        sv_features = set()
+        for f in rtl_paths:
+            try:
+                text = Path(f).read_text(errors="ignore")
+            except Exception:
+                continue
+            source_module_count += len(re.findall(
+                r'^\s*module\s+\w+', text, flags=re.MULTILINE))
+            sv_features.update(sv_features_used(text))
+
+        parsed_module_count = len(db.modules)
+        if source_module_count > 0 and parsed_module_count == 0:
+            files = ", ".join(Path(f).name for f in rtl_paths)
+            if sv_features:
+                feat_list = ", ".join(sorted(sv_features)[:6])
+                raise ValueError(
+                    f"Parser produced empty AST ({source_module_count} module "
+                    f"declarations in source, 0 parsed). Unhandled "
+                    f"SystemVerilog features after sv2v: {feat_list}. "
+                    f"Files: {files}."
+                )
+            raise ValueError(
+                f"Parser produced empty AST ({source_module_count} module "
+                f"declarations in source, 0 parsed). Files: {files}. "
+                f"Re-run with verbose=True to see parser diagnostics."
+            )
     
     # ───────────────────────────────────────────────────────────────────────
     # STAGE 3: Parse Constraints
@@ -269,20 +324,32 @@ class FoundationOrchestrator:
             print("🔄 Stage 6: Extracting FSMs...")
         
         try:
+            # Convert any SystemVerilog files to Verilog-2001 first, so the
+            # FSM extractor sees plain Verilog (its regex patterns assume
+            # `localparam` / `case` style, not SV `typedef enum` / `logic`).
+            # Falls through to the original file if conversion is unavailable.
+            try:
+                from foundation.sv_converter import convert_files_if_needed
+                rtl_files, _ = convert_files_if_needed(bundle.rtl_files)
+            except Exception as e:
+                if self.verbose:
+                    print(f"   (sv2v conversion skipped: {e})")
+                rtl_files = bundle.rtl_files
+
             all_fsms = []
-            for rtl_file in bundle.rtl_files:
+            for rtl_file in rtl_files:
                 try:
                     file_fsms = _extract_fsms_from_file(rtl_file, verbose=False)
                     all_fsms.extend(file_fsms)
                 except Exception as e:
                     if self.verbose:
                         print(f"   ⚠️  FSM extraction failed for {rtl_file}: {e}")
-            
+
             if self.verbose:
                 print(f"   FSMs found: {len(all_fsms)}")
-            
+
             return all_fsms
-        
+
         except Exception as e:
             if self.verbose:
                 print(f"   ⚠️  FSM extraction failed: {e}")

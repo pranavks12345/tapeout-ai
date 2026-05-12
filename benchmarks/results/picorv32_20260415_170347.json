@@ -1,0 +1,44 @@
+{
+  "design": "picorv32",
+  "timestamp": "2026-04-16T00:03:43.345924",
+  "success": false,
+  "total_duration_s": 4.42,
+  "qor": {
+    "design": "picorv32",
+    "pdk": "sky130hd",
+    "target_freq_mhz": 50.0
+  },
+  "stages": {
+    "foundation": {
+      "passed": false,
+      "skipped": false,
+      "duration_s": 1.41,
+      "metrics": {},
+      "errors": [
+        "ContinuousAssign.__init__() got an unexpected keyword argument 'rhs'"
+      ],
+      "warnings": []
+    },
+    "healing": {
+      "passed": false,
+      "skipped": false,
+      "duration_s": 2.41,
+      "metrics": {},
+      "errors": [
+        "Stage1Orchestrator.run() got an unexpected keyword argument 'work_dir'"
+      ],
+      "warnings": []
+    },
+    "optimization": {
+      "passed": false,
+      "skipped": false,
+      "duration_s": 0.59,
+      "metrics": {},
+      "errors": [
+        "ContinuousAssign.__init__() got an unexpected keyword argument 'rhs'"
+      ],
+      "warnings": []
+    }
+  },
+  "errors": []
+}

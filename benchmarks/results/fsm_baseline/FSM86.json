@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM86",
+  "file": "review2015_fsmshift_high.v",
+  "language": "verilog",
+  "lines": 25,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.27,
+      "signals": 5,
+      "modules": 1,
+      "fsms": 1,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

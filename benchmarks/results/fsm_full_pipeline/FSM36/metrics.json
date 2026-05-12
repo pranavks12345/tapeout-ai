@@ -1,0 +1,23 @@
+{
+  "success": true,
+  "total_time_s": 0.0,
+  "input_files": 1,
+  "modules": 1,
+  "s1_errors_fixed": 0,
+  "s1_errors_remaining": 0,
+  "power_mw": 0.0595,
+  "area_gates": 2,
+  "synth_cells": 0,
+  "compile_ok": true,
+  "timing_passed": true,
+  "timing_wns_ns": 6.5,
+  "timing_achieved_freq_mhz": 285.7142857142857,
+  "timing_num_cells": 2,
+  "clock_name": "clk",
+  "s4_synth_passed": true,
+  "s4_timing_passed": true,
+  "s4_wns_ns": 0.0,
+  "s4_achieved_freq_mhz": 100.0,
+  "s4_num_cells": 2,
+  "gds_file": "/Users/sriyajammula/Documents/TapeOut AI/rtl-autopilot/benchmarks/results/fsm_full_pipeline/FSM36/top_module.gds"
+}

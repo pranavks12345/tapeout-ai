@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM76",
+  "file": "mealy_hybrid.v",
+  "language": "verilog",
+  "lines": 82,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.23,
+      "signals": 0,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 0
+    }
+  },
+  "errors": []
+}

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import List, Dict, Optional, Union
 from datetime import datetime
 
-from project_context import Project, ProjectRequirements, create_simple_project, create_multi_file_project
+from core.project_context import Project, ProjectRequirements, create_simple_project, create_multi_file_project
 
 class ProjectManager:
     """

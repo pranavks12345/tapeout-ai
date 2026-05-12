@@ -47,6 +47,12 @@ from foundation.foundation_orchestrator import build_foundation
 logger = logging.getLogger("tapeout_ai.healer")
 
 
+# Sliding window: how many prior failed attempts to include in each prompt.
+# Bounds prompt size on long iteration loops (mirrors AutoChip's pattern of
+# dropping oldest messages — the most recent failures are most relevant).
+PREVIOUS_ATTEMPTS_WINDOW = 3
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 # DATA STRUCTURES
 # ═══════════════════════════════════════════════════════════════════════════
@@ -553,8 +559,12 @@ VERIFIED FIX EXAMPLE:
 """
 
         if previous_attempts:
+            # Sliding window: only show the last N failed attempts to keep
+            # prompt size bounded across long iteration loops. The most
+            # recent failures are most relevant; old ones drop off.
+            recent_attempts = previous_attempts[-PREVIOUS_ATTEMPTS_WINDOW:]
             p += "\n⚠ THESE APPROACHES ALREADY FAILED — DO NOT REPEAT:\n"
-            for att in previous_attempts:
+            for att in recent_attempts:
                 errs = ', '.join(att.validation_errors[:3])
                 p += f"  - {att.strategy.value}: {errs}\n"
                 # Show what was wrong with the generated code

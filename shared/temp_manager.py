@@ -1,6 +1,6 @@
 """
 ═══════════════════════════════════════════════════════════════════════════════
-SHARED TEMP MANAGER — SYNTHARA
+SHARED TEMP MANAGER — TapeOut AI
 
 Context manager for temporary file lifecycle management.
 Fixes the temp file leak problem found in every stage.
@@ -32,7 +32,7 @@ Usage:
     finally:
         tmp.cleanup()
 
-Author: Synthara Team
+Author: TapeOut AI Team
 ═══════════════════════════════════════════════════════════════════════════════
 """
 
@@ -43,7 +43,7 @@ import logging
 from pathlib import Path
 from typing import List, Optional, Union
 
-logger = logging.getLogger("synthara.temp")
+logger = logging.getLogger("tapeout_ai.temp")
 
 
 class TempFileManager:
@@ -54,7 +54,7 @@ class TempFileManager:
     Cleans all of them on __exit__ or explicit cleanup() call.
     """
     
-    def __init__(self, prefix: str = "synthara_", base_dir: Optional[str] = None):
+    def __init__(self, prefix: str = "tapeout_ai_", base_dir: Optional[str] = None):
         """
         Args:
             prefix: Prefix for temp files/dirs (helps identify in /tmp)

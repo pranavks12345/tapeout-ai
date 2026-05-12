@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM83",
+  "file": "Project_COE312.v",
+  "language": "verilog",
+  "lines": 68,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.44,
+      "signals": 6,
+      "modules": 1,
+      "fsms": 2,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

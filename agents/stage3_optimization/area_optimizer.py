@@ -21,7 +21,7 @@ from agents.stage3_optimization.tech_library import AreaModel, TechNode, CELL_LI
 from agents.stage3_optimization.synthesis import run_synthesis, SynthResult
 from agents.stage3_optimization.ast_analyzer import analyze_ast, ASTAnalysis
 
-logger = logging.getLogger("synthara.area")
+logger = logging.getLogger("tapeout_ai.area")
 
 
 def _sig_type_str(sig) -> str:

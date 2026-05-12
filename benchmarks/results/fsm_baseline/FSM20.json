@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM20",
+  "file": "CombinationLock.v",
+  "language": "verilog",
+  "lines": 57,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.34,
+      "signals": 14,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

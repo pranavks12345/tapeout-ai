@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM71",
+  "file": "m2014_q6b.v",
+  "language": "verilog",
+  "lines": 27,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.28,
+      "signals": 4,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 0
+    }
+  },
+  "errors": []
+}

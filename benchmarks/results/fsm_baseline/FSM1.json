@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM1",
+  "file": "2012_q2b.v",
+  "language": "verilog",
+  "lines": 11,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.11,
+      "signals": 4,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 0
+    }
+  },
+  "errors": []
+}

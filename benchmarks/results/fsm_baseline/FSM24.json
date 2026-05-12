@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM24",
+  "file": "Conwaylife.v",
+  "language": "verilog",
+  "lines": 61,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 1.61,
+      "signals": 1,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 0
+    }
+  },
+  "errors": []
+}

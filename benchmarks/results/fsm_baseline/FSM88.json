@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM88",
+  "file": "RFSM.v",
+  "language": "verilog",
+  "lines": 104,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.26,
+      "signals": 15,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

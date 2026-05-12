@@ -1,0 +1,224 @@
+{
+  "total_attempts": 15,
+  "by_outcome": {
+    "verified_equivalent": 7,
+    "fec_not_equivalent": 4,
+    "fec_undetermined": 0,
+    "fec_error": 0,
+    "mutation_not_applicable": 4,
+    "healer_returned_none": 0,
+    "healed_does_not_compile": 0,
+    "other": 0
+  },
+  "by_mutation": {
+    "swap_blocking": {
+      "total": 5,
+      "verified": 3
+    },
+    "drop_default": {
+      "total": 5,
+      "verified": 3
+    },
+    "break_sens_list": {
+      "total": 5,
+      "verified": 1
+    }
+  },
+  "results": [
+    {
+      "fsm_id": "FSM25",
+      "mutation": "swap_blocking",
+      "error_type": "BLKSEQ",
+      "success": false,
+      "healer_returned_code": true,
+      "healed_compiles": true,
+      "fec_status": "not_equivalent",
+      "fec_runtime_s": 0.42,
+      "error_reason": "fec_not_equivalent",
+      "location_desc": "swapped <= for = at offset 1964",
+      "mutation_compiles": true
+    },
+    {
+      "fsm_id": "FSM25",
+      "mutation": "drop_default",
+      "error_type": "LATCH",
+      "success": false,
+      "healer_returned_code": true,
+      "healed_compiles": true,
+      "fec_status": "not_equivalent",
+      "fec_runtime_s": 0.48,
+      "error_reason": "fec_not_equivalent",
+      "location_desc": "removed default at offset 1797",
+      "mutation_compiles": true
+    },
+    {
+      "fsm_id": "FSM25",
+      "mutation": "break_sens_list",
+      "error_type": "SENSITIVITY_ERROR",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "mutation_not_applicable",
+      "location_desc": "",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM26",
+      "mutation": "swap_blocking",
+      "error_type": "BLKSEQ",
+      "success": true,
+      "healer_returned_code": true,
+      "healed_compiles": true,
+      "fec_status": "equivalent",
+      "fec_runtime_s": 0.9,
+      "error_reason": "",
+      "location_desc": "swapped <= for = at offset 918",
+      "mutation_compiles": true
+    },
+    {
+      "fsm_id": "FSM26",
+      "mutation": "drop_default",
+      "error_type": "LATCH",
+      "success": true,
+      "healer_returned_code": true,
+      "healed_compiles": true,
+      "fec_status": "equivalent",
+      "fec_runtime_s": 1.01,
+      "error_reason": "",
+      "location_desc": "removed default at offset 2300",
+      "mutation_compiles": true
+    },
+    {
+      "fsm_id": "FSM26",
+      "mutation": "break_sens_list",
+      "error_type": "SENSITIVITY_ERROR",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "mutation_not_applicable",
+      "location_desc": "",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM27",
+      "mutation": "swap_blocking",
+      "error_type": "BLKSEQ",
+      "success": false,
+      "healer_returned_code": true,
+      "healed_compiles": true,
+      "fec_status": "not_equivalent",
+      "fec_runtime_s": 0.4,
+      "error_reason": "fec_not_equivalent",
+      "location_desc": "swapped <= for = at offset 1968",
+      "mutation_compiles": true
+    },
+    {
+      "fsm_id": "FSM27",
+      "mutation": "drop_default",
+      "error_type": "LATCH",
+      "success": false,
+      "healer_returned_code": true,
+      "healed_compiles": true,
+      "fec_status": "not_equivalent",
+      "fec_runtime_s": 0.45,
+      "error_reason": "fec_not_equivalent",
+      "location_desc": "removed default at offset 1801",
+      "mutation_compiles": true
+    },
+    {
+      "fsm_id": "FSM27",
+      "mutation": "break_sens_list",
+      "error_type": "SENSITIVITY_ERROR",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "mutation_not_applicable",
+      "location_desc": "",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM28",
+      "mutation": "swap_blocking",
+      "error_type": "BLKSEQ",
+      "success": true,
+      "healer_returned_code": true,
+      "healed_compiles": true,
+      "fec_status": "equivalent",
+      "fec_runtime_s": 2.22,
+      "error_reason": "",
+      "location_desc": "swapped <= for = at offset 1299",
+      "mutation_compiles": true
+    },
+    {
+      "fsm_id": "FSM28",
+      "mutation": "drop_default",
+      "error_type": "LATCH",
+      "success": true,
+      "healer_returned_code": true,
+      "healed_compiles": true,
+      "fec_status": "equivalent",
+      "fec_runtime_s": 3.0,
+      "error_reason": "",
+      "location_desc": "removed default at offset 1853",
+      "mutation_compiles": true
+    },
+    {
+      "fsm_id": "FSM28",
+      "mutation": "break_sens_list",
+      "error_type": "SENSITIVITY_ERROR",
+      "success": false,
+      "healer_returned_code": false,
+      "healed_compiles": false,
+      "fec_status": "",
+      "fec_runtime_s": 0.0,
+      "error_reason": "mutation_not_applicable",
+      "location_desc": "",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM29",
+      "mutation": "swap_blocking",
+      "error_type": "BLKSEQ",
+      "success": true,
+      "healer_returned_code": true,
+      "healed_compiles": true,
+      "fec_status": "equivalent",
+      "fec_runtime_s": 0.29,
+      "error_reason": "",
+      "location_desc": "swapped <= for = at offset 304",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM29",
+      "mutation": "drop_default",
+      "error_type": "LATCH",
+      "success": true,
+      "healer_returned_code": true,
+      "healed_compiles": true,
+      "fec_status": "equivalent",
+      "fec_runtime_s": 0.14,
+      "error_reason": "",
+      "location_desc": "removed default at offset 723",
+      "mutation_compiles": false
+    },
+    {
+      "fsm_id": "FSM29",
+      "mutation": "break_sens_list",
+      "error_type": "SENSITIVITY_ERROR",
+      "success": true,
+      "healer_returned_code": true,
+      "healed_compiles": true,
+      "fec_status": "equivalent",
+      "fec_runtime_s": 0.13,
+      "error_reason": "",
+      "location_desc": "replaced @(*) with @(posedge clk) at offset 394",
+      "mutation_compiles": false
+    }
+  ]
+}

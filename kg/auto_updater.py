@@ -1,6 +1,6 @@
 """
 ===============================================================================
-KNOWLEDGE GRAPH AUTO-UPDATER — SYNTHARA
+KNOWLEDGE GRAPH AUTO-UPDATER — TapeOut AI
 
 Automatically writes successful healing results back to the Neo4j knowledge
 graph. After every successful fix that passes validation (and optionally FEC),
@@ -42,7 +42,7 @@ Usage:
     )
     updater.close()
 
-Author: Synthara
+Author: TapeOut AI
 ===============================================================================
 """
 
@@ -54,7 +54,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Dict, List, Optional
 
-logger = logging.getLogger("synthara.kg.auto_updater")
+logger = logging.getLogger("tapeout_ai.kg.auto_updater")
 
 
 # =============================================================================
@@ -87,6 +87,39 @@ class FixRecord:
             # Hash on error content, not fix — so we can track multiple fixes for same bug
             self.hash = hashlib.md5(
                 f"{self.error_type}:{self.error_message}:{self.original_code[:500]}".encode()
+            ).hexdigest()[:12]
+
+
+@dataclass
+class FECFailureRecord:
+    """
+    A formal-equivalence-check failure: an attempted fix or optimization
+    that the FEC proved changes design behavior. These are stored as
+    negative training signal — the healer should learn to avoid them.
+    """
+    original_code: str          # The known-good design (gold)
+    attempted_code: str         # The fix/optimization that broke equivalence (gate)
+    transformation: str         # What was attempted: "healing", "power_opt", "area_opt"
+    error_type: str             # Original error type (if from healing) or opt technique
+    error_message: str          # Original error or opt description
+    counterexample: str         # Stringified counterexample from FEC
+    yosys_log_excerpt: str      # First 2KB of Yosys log for debugging
+    iteration: int              # Which healing/opt iteration produced this
+    stage: str                  # "stage1" / "stage3"
+    module_name: str = ""
+    file_path: str = ""
+    fec_method: str = ""        # "equiv_flow" / "miter_sat"
+    fec_runtime_s: float = 0.0
+    timestamp: str = ""
+    hash: str = ""
+
+    def __post_init__(self):
+        if not self.timestamp:
+            self.timestamp = datetime.utcnow().isoformat()
+        if not self.hash:
+            self.hash = hashlib.md5(
+                f"FEC_FAIL:{self.transformation}:{self.error_type}:"
+                f"{self.original_code[:300]}:{self.attempted_code[:300]}".encode()
             ).hexdigest()[:12]
 
 
@@ -241,6 +274,160 @@ class KGAutoUpdater:
                 self._flush_locked()
 
         return True
+
+    def record_fec_failure(
+        self,
+        original_code: str,
+        attempted_code: str,
+        transformation: str,
+        error_type: str = "UNKNOWN",
+        error_message: str = "",
+        counterexample: str = "",
+        yosys_log: str = "",
+        iteration: int = 0,
+        stage: str = "stage1",
+        module_name: str = "",
+        file_path: str = "",
+        fec_method: str = "",
+        fec_runtime_s: float = 0.0,
+    ) -> bool:
+        """
+        Record a formal-equivalence failure to the KG as negative training signal.
+
+        Called when FEC proves an attempted fix or optimization changed
+        design behavior. The (original, attempted, counterexample) tuple
+        becomes a labeled failure case that the reasoner can use to avoid
+        the same mistake on similar designs.
+
+        Args:
+            original_code: The known-good design (gold side of FEC)
+            attempted_code: The fix/optimization that broke equivalence (gate)
+            transformation: "healing" / "power_opt" / "area_opt"
+            error_type: Error type being healed, or optimization technique
+            error_message: Original error description
+            counterexample: Stringified counterexample from FECResult.counterexample
+            yosys_log: Yosys output (truncated to 2KB)
+            iteration: Which iteration produced this
+            stage: Pipeline stage that triggered FEC
+            fec_method: "equiv_flow" or "miter_sat"
+            fec_runtime_s: How long FEC took
+
+        Returns:
+            True if record was accepted
+        """
+        if not self.enabled:
+            return False
+
+        if not original_code or not attempted_code:
+            self._stats.setdefault("fec_failures_skipped", 0)
+            self._stats["fec_failures_skipped"] += 1
+            return False
+
+        if original_code.strip() == attempted_code.strip():
+            return False
+
+        record = FECFailureRecord(
+            original_code=original_code[:self.MAX_CODE_LENGTH],
+            attempted_code=attempted_code[:self.MAX_CODE_LENGTH],
+            transformation=transformation,
+            error_type=error_type or "UNKNOWN",
+            error_message=(error_message or "")[:500],
+            counterexample=(counterexample or "")[:2000],
+            yosys_log_excerpt=(yosys_log or "")[:2000],
+            iteration=iteration,
+            stage=stage,
+            module_name=module_name,
+            file_path=file_path,
+            fec_method=fec_method,
+            fec_runtime_s=fec_runtime_s,
+        )
+
+        # Failures are written immediately (don't go through batch buffer)
+        driver = self._get_driver()
+        if not driver:
+            self._stats.setdefault("fec_failures_failed", 0)
+            self._stats["fec_failures_failed"] += 1
+            return False
+
+        try:
+            with driver.session() as session:
+                self._write_fec_failure(session, record)
+            self._stats.setdefault("fec_failures_recorded", 0)
+            self._stats["fec_failures_recorded"] += 1
+            return True
+        except Exception as e:
+            logger.warning(f"KG FEC failure write failed: {e}")
+            self._stats.setdefault("fec_failures_failed", 0)
+            self._stats["fec_failures_failed"] += 1
+            return False
+
+    def _write_fec_failure(self, session, record: FECFailureRecord):
+        """Write a single FEC failure record to Neo4j."""
+        session.run(
+            """
+            MERGE (ff:FECFailure {hash: $hash})
+            ON CREATE SET
+                ff.original_code     = $original_code,
+                ff.attempted_code    = $attempted_code,
+                ff.transformation    = $transformation,
+                ff.error_type        = $error_type,
+                ff.error_message     = $error_message,
+                ff.counterexample    = $counterexample,
+                ff.yosys_log_excerpt = $yosys_log_excerpt,
+                ff.iteration         = $iteration,
+                ff.stage             = $stage,
+                ff.module_name       = $module_name,
+                ff.file_path         = $file_path,
+                ff.fec_method        = $fec_method,
+                ff.fec_runtime_s     = $fec_runtime_s,
+                ff.occurrence_count  = 1,
+                ff.created_at        = datetime(),
+                ff.source            = 'pipeline_fec_failure'
+            ON MATCH SET
+                ff.occurrence_count  = ff.occurrence_count + 1,
+                ff.last_seen_at      = datetime()
+            """,
+            hash=record.hash,
+            original_code=record.original_code,
+            attempted_code=record.attempted_code,
+            transformation=record.transformation,
+            error_type=record.error_type,
+            error_message=record.error_message,
+            counterexample=record.counterexample,
+            yosys_log_excerpt=record.yosys_log_excerpt,
+            iteration=record.iteration,
+            stage=record.stage,
+            module_name=record.module_name,
+            file_path=record.file_path,
+            fec_method=record.fec_method,
+            fec_runtime_s=record.fec_runtime_s,
+        )
+
+        # Link to ErrorType hub if not unknown
+        if record.error_type and record.error_type != "UNKNOWN":
+            session.run(
+                """
+                MATCH (ff:FECFailure {hash: $hash})
+                WHERE NOT (ff)-[:FAILED_ON_TYPE]->()
+                MERGE (et:ErrorType {name: $error_type})
+                ON CREATE SET et.created_at = datetime()
+                CREATE (ff)-[:FAILED_ON_TYPE]->(et)
+                """,
+                hash=record.hash, error_type=record.error_type,
+            )
+
+        # Link to Source hub
+        session.run(
+            """
+            MERGE (s:Source {name: 'pipeline_fec_failure'})
+            ON CREATE SET s.type = 'automated', s.created_at = datetime()
+            WITH s
+            MATCH (ff:FECFailure {hash: $hash})
+            WHERE NOT (ff)-[:FROM_SOURCE]->()
+            CREATE (ff)-[:FROM_SOURCE]->(s)
+            """,
+            hash=record.hash,
+        )
 
     def flush(self):
         """Flush any buffered records to Neo4j."""
@@ -538,6 +725,64 @@ def record_successful_fix(
         )
     except Exception as e:
         logger.debug(f"record_successful_fix failed: {e}")
+        return False
+
+
+def record_fec_failure(
+    original_code: str,
+    attempted_code: str,
+    transformation: str,
+    error_type: str = "UNKNOWN",
+    error_message: str = "",
+    counterexample: str = "",
+    yosys_log: str = "",
+    iteration: int = 0,
+    stage: str = "stage1",
+    module_name: str = "",
+    file_path: str = "",
+    fec_method: str = "",
+    fec_runtime_s: float = 0.0,
+) -> bool:
+    """
+    Convenience function — records a FEC failure using the global singleton.
+
+    This is the ONE function callers should use to log a FEC failure.
+    Every formal failure becomes future training signal in the KG.
+
+    Example:
+        from kg.auto_updater import record_fec_failure
+
+        if fec_result.status == FECStatus.NOT_EQUIVALENT:
+            record_fec_failure(
+                original_code=original,
+                attempted_code=optimized,
+                transformation="power_opt",
+                error_type="fsm_reencoding",
+                counterexample=str(fec_result.counterexample),
+                yosys_log=fec_result.yosys_log,
+                fec_method=fec_result.method.value,
+                fec_runtime_s=fec_result.runtime_seconds,
+            )
+    """
+    try:
+        updater = get_auto_updater()
+        return updater.record_fec_failure(
+            original_code=original_code,
+            attempted_code=attempted_code,
+            transformation=transformation,
+            error_type=error_type,
+            error_message=error_message,
+            counterexample=counterexample,
+            yosys_log=yosys_log,
+            iteration=iteration,
+            stage=stage,
+            module_name=module_name,
+            file_path=file_path,
+            fec_method=fec_method,
+            fec_runtime_s=fec_runtime_s,
+        )
+    except Exception as e:
+        logger.debug(f"record_fec_failure failed: {e}")
         return False
 
 

@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM53",
+  "file": "fsmPeripheral.v",
+  "language": "verilog",
+  "lines": 53,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.14,
+      "signals": 8,
+      "modules": 1,
+      "fsms": 1,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

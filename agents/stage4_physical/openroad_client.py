@@ -553,8 +553,9 @@ class OpenROADClient:
     
     def __del__(self):
         """Cleanup temp directory if we created one"""
-        if self._temp_dir and os.path.exists(self._temp_dir):
-            shutil.rmtree(self._temp_dir, ignore_errors=True)
+        td = getattr(self, "_temp_dir", None)
+        if td and os.path.exists(td):
+            shutil.rmtree(td, ignore_errors=True)
     
     def _verify_docker(self) -> None:
         """Verify Docker is available and image exists"""
@@ -961,8 +962,6 @@ report_wns
                     f"GDSII generation not supported for {self.pdk.name} "
                     f"(no Magic tech file or cell GDS configured)")
                 return None
-quit -noprompt
-"""
             self._write_file("def2gds.tcl", magic_script)
             
             stdout, stderr, rc = self._run_docker_command(

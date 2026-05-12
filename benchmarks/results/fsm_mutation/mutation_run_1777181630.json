@@ -1,0 +1,34 @@
+{
+  "total_attempts": 1,
+  "by_outcome": {
+    "verified_equivalent": 1,
+    "fec_not_equivalent": 0,
+    "fec_undetermined": 0,
+    "fec_error": 0,
+    "mutation_not_applicable": 0,
+    "healer_returned_none": 0,
+    "healed_does_not_compile": 0,
+    "other": 0
+  },
+  "by_mutation": {
+    "swap_blocking": {
+      "total": 1,
+      "verified": 1
+    }
+  },
+  "results": [
+    {
+      "fsm_id": "FSM22",
+      "mutation": "swap_blocking",
+      "error_type": "BLKSEQ",
+      "success": true,
+      "healer_returned_code": true,
+      "healed_compiles": true,
+      "fec_status": "equivalent",
+      "fec_runtime_s": 2.34,
+      "error_reason": "",
+      "location_desc": "swapped <= for = at offset 1350",
+      "mutation_compiles": true
+    }
+  ]
+}

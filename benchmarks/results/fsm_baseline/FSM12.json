@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM12",
+  "file": "bit_diff_fsmd_1p.v",
+  "language": "verilog",
+  "lines": 147,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 1.13,
+      "signals": 0,
+      "modules": 0,
+      "fsms": 0,
+      "clocks": 0
+    }
+  },
+  "errors": []
+}

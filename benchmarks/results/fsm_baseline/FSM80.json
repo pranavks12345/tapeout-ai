@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM80",
+  "file": "moore_automate.v",
+  "language": "verilog",
+  "lines": 99,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 1.77,
+      "signals": 11,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

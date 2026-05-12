@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM65",
+  "file": "LandingGearController.v",
+  "language": "verilog",
+  "lines": 202,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.61,
+      "signals": 14,
+      "modules": 1,
+      "fsms": 1,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

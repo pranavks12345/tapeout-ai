@@ -1,6 +1,6 @@
 """
 ===============================================================================
-OPEN-SOURCE REPOSITORY MINER — SYNTHARA
+OPEN-SOURCE REPOSITORY MINER — TapeOut AI
 
 Mines real-world Verilog bug fixes from open-source GitHub repositories.
 Zero LLM API calls — uses iverilog/verilator as the classifier.
@@ -24,7 +24,7 @@ Usage:
     python -m kg.opensource_miner --max-commits 50    # Limit commits per repo
     python -m kg.opensource_miner --list-repos        # Show repo list
 
-Author: Synthara
+Author: TapeOut AI
 ===============================================================================
 """
 
@@ -41,7 +41,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Set
 
-logger = logging.getLogger("synthara.kg.miner")
+logger = logging.getLogger("tapeout_ai.kg.miner")
 
 
 # =============================================================================
@@ -759,7 +759,7 @@ class KGWriter:
 class OpenSourceMiner:
     """Orchestrates mining across multiple repositories."""
 
-    def __init__(self, clone_dir: str = "/tmp/synthara_mining",
+    def __init__(self, clone_dir: str = "/tmp/tapeout_ai_mining",
                  max_commits: int = 200, repos: Optional[List[str]] = None):
         self.clone_dir = clone_dir
         self.max_commits = max_commits
@@ -936,8 +936,8 @@ def main():
                         help="Mine specific repos (short name or owner/repo)")
     parser.add_argument("--max-commits", type=int, default=200,
                         help="Max commits to scan per repo (default: 200)")
-    parser.add_argument("--clone-dir", default="/tmp/synthara_mining",
-                        help="Directory for git clones (default: /tmp/synthara_mining)")
+    parser.add_argument("--clone-dir", default="/tmp/tapeout_ai_mining",
+                        help="Directory for git clones (default: /tmp/tapeout_ai_mining)")
     parser.add_argument("--list-repos", action="store_true",
                         help="List available repos and exit")
     parser.add_argument("--export-json", type=str,
@@ -949,7 +949,7 @@ def main():
     args = parser.parse_args()
 
     print("=" * 70)
-    print("OPEN-SOURCE REPOSITORY MINER — SYNTHARA")
+    print("OPEN-SOURCE REPOSITORY MINER — TapeOut AI")
     print("Zero LLM API calls — linter-based classification")
     print("=" * 70)
 

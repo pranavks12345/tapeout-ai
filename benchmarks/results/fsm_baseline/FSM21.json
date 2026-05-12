@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM21",
+  "file": "combolock.v",
+  "language": "verilog",
+  "lines": 55,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.11,
+      "signals": 14,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

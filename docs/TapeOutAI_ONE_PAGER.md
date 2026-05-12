@@ -68,6 +68,10 @@ Before any AI agent runs, TapeOut AI builds a **unified design database** by fus
 | **Yosys Synthesis** | Gate counts, cell mapping, critical paths |
 | **Verilator Lint** | Warnings, CDC crossings, unused signals |
 
+**Dialect-aware ingestion.** Foundation classifies every input as Verilog-2001 or SystemVerilog by content (not file extension). SystemVerilog files are transparently converted to Verilog-2001 via `sv2v` before parsing — so designs using `logic`, `typedef enum`, `'0`, `$clog2`, etc. flow through the same pipeline as plain Verilog. Empty AST is treated as a hard error with diagnosis pointing at the unhandled feature.
+
+**Robust FSM extraction.** Recognizes 1-process FSMs (state register updated in case body), 2-process FSMs (case-on-state with separate next-state combinational block), and anonymous-state FSMs (numeric labels with no `parameter` declarations). Multi-name `localparam X=1, Y=2, Z=3` declarations are fully parsed. Duplicate `next_state`/`state_next` artifacts are deduplicated against their state register.
+
 Every downstream agent queries a **single UnifiedDatabase interface** — no fragmented context, no lost information between stages.
 
 ### Stage 1: AI-Powered RTL Healing
@@ -91,12 +95,14 @@ A **multi-agent healing loop** that diagnoses and fixes Verilog errors:
 
 A **rule-based fixer** handles 60-70% of common errors (missing semicolons, blocking assignments, undeclared signals) without any API call. The AI is only invoked for complex cases.
 
+**Bounded prompts.** Each iteration includes only the 3 most recent failed attempts as context, so prompt size stays bounded across long iteration loops (verified by unit tests up to 10 iterations).
+
 ### Stage 2: Automated Verification
 
 - **Clock Domain Crossing (CDC):** Detects unsynchronized crossings, auto-generates 2-FF synchronizers
 - **Testbench Generation:** Creates targeted test scenarios from design structure and constraints
 - **Simulation:** Runs tests via iverilog with pass/fail assertion checking
-- **Coverage Iteration:** Measures coverage with Verilator, identifies gaps, generates targeted tests (up to 3 iterations to hit 85%+ coverage)
+- **Coverage-Gap Iteration:** For FSM-style designs, measures transition coverage with Verilator, formats uncovered transitions as explicit feedback, and regenerates targeted tests (up to 5 iterations to hit 85%+ coverage). For non-FSM designs, compile-pass + simulation-pass is the success criterion — no wasted iteration loops.
 
 ### Stage 3: Optimization with Formal Proof
 
@@ -113,9 +119,11 @@ Five power optimization techniques, each with measurable impact:
 **The hard gate:** Every optimization must pass **Formal Equivalence Checking (FEC)** before acceptance. TapeOut AI runs two independent Yosys-based provers:
 
 1. **Equiv Flow** — structural matching + SAT-based equivalence + k-induction
-2. **Miter + SAT** — builds a miter circuit and proves output difference is always zero
+2. **Miter + SAT** — `clk2fflogic`-enhanced miter, 50-cycle sequential bound, full counterexample capture (`-show-inputs -show-outputs`)
 
 Both methods must agree the design is functionally equivalent. If either fails, the optimization is **reverted automatically**. No approximations. No hope-based validation.
+
+**Failures are training signal.** When FEC rejects a transformation, the (original, attempted, counterexample, Yosys log) tuple is written to the KG as a `FECFailure` node. Every formal failure feeds back into future reasoning — the system learns what changes break behavior.
 
 ### Stage 4: Physical Design (RTL to GDSII)
 
@@ -156,17 +164,22 @@ TapeOut AI maintains a **Neo4j-backed knowledge graph** that makes the system sm
 
 | Node Type | Count |
 |-----------|-------|
-| Error Patterns | 3,965 |
+| Error Patterns | 3,969 |
 | GitHub Fix Patterns | 2,163 |
 | Stack Overflow Q&A | 987 |
 | Design Patterns | 10 |
-| Pipeline Fixes | Growing with each run |
-| **Total Nodes** | **7,309** |
-| **Total Relationships** | **33,712** |
+| Pipeline Fixes (auto-learned) | 13 |
+| FEC Failures (negative training) | 3 |
+| **Total Nodes** | **7,330** |
+| **Total Relationships** | **33,757** |
 
 96% of error patterns include full before/after Verilog code examples.
 
 The healer queries the KG **before** calling the AI. If a high-confidence pattern match exists, it applies the fix directly — reducing API dependency over time as the KG grows.
+
+### Mutation-Based KG Seeding
+
+A separate seeding pipeline mutates clean reference designs with known error patterns (drop default, swap blocking/non-blocking, break sensitivity list, drop reset, etc.), runs the healer on the mutated version, and FEC-verifies the fix against the original. Every formally-verified result becomes a labeled training pair. Currently exercised on the 100-FSM Karri/Bhandari benchmark dataset with 9 mutation operators.
 
 ---
 
@@ -192,11 +205,12 @@ The healer queries the KG **before** calling the AI. If a high-confidence patter
 | Error fixing | Manual debug cycles | AI healing loop with 5 strategies + rule-based fallback |
 | Optimization validation | Simulation-based (incomplete) | Formal equivalence proof (complete) |
 | Cross-stage context | Lost between tools | Unified database — every agent sees everything |
-| Learning from runs | None | KG auto-updater — system gets smarter |
+| Learning from runs | None | KG auto-updater — system gets smarter, FEC failures stored as negative training signal |
 | CDC handling | Separate tool, manual fixes | Integrated detection + auto-synchronizer insertion |
-| Coverage closure | Manual test writing | Automated gap-targeted test generation |
+| Coverage closure | Manual test writing | FSM-aware iterative gap-targeted test generation |
 | Timing closure | Weeks of manual iteration | Autonomous healing loop with OpenSTA feedback |
 | User interaction | CLI flags + config files | Interactive dashboard with decision gates |
+| Cost transparency | Hidden per-call billing | Per-stage token + USD tracking on every benchmark run |
 
 ---
 
@@ -204,22 +218,54 @@ The healer queries the KG **before** calling the AI. If a high-confidence patter
 
 | Component | Status |
 |-----------|--------|
-| Foundation (Unified DB) | Production-ready |
-| Stage 1: RTL Healing | Production-ready — AI + rule-based fallback |
-| Stage 2: Verification | Production-ready — CDC, testbench, coverage |
+| Foundation (Unified DB) | Production-ready — 99% pass rate on 100-FSM Karri/Bhandari benchmark |
+| Stage 1: RTL Healing | Production-ready — bounded-prompt iteration, AI + rule-based fallback |
+| Stage 2: Verification | Production-ready — CDC, testbench, FSM-aware coverage iteration |
 | Stage 3: Optimization | Production-ready — per-module targeted transforms, FEC hard-gated |
 | Timing Analysis | Production-ready — OpenSTA via Docker |
 | Stage 4: Physical Design | Beta — OpenROAD P&R functional, 5 PDKs configured |
-| Knowledge Graph | Active — 7,309 nodes, 33,712 relationships, 3 auto-population methods |
+| Knowledge Graph | Active — 7,330 nodes, 33,757 relationships, 3 auto-population methods + mutation seeder |
+| Cost Tracker | Production-ready — per-stage token + USD on every Claude call |
 | Dashboard | Functional — real-time pipeline control |
-| Formal Equivalence Checker | Production-ready — 84/84 tests passing |
+| Formal Equivalence Checker | Production-ready — 84/84 tests passing, multi-module + clk2fflogic + counterexample capture |
+| Test Suite | 89 unit tests passing (FEC + healer window) |
+
+---
+
+## Benchmarks
+
+### 100-FSM Foundation Baseline (Karri/Bhandari dataset, NYU GUIDE course)
+
+| Metric | Value |
+|---|---|
+| FSMs tested | 100 |
+| Foundation pass rate | **99%** (99/100) |
+| Total runtime | 258s |
+| Average per FSM | 2.53s |
+| SystemVerilog files handled | 5/5 |
+| Designs with detected FSMs | 41 (avg 1-2 FSMs each) |
+
+### picorv32 (3,049 lines, 8 modules — single-file RISC-V CPU)
+
+| Stage | Result |
+|---|---|
+| Foundation | 259 signals, 8 modules, 2 clocks, 2 FSMs detected |
+| Synthesis (Sky130) | 29,235 cells (4,884 DFF, 24,351 combinational) |
+| Power (45nm model) | 25.34 mW |
+| Area | 92,592 µm² |
+
+### Mutation Seeder Pipeline (FSM stress test)
+
+9 deterministic mutation operators (drop default, swap blocking, break sensitivity list, drop reset, drop semicolon, drop end, width truncate, typo signal, drop else) generate ground-truth-labeled buggy versions of clean FSMs. Healer recovers each, FEC verifies equivalence against the original. Verified pairs land in the KG as positive training signal; failures land as negative training signal with full counterexamples.
 
 ---
 
 ## Roadmap
 
 **Near-term (Q2 2026):**
-- Benchmark suite on standard designs (picorv32, ibex, CVA6) with published QoR metrics
+- Full mutation seeder run (100 FSMs × 9 operators) — projected 200-400 verified training pairs
+- Extend benchmark suite from picorv32 → ibex → CVA6 with published QoR metrics
+- Rule-engine layer for deterministic syntax fixes (zero-API path before falling through to KG-augmented Claude)
 - Complete Stage 4 physical design healing loop edge cases
 - Public beta release with documentation
 

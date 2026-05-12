@@ -1,6 +1,6 @@
 """
 ===============================================================================
-PDK CONFIGURATION — SYNTHARA
+PDK CONFIGURATION — TapeOut AI
 
 Centralized PDK (Process Design Kit) configuration for all pipeline stages.
 Every PDK-specific parameter lives here — no hardcoded Sky130 paths anywhere.
@@ -27,7 +27,7 @@ Usage:
     print(pdk.liberty_file)
     print(pdk.metal_tracks)
 
-Author: Synthara
+Author: TapeOut AI
 ===============================================================================
 """
 
@@ -38,7 +38,7 @@ from enum import Enum
 import os
 import logging
 
-logger = logging.getLogger("synthara.pdk")
+logger = logging.getLogger("tapeout_ai.pdk")
 
 
 # =============================================================================

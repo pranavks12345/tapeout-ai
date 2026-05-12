@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM90",
+  "file": "tap_controller.v",
+  "language": "verilog",
+  "lines": 199,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.34,
+      "signals": 10,
+      "modules": 1,
+      "fsms": 1,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

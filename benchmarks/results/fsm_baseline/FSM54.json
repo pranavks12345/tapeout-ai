@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM54",
+  "file": "Fsm_ps2data.v",
+  "language": "verilog",
+  "lines": 51,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.12,
+      "signals": 8,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM60",
+  "file": "F_S_M.v",
+  "language": "verilog",
+  "lines": 407,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 3.52,
+      "signals": 25,
+      "modules": 1,
+      "fsms": 1,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

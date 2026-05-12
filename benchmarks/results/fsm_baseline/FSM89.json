@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM89",
+  "file": "segment_controller.v",
+  "language": "verilog",
+  "lines": 91,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.37,
+      "signals": 12,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

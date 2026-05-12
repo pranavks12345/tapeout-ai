@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM31",
+  "file": "ece241_2014_q5b_high.v",
+  "language": "verilog",
+  "lines": 43,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.11,
+      "signals": 6,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

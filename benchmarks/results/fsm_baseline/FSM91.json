@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM91",
+  "file": "TicketMachine.v",
+  "language": "verilog",
+  "lines": 163,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.41,
+      "signals": 10,
+      "modules": 1,
+      "fsms": 1,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

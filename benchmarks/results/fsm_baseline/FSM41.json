@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM41",
+  "file": "fsm3_1.v",
+  "language": "verilog",
+  "lines": 99,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 1.6,
+      "signals": 0,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 0
+    }
+  },
+  "errors": []
+}

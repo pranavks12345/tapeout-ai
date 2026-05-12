@@ -29,7 +29,7 @@ from agents.stage3_optimization.tech_library import (
 from agents.stage3_optimization.synthesis import run_synthesis, SynthResult
 from agents.stage3_optimization.ast_analyzer import analyze_ast, ASTAnalysis
 
-logger = logging.getLogger("synthara.power")
+logger = logging.getLogger("tapeout_ai.power")
 
 
 @dataclass

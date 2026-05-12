@@ -1,0 +1,16 @@
+{
+  "fsm_id": "FSM64",
+  "file": "is_fibonacci.v",
+  "language": "verilog",
+  "lines": 116,
+  "stages": {
+    "foundation": {
+      "status": "fail",
+      "duration_s": 45.0,
+      "error": "timeout after 45s"
+    }
+  },
+  "errors": [
+    "foundation: timeout after 45s"
+  ]
+}

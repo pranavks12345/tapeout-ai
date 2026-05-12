@@ -409,6 +409,8 @@ hierarchy -top {gold_module}
 proc
 flatten
 memory
+async2sync
+clk2fflogic
 opt_clean
 rename {gold_module} __gold
 
@@ -419,6 +421,7 @@ proc
 flatten {gate_module}
 memory
 async2sync
+clk2fflogic
 opt_clean
 rename {gate_module} __gate
 
@@ -435,7 +438,8 @@ opt -full
 # -prove trigger 0: prove that trigger (output difference) is always 0
 # -seq N: check up to N clock cycles for sequential designs
 # -set-init-zero: assume all FFs start at 0 (industry standard reset assumption)
-sat -prove trigger 0 -seq 20 -set-init-zero -show-all __miter
+# -show-all -show-inputs -show-outputs: capture full counterexample
+sat -prove trigger 0 -seq 50 -set-init-zero -show-all -show-inputs -show-outputs __miter
 """
     return script
 

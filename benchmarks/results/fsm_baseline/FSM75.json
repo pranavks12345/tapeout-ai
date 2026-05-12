@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM75",
+  "file": "mealy_fsm.v",
+  "language": "verilog",
+  "lines": 79,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.31,
+      "signals": 6,
+      "modules": 1,
+      "fsms": 1,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

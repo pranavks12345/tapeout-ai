@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM85",
+  "file": "review2015_fsmseq.v",
+  "language": "verilog",
+  "lines": 30,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.3,
+      "signals": 6,
+      "modules": 1,
+      "fsms": 1,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

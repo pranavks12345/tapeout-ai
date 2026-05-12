@@ -1,0 +1,6 @@
+[submodule "benchmarks/designs/ibex"]
+	path = benchmarks/designs/ibex
+	url = https://github.com/lowRISC/ibex.git
+[submodule "benchmarks/designs/picorv32"]
+	path = benchmarks/designs/picorv32
+	url = https://github.com/YosysHQ/picorv32.git

@@ -1,0 +1,593 @@
+[
+  {
+    "design": "2013_q2bfsm.v",
+    "top_module": "top_module",
+    "stages": {
+      "foundation": {
+        "status": "pass"
+      },
+      "stage1_healing": {
+        "status": "pass",
+        "errors_fixed": 0,
+        "errors_remaining": 0,
+        "iterations": 1
+      },
+      "stage2_verification": {
+        "status": "fail",
+        "iterations": 1,
+        "coverage": 0.0,
+        "cdc_violations": 0
+      },
+      "stage3_optimization": {
+        "status": "pass",
+        "fec_passed": false,
+        "synth_cells": 0,
+        "synth_cells_after": 0,
+        "power_mw_before": 0.2003089,
+        "power_mw_after": 0.20038231,
+        "area_gates_before": 8,
+        "area_gates_after": 8,
+        "applied_optimizations": []
+      },
+      "timing": {
+        "status": "pass",
+        "wns_ns": null,
+        "tns_ns": null,
+        "freq_mhz": 100.0,
+        "summary": "Timing: \u2705 PASS | WNS=0.00ns | 100/100MHz | 80 cells"
+      },
+      "stage4_physical": {
+        "status": "pass",
+        "summary": "Synth: \u2705 (80 cells) | Timing: \u2705 (WNS=0.00ns, 100MHz) | P&R: \u2705 | DRC: \u2705 | LVS: \u2705 | GDS: \u2705",
+        "has_def": false,
+        "has_gds": true
+      }
+    },
+    "errors": [],
+    "warnings": [],
+    "cost": {
+      "total_cost_usd": 0.113346,
+      "total_calls": 8,
+      "by_stage": {
+        "unknown": {
+          "calls": 8,
+          "input_tokens": 5582,
+          "output_tokens": 6440,
+          "cost_usd": 0.113346,
+          "by_model": {
+            "claude-sonnet-4-20250514": {
+              "input_tokens": 5582,
+              "output_tokens": 6440,
+              "calls": 8
+            }
+          }
+        }
+      }
+    },
+    "duration_s": 111.43,
+    "success": true,
+    "fsm_id": "FSM4",
+    "elapsed_s": 112.0
+  },
+  {
+    "design": "bit_diff_fsmd_2p_3.v",
+    "top_module": "bit_diff_fsmd_2p_3",
+    "stages": {
+      "foundation": {
+        "status": "pass"
+      },
+      "stage1_healing": {
+        "status": "fail",
+        "errors_fixed": 0,
+        "errors_remaining": 8,
+        "iterations": 2
+      },
+      "stage2_verification": {
+        "status": "pass",
+        "iterations": 1,
+        "coverage": 0.0,
+        "cdc_violations": 0
+      },
+      "stage3_optimization": {
+        "status": "fail",
+        "fec_passed": false,
+        "synth_cells": 0,
+        "synth_cells_after": 0,
+        "power_mw_before": 0.18770835000000005,
+        "power_mw_after": 0.18770835000000005,
+        "area_gates_before": 13,
+        "area_gates_after": 13,
+        "applied_optimizations": []
+      },
+      "timing": {
+        "status": "fail",
+        "wns_ns": null,
+        "tns_ns": null,
+        "freq_mhz": 0.0,
+        "summary": "Timing: synth failed (Parameter defaults can only be omitted in SystemVerilog mode!)"
+      },
+      "stage4_physical": {
+        "status": "fail",
+        "summary": "Synth: \u274c (0 cells) | Timing: \u274c (WNS=0.00ns, 0MHz)",
+        "has_def": false,
+        "has_gds": false
+      }
+    },
+    "errors": [
+      "Stage 1: 8 critical/high RTL errors remain"
+    ],
+    "warnings": [
+      "Stage 1: 8 RTL issues not resolved"
+    ],
+    "cost": {
+      "total_cost_usd": 0.40239,
+      "total_calls": 34,
+      "by_stage": {
+        "unknown": {
+          "calls": 34,
+          "input_tokens": 36015,
+          "output_tokens": 19623,
+          "cost_usd": 0.40239,
+          "by_model": {
+            "claude-sonnet-4-20250514": {
+              "input_tokens": 36015,
+              "output_tokens": 19623,
+              "calls": 34
+            }
+          }
+        }
+      }
+    },
+    "duration_s": 293.32,
+    "success": false,
+    "fsm_id": "FSM14",
+    "elapsed_s": 293.8
+  },
+  {
+    "design": "bit_diff_fsmd_2p_4.v",
+    "top_module": "bit_diff_fsmd_2p_4",
+    "stages": {
+      "foundation": {
+        "status": "pass"
+      },
+      "stage1_healing": {
+        "status": "fail",
+        "errors_fixed": 0,
+        "errors_remaining": 5,
+        "iterations": 2
+      },
+      "stage2_verification": {
+        "status": "pass",
+        "iterations": 1,
+        "coverage": 0.0,
+        "cdc_violations": 0
+      },
+      "stage3_optimization": {
+        "status": "fail",
+        "fec_passed": false,
+        "synth_cells": 0,
+        "synth_cells_after": 0,
+        "power_mw_before": 0.2321147500000001,
+        "power_mw_after": 0.2322978900000001,
+        "area_gates_before": 15,
+        "area_gates_after": 15,
+        "applied_optimizations": []
+      },
+      "timing": {
+        "status": "fail",
+        "wns_ns": null,
+        "tns_ns": null,
+        "freq_mhz": 0.0,
+        "summary": "Timing: synth failed (syntax error, unexpected TOK_ID, expecting ',' or '=' or ')')"
+      },
+      "stage4_physical": {
+        "status": "fail",
+        "summary": "Synth: \u274c (0 cells) | Timing: \u274c (WNS=0.00ns, 0MHz)",
+        "has_def": false,
+        "has_gds": false
+      }
+    },
+    "errors": [
+      "Stage 1: 5 critical/high RTL errors remain"
+    ],
+    "warnings": [
+      "Stage 1: 5 RTL issues not resolved"
+    ],
+    "cost": {
+      "total_cost_usd": 0.392364,
+      "total_calls": 30,
+      "by_stage": {
+        "unknown": {
+          "calls": 30,
+          "input_tokens": 31928,
+          "output_tokens": 19772,
+          "cost_usd": 0.392364,
+          "by_model": {
+            "claude-sonnet-4-20250514": {
+              "input_tokens": 31928,
+              "output_tokens": 19772,
+              "calls": 30
+            }
+          }
+        }
+      }
+    },
+    "duration_s": 276.28,
+    "success": false,
+    "fsm_id": "FSM15",
+    "elapsed_s": 276.8
+  },
+  {
+    "fsm_id": "FSM18",
+    "design": "bit_diff_fsmd_4p.v",
+    "top_module": "bit_diff_fsmd_4p",
+    "error": "timeout after 600s",
+    "elapsed_s": 600.0
+  },
+  {
+    "design": "ece241_2013_q4.v",
+    "top_module": "top_module",
+    "stages": {
+      "foundation": {
+        "status": "pass"
+      },
+      "stage1_healing": {
+        "status": "fail",
+        "errors_fixed": 12,
+        "errors_remaining": 4,
+        "iterations": 5
+      },
+      "stage2_verification": {
+        "status": "fail",
+        "iterations": 1,
+        "coverage": 0.349,
+        "cdc_violations": 0
+      },
+      "stage3_optimization": {
+        "status": "pass",
+        "fec_passed": false,
+        "synth_cells": 44,
+        "synth_cells_after": 0,
+        "power_mw_before": 0.16728768000000002,
+        "power_mw_after": 0.16728600000000005,
+        "area_gates_before": 44,
+        "area_gates_after": 35,
+        "applied_optimizations": []
+      },
+      "timing": {
+        "status": "pass",
+        "wns_ns": null,
+        "tns_ns": null,
+        "freq_mhz": 271.7391304347826,
+        "summary": "Timing: \u2705 PASS | WNS=6.32ns | 272/100MHz | 49 cells"
+      },
+      "stage4_physical": {
+        "status": "pass",
+        "summary": "Synth: \u2705 (49 cells) | Timing: \u2705 (WNS=0.00ns, 100MHz) | P&R: \u2705 | DRC: \u2705 | LVS: \u2705 | GDS: \u2705",
+        "has_def": false,
+        "has_gds": true
+      }
+    },
+    "errors": [
+      "Stage 1: 4 critical/high RTL errors remain"
+    ],
+    "warnings": [
+      "Stage 1: 4 RTL issues not resolved"
+    ],
+    "cost": {
+      "total_cost_usd": 0.365733,
+      "total_calls": 29,
+      "by_stage": {
+        "unknown": {
+          "calls": 29,
+          "input_tokens": 34286,
+          "output_tokens": 17525,
+          "cost_usd": 0.365733,
+          "by_model": {
+            "claude-sonnet-4-20250514": {
+              "input_tokens": 34286,
+              "output_tokens": 17525,
+              "calls": 29
+            }
+          }
+        }
+      }
+    },
+    "duration_s": 285.57,
+    "success": false,
+    "fsm_id": "FSM29",
+    "elapsed_s": 286.1
+  },
+  {
+    "design": "elevator.v",
+    "top_module": "elevator",
+    "stages": {
+      "foundation": {
+        "status": "pass"
+      },
+      "stage1_healing": {
+        "status": "fail",
+        "errors_fixed": 0,
+        "errors_remaining": 10,
+        "iterations": 2
+      },
+      "stage2_verification": {
+        "status": "fail",
+        "iterations": 1,
+        "coverage": 0.0,
+        "cdc_violations": 0
+      },
+      "stage3_optimization": {
+        "status": "pass",
+        "fec_passed": false,
+        "synth_cells": 0,
+        "synth_cells_after": 0,
+        "power_mw_before": 0.6254701500000001,
+        "power_mw_after": 0.6254701500000001,
+        "area_gates_before": 28,
+        "area_gates_after": 28,
+        "applied_optimizations": []
+      },
+      "timing": {
+        "status": "fail",
+        "wns_ns": null,
+        "tns_ns": null,
+        "freq_mhz": 0.0,
+        "summary": "Timing: synth failed (syntax error, unexpected TOK_ASSIGN)"
+      },
+      "stage4_physical": {
+        "status": "pass",
+        "summary": "Synth: \u2705 (292 cells) | Timing: \u2705 (WNS=0.00ns, 100MHz) | P&R: \u2705 | DRC: \u2705 | LVS: \u2705 | GDS: \u2705 | Healed: 1x",
+        "has_def": false,
+        "has_gds": true
+      }
+    },
+    "errors": [
+      "Stage 1: 10 critical/high RTL errors remain"
+    ],
+    "warnings": [
+      "Stage 1: 10 RTL issues not resolved"
+    ],
+    "cost": {
+      "total_cost_usd": 0.868812,
+      "total_calls": 26,
+      "by_stage": {
+        "unknown": {
+          "calls": 26,
+          "input_tokens": 61174,
+          "output_tokens": 45686,
+          "cost_usd": 0.868812,
+          "by_model": {
+            "claude-sonnet-4-20250514": {
+              "input_tokens": 61174,
+              "output_tokens": 45686,
+              "calls": 26
+            }
+          }
+        }
+      }
+    },
+    "duration_s": 476.02,
+    "success": false,
+    "fsm_id": "FSM32",
+    "elapsed_s": 476.5
+  },
+  {
+    "design": "Fsm1.v",
+    "top_module": "top_module",
+    "stages": {
+      "foundation": {
+        "status": "pass"
+      },
+      "stage1_healing": {
+        "status": "pass",
+        "errors_fixed": 0,
+        "errors_remaining": 0,
+        "iterations": 1
+      },
+      "stage2_verification": {
+        "status": "fail",
+        "iterations": 1,
+        "coverage": 0.0,
+        "cdc_violations": 0
+      },
+      "stage3_optimization": {
+        "status": "pass",
+        "fec_passed": false,
+        "synth_cells": 0,
+        "synth_cells_after": 0,
+        "power_mw_before": 0.0595286,
+        "power_mw_after": 0.05954049,
+        "area_gates_before": 2,
+        "area_gates_after": 2,
+        "applied_optimizations": []
+      },
+      "timing": {
+        "status": "pass",
+        "wns_ns": null,
+        "tns_ns": null,
+        "freq_mhz": 285.7142857142857,
+        "summary": "Timing: \u2705 PASS | WNS=6.50ns | 286/100MHz | 2 cells"
+      },
+      "stage4_physical": {
+        "status": "pass",
+        "summary": "Synth: \u2705 (2 cells) | Timing: \u2705 (WNS=0.00ns, 100MHz) | P&R: \u2705 | DRC: \u2705 | LVS: \u2705 | GDS: \u2705",
+        "has_def": false,
+        "has_gds": true
+      }
+    },
+    "errors": [],
+    "warnings": [],
+    "cost": {
+      "total_cost_usd": 0.07284,
+      "total_calls": 8,
+      "by_stage": {
+        "unknown": {
+          "calls": 8,
+          "input_tokens": 3600,
+          "output_tokens": 4136,
+          "cost_usd": 0.07284,
+          "by_model": {
+            "claude-sonnet-4-20250514": {
+              "input_tokens": 3600,
+              "output_tokens": 4136,
+              "calls": 8
+            }
+          }
+        }
+      }
+    },
+    "duration_s": 76.81,
+    "success": true,
+    "fsm_id": "FSM36",
+    "elapsed_s": 77.3
+  },
+  {
+    "design": "Project_COE312.v",
+    "top_module": "Project_COE312",
+    "stages": {
+      "foundation": {
+        "status": "pass"
+      },
+      "stage1_healing": {
+        "status": "pass",
+        "errors_fixed": 0,
+        "errors_remaining": 0,
+        "iterations": 1
+      },
+      "stage2_verification": {
+        "status": "fail",
+        "iterations": 1,
+        "coverage": 0.095,
+        "cdc_violations": 0
+      },
+      "stage3_optimization": {
+        "status": "pass",
+        "fec_passed": false,
+        "synth_cells": 0,
+        "synth_cells_after": 0,
+        "power_mw_before": 0.18188625000000003,
+        "power_mw_after": 0.18194803,
+        "area_gates_before": 7,
+        "area_gates_after": 7,
+        "applied_optimizations": []
+      },
+      "timing": {
+        "status": "pass",
+        "wns_ns": null,
+        "tns_ns": null,
+        "freq_mhz": 290.6976744186046,
+        "summary": "Timing: \u2705 PASS | WNS=6.56ns | 291/100MHz | 71 cells"
+      },
+      "stage4_physical": {
+        "status": "pass",
+        "summary": "Synth: \u2705 (71 cells) | Timing: \u2705 (WNS=0.00ns, 100MHz) | P&R: \u2705 | DRC: \u2705 | LVS: \u2705 | GDS: \u2705",
+        "has_def": false,
+        "has_gds": true
+      }
+    },
+    "errors": [],
+    "warnings": [],
+    "cost": {
+      "total_cost_usd": 0.133671,
+      "total_calls": 13,
+      "by_stage": {
+        "unknown": {
+          "calls": 13,
+          "input_tokens": 7182,
+          "output_tokens": 7475,
+          "cost_usd": 0.133671,
+          "by_model": {
+            "claude-sonnet-4-20250514": {
+              "input_tokens": 7182,
+              "output_tokens": 7475,
+              "calls": 13
+            }
+          }
+        }
+      }
+    },
+    "duration_s": 131.79,
+    "success": true,
+    "fsm_id": "FSM83",
+    "elapsed_s": 132.2
+  },
+  {
+    "design": "RFSM.v",
+    "top_module": "RFSM",
+    "stages": {
+      "foundation": {
+        "status": "pass"
+      },
+      "stage1_healing": {
+        "status": "pass",
+        "errors_fixed": 0,
+        "errors_remaining": 0,
+        "iterations": 1
+      },
+      "stage2_verification": {
+        "status": "fail",
+        "iterations": 1,
+        "coverage": 0.0,
+        "cdc_violations": 0
+      },
+      "stage3_optimization": {
+        "status": "pass",
+        "fec_passed": false,
+        "synth_cells": 0,
+        "synth_cells_after": 0,
+        "power_mw_before": 0.15109060000000002,
+        "power_mw_after": 0.15111217000000002,
+        "area_gates_before": 8,
+        "area_gates_after": 8,
+        "applied_optimizations": []
+      },
+      "timing": {
+        "status": "pass",
+        "wns_ns": null,
+        "tns_ns": null,
+        "freq_mhz": 100.0,
+        "summary": "Timing: \u2705 PASS | WNS=0.00ns | 100/100MHz | 111 cells"
+      },
+      "stage4_physical": {
+        "status": "pass",
+        "summary": "Synth: \u2705 (111 cells) | Timing: \u2705 (WNS=0.00ns, 100MHz)",
+        "has_def": false,
+        "has_gds": false
+      }
+    },
+    "errors": [],
+    "warnings": [],
+    "cost": {
+      "total_cost_usd": 0.192189,
+      "total_calls": 15,
+      "by_stage": {
+        "unknown": {
+          "calls": 15,
+          "input_tokens": 11663,
+          "output_tokens": 10480,
+          "cost_usd": 0.192189,
+          "by_model": {
+            "claude-sonnet-4-20250514": {
+              "input_tokens": 11663,
+              "output_tokens": 10480,
+              "calls": 15
+            }
+          }
+        }
+      }
+    },
+    "duration_s": 156.31,
+    "success": true,
+    "fsm_id": "FSM88",
+    "elapsed_s": 156.7
+  },
+  {
+    "fsm_id": "FSM96",
+    "design": "example1.sv",
+    "top_module": "example1",
+    "error": "no result line (rc=-9)",
+    "stderr_tail": "",
+    "elapsed_s": 222.9
+  }
+]

@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM23",
+  "file": "ControlUnit.v",
+  "language": "verilog",
+  "lines": 364,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 1.6,
+      "signals": 7,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}

@@ -1,0 +1,58 @@
+{
+  "design": "picorv32",
+  "timestamp": "2026-04-16T01:51:36.137094",
+  "success": true,
+  "total_duration_s": 423.0,
+  "qor": {
+    "design": "picorv32",
+    "pdk": "sky130hd",
+    "target_freq_mhz": 50.0,
+    "foundation_signals": 259,
+    "foundation_modules": 8,
+    "foundation_clocks": 2,
+    "foundation_fsms": 2,
+    "optimization_power_original_mw": 25.342325169999988,
+    "optimization_power_optimized_mw": 25.34232590999999,
+    "optimization_power_reduction_pct": -2.9200162016220485e-06,
+    "optimization_area_original_gates": 29235,
+    "optimization_area_optimized_gates": 29235,
+    "optimization_area_reduction_pct": 0,
+    "optimization_synth_cells": 29235,
+    "optimization_fec_passed": false
+  },
+  "stages": {
+    "foundation": {
+      "passed": true,
+      "skipped": false,
+      "duration_s": 1.9,
+      "metrics": {
+        "signals": 259,
+        "modules": 8,
+        "clocks": 2,
+        "fsms": 2
+      },
+      "errors": [],
+      "warnings": []
+    },
+    "optimization": {
+      "passed": true,
+      "skipped": false,
+      "duration_s": 421.03,
+      "metrics": {
+        "power_original_mw": 25.342325169999988,
+        "power_optimized_mw": 25.34232590999999,
+        "power_reduction_pct": -2.9200162016220485e-06,
+        "area_original_gates": 29235,
+        "area_optimized_gates": 29235,
+        "area_reduction_pct": 0,
+        "synth_cells": 29235,
+        "fec_passed": false
+      },
+      "errors": [
+        "Power FEC: FEC ERROR: [power_optimization] FEC error (treated as FAIL for hard gate): /var/folders/3w/hts1hz816m7c9k0f5bz3lc6c0000gn/T/fec_ptivnwct/gate.v:2173: ERROR: Re-definition of module `\\picorv32_regs'!; /var/folders/3w/hts1hz816m7c9k0f5bz3lc6c0000gn/T/fec_ptivnwct/gate.v:2173: ERROR: Re-definition of module `\\picorv32_regs'!"
+      ],
+      "warnings": []
+    }
+  },
+  "errors": []
+}

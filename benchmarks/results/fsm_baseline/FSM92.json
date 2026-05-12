@@ -1,0 +1,17 @@
+{
+  "fsm_id": "FSM92",
+  "file": "tlfsm.v",
+  "language": "verilog",
+  "lines": 102,
+  "stages": {
+    "foundation": {
+      "status": "pass",
+      "duration_s": 2.14,
+      "signals": 11,
+      "modules": 1,
+      "fsms": 0,
+      "clocks": 1
+    }
+  },
+  "errors": []
+}
