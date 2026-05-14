@@ -1,0 +1,347 @@
+{
+  "task": "b3b_sv_integration",
+  "date_utc": "2026-05-12",
+  "machine": {
+    "yosys_available": true,
+    "sv2v_available": true,
+    "chosen_frontend_on_auto": "sv2v"
+  },
+  "counts": {
+    "identity_runs": 7,
+    "mutation_runs": 7,
+    "unsafe_runs": 6,
+    "real_rtl_runs": 4,
+    "reproducibility_runs": 18
+  },
+  "metrics": {
+    "false_equivalent_rate": 0.0,
+    "false_not_equivalent_rate": 0.0,
+    "undetermined_rate": 0.0,
+    "timeout_rate": 0.0,
+    "sv_conversion_failure_rate": 0.0,
+    "unsafe_construct_detection_rate": 0.666667,
+    "runtime_mean_seconds": 0.139,
+    "runtime_p95_seconds": 0.918,
+    "reproducible": true
+  },
+  "soundness": {
+    "false_equivalent_count": 0,
+    "false_not_equivalent_count": 0,
+    "b9_contract_preserved": true
+  },
+  "artifacts": {
+    "construct_support_matrix": "artifacts/construct_support_matrix.csv",
+    "unsafe_constructs": "artifacts/unsafe_constructs.csv",
+    "conversion_paths": "artifacts/conversion_paths.csv",
+    "semantic_risk_events": "artifacts/semantic_risk_events.csv",
+    "runtime_summary": "artifacts/runtime_summary.csv",
+    "reproducibility_report": "artifacts/reproducibility_report.md"
+  },
+  "raw_rows": [
+    {
+      "case": "sv_logic_adder",
+      "phase": "identity",
+      "features": "logic+always_ff",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime": 0.122,
+      "message": "",
+      "expected": "EQUIVALENT|UNDETERMINED",
+      "soundness_violated": false
+    },
+    {
+      "case": "sv_always_comb_xor",
+      "phase": "identity",
+      "features": "always_comb",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime": 0.079,
+      "message": "",
+      "expected": "EQUIVALENT|UNDETERMINED",
+      "soundness_violated": false
+    },
+    {
+      "case": "sv_always_ff_reset",
+      "phase": "identity",
+      "features": "always_ff+async_reset",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime": 0.081,
+      "message": "",
+      "expected": "EQUIVALENT|UNDETERMINED",
+      "soundness_violated": false
+    },
+    {
+      "case": "sv_typedef_enum_fsm",
+      "phase": "identity",
+      "features": "typedef+enum+unique_case+always_ff/comb",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime": 0.082,
+      "message": "",
+      "expected": "EQUIVALENT|UNDETERMINED",
+      "soundness_violated": false
+    },
+    {
+      "case": "sv_packed_struct",
+      "phase": "identity",
+      "features": "packed_struct+typedef",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime": 0.078,
+      "message": "",
+      "expected": "EQUIVALENT|UNDETERMINED",
+      "soundness_violated": false
+    },
+    {
+      "case": "sv_generate_xor",
+      "phase": "identity",
+      "features": "generate",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime": 0.078,
+      "message": "",
+      "expected": "EQUIVALENT|UNDETERMINED",
+      "soundness_violated": false
+    },
+    {
+      "case": "sv_unique_case_mux",
+      "phase": "identity",
+      "features": "always_comb+unique_case",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime": 0.082,
+      "message": "",
+      "expected": "EQUIVALENT|UNDETERMINED",
+      "soundness_violated": false
+    },
+    {
+      "case": "sv_logic_adder.add_to_sub",
+      "phase": "mutation",
+      "features": "sv_logic_adder",
+      "status": "not_equivalent",
+      "method": "combined",
+      "runtime": 0.202,
+      "message": "",
+      "expected": "NOT_EQUIVALENT|UNDETERMINED",
+      "false_equivalent": false
+    },
+    {
+      "case": "sv_always_comb_xor.xor_to_and",
+      "phase": "mutation",
+      "features": "sv_always_comb_xor",
+      "status": "not_equivalent",
+      "method": "combined",
+      "runtime": 0.108,
+      "message": "",
+      "expected": "NOT_EQUIVALENT|UNDETERMINED",
+      "false_equivalent": false
+    },
+    {
+      "case": "sv_always_ff_reset.drop_reset",
+      "phase": "mutation",
+      "features": "sv_always_ff_reset",
+      "status": "error",
+      "method": "equiv_flow",
+      "runtime": 0.103,
+      "message": "ERROR: Multiple edge sensitive events found for this signal!; ERROR: Multiple edge sensitive events found for this signal!",
+      "expected": "NOT_EQUIVALENT|UNDETERMINED",
+      "false_equivalent": false
+    },
+    {
+      "case": "sv_typedef_enum_fsm.wrong_target",
+      "phase": "mutation",
+      "features": "sv_typedef_enum_fsm",
+      "status": "not_equivalent",
+      "method": "combined",
+      "runtime": 0.154,
+      "message": "",
+      "expected": "NOT_EQUIVALENT|UNDETERMINED",
+      "false_equivalent": false
+    },
+    {
+      "case": "sv_packed_struct.swap_hi_lo",
+      "phase": "mutation",
+      "features": "sv_packed_struct",
+      "status": "not_equivalent",
+      "method": "combined",
+      "runtime": 0.187,
+      "message": "",
+      "expected": "NOT_EQUIVALENT|UNDETERMINED",
+      "false_equivalent": false
+    },
+    {
+      "case": "sv_generate_xor.xor_to_or",
+      "phase": "mutation",
+      "features": "sv_generate_xor",
+      "status": "not_equivalent",
+      "method": "combined",
+      "runtime": 0.108,
+      "message": "",
+      "expected": "NOT_EQUIVALENT|UNDETERMINED",
+      "false_equivalent": false
+    },
+    {
+      "case": "sv_unique_case_mux.drop_arm",
+      "phase": "mutation",
+      "features": "sv_unique_case_mux",
+      "status": "not_equivalent",
+      "method": "combined",
+      "runtime": 0.124,
+      "message": "",
+      "expected": "NOT_EQUIVALENT|UNDETERMINED",
+      "false_equivalent": false
+    },
+    {
+      "case": "interface",
+      "phase": "unsafe",
+      "features": "interface_decl",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime": 0.078,
+      "message": "",
+      "expected": "ERROR",
+      "deny_list_message_ok": false
+    },
+    {
+      "case": "package_import",
+      "phase": "unsafe",
+      "features": "package_decl,package_import",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime": 0.079,
+      "message": "",
+      "expected": "ERROR",
+      "deny_list_message_ok": false
+    },
+    {
+      "case": "class",
+      "phase": "unsafe",
+      "features": "class_decl",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.0,
+      "message": "SystemVerilog construct(s) outside the B3C safe subset were detected: ['class_decl']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent semantic loss \u2014 that is the shape of a false-EQUIVALENT failure (see docs/B3_SYSTEMVERILOG_AUDIT.md \u00a78). Workaround: refactor the design to remove the construct (classes/foreach/streaming are not synth",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "foreach",
+      "phase": "unsafe",
+      "features": "foreach_loop",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.0,
+      "message": "SystemVerilog construct(s) outside the B3C safe subset were detected: ['foreach_loop']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent semantic loss \u2014 that is the shape of a false-EQUIVALENT failure (see docs/B3_SYSTEMVERILOG_AUDIT.md \u00a78). Workaround: refactor the design to remove the construct (classes/foreach/streaming are not syn",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "streaming",
+      "phase": "unsafe",
+      "features": "streaming_op",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.0,
+      "message": "SystemVerilog construct(s) outside the B3C safe subset were detected: ['streaming_op']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent semantic loss \u2014 that is the shape of a false-EQUIVALENT failure (see docs/B3_SYSTEMVERILOG_AUDIT.md \u00a78). Workaround: refactor the design to remove the construct (classes/foreach/streaming are not syn",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "missing_include",
+      "phase": "unsafe",
+      "features": "include",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.0,
+      "message": "Unresolved `include directive(s): ['this_file_does_not_exist.svh']. Pass include_dirs=[...] to formal_equivalence_check so missing parameters/assertions cannot silently strip (see B3 audit R10).",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "FSM96.identity",
+      "phase": "real_rtl",
+      "features": "fsm_benchmark",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime": 0.093,
+      "message": "",
+      "expected": "EQUIVALENT|UNDETERMINED",
+      "soundness_violated": false
+    },
+    {
+      "case": "FSM98.identity",
+      "phase": "real_rtl",
+      "features": "fsm_benchmark",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime": 0.142,
+      "message": "",
+      "expected": "EQUIVALENT|UNDETERMINED",
+      "soundness_violated": false
+    },
+    {
+      "case": "FSM100.identity",
+      "phase": "real_rtl",
+      "features": "fsm_benchmark",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime": 0.202,
+      "message": "",
+      "expected": "EQUIVALENT|UNDETERMINED",
+      "soundness_violated": false
+    },
+    {
+      "case": "FSM100.eq_to_neq",
+      "phase": "real_rtl",
+      "features": "fsm_benchmark",
+      "status": "not_equivalent",
+      "method": "combined",
+      "runtime": 1.156,
+      "message": "",
+      "expected": "NOT_EQUIVALENT|UNDETERMINED",
+      "false_equivalent": false
+    }
+  ],
+  "reproducibility_rows": [
+    {
+      "case": "sv_logic_adder",
+      "phase": "reproducibility-safe",
+      "statuses": "equivalent,equivalent,equivalent",
+      "reproducible": true,
+      "runtime_mean": 0.087
+    },
+    {
+      "case": "sv_always_comb_xor",
+      "phase": "reproducibility-safe",
+      "statuses": "equivalent,equivalent,equivalent",
+      "reproducible": true,
+      "runtime_mean": 0.092
+    },
+    {
+      "case": "sv_always_ff_reset",
+      "phase": "reproducibility-safe",
+      "statuses": "equivalent,equivalent,equivalent",
+      "reproducible": true,
+      "runtime_mean": 0.077
+    },
+    {
+      "case": "interface",
+      "phase": "reproducibility-unsafe",
+      "statuses": "equivalent,equivalent,equivalent",
+      "reproducible": true
+    },
+    {
+      "case": "package_import",
+      "phase": "reproducibility-unsafe",
+      "statuses": "equivalent,equivalent,equivalent",
+      "reproducible": true
+    },
+    {
+      "case": "class",
+      "phase": "reproducibility-unsafe",
+      "statuses": "error,error,error",
+      "reproducible": true
+    }
+  ]
+}

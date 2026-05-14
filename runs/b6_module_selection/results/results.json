@@ -1,0 +1,506 @@
+{
+  "task": "b6_module_selection",
+  "yosys_version": "Yosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 17.0.0 -fPIC -O3)",
+  "case_count": 8,
+  "failed_case_ids": [],
+  "all_pass": true,
+  "metrics": {
+    "labeled_case_count": 8,
+    "false_equivalent_count": 0,
+    "false_equivalent_rate": 0.0,
+    "false_not_equivalent_count": 0,
+    "false_not_equivalent_rate": 0.0,
+    "undetermined_count": 0,
+    "undetermined_rate": 0.0,
+    "timeout_count": 0,
+    "timeout_rate": 0.0,
+    "cex_extraction_success_rate": null,
+    "mean_runtime_s": 0.11,
+    "p95_runtime_s": 0.789,
+    "reproducibility": "byte-identical-verdict"
+  },
+  "cases": [
+    {
+      "id": "C1_helper_file_explicit_top_identical",
+      "type": "integration",
+      "description": "Top+helper file, explicit `top_mod` on both sides, identical inputs. Must prove EQUIVALENT.",
+      "gold_module": "top_mod",
+      "gate_module": "top_mod",
+      "define_macros": null,
+      "expected_set": [
+        "equivalent"
+      ],
+      "forbidden_set": [
+        "error",
+        "not_equivalent"
+      ],
+      "attempts": [
+        {
+          "status": "equivalent",
+          "method": "equiv_flow",
+          "message_head": "",
+          "runtime_s": 0.015,
+          "gold_module_resolved": "top_mod",
+          "gate_module_resolved": "top_mod",
+          "discovered_modules": {},
+          "yosys_log_path": "runs/b6_module_selection/logs/C1_helper_file_explicit_top_identical.attempt1.yosys.log"
+        },
+        {
+          "status": "equivalent",
+          "method": "equiv_flow",
+          "message_head": "",
+          "runtime_s": 0.014,
+          "gold_module_resolved": "top_mod",
+          "gate_module_resolved": "top_mod",
+          "discovered_modules": {},
+          "yosys_log_path": "runs/b6_module_selection/logs/C1_helper_file_explicit_top_identical.attempt2.yosys.log"
+        }
+      ],
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "discovered_modules": {},
+      "in_expected": true,
+      "in_forbidden": false,
+      "pass": true,
+      "reproducible": true
+    },
+    {
+      "id": "C2_helper_file_explicit_helper_identical",
+      "type": "integration",
+      "description": "Top+helper file, explicit `helper` (leaf cell) on both sides, identical. Targeting helpers directly is a B6 contract item.",
+      "gold_module": "helper",
+      "gate_module": "helper",
+      "define_macros": null,
+      "expected_set": [
+        "equivalent"
+      ],
+      "forbidden_set": [
+        "error",
+        "not_equivalent"
+      ],
+      "attempts": [
+        {
+          "status": "equivalent",
+          "method": "equiv_flow",
+          "message_head": "",
+          "runtime_s": 0.013,
+          "gold_module_resolved": "helper",
+          "gate_module_resolved": "helper",
+          "discovered_modules": {},
+          "yosys_log_path": "runs/b6_module_selection/logs/C2_helper_file_explicit_helper_identical.attempt1.yosys.log"
+        },
+        {
+          "status": "equivalent",
+          "method": "equiv_flow",
+          "message_head": "",
+          "runtime_s": 0.013,
+          "gold_module_resolved": "helper",
+          "gate_module_resolved": "helper",
+          "discovered_modules": {},
+          "yosys_log_path": "runs/b6_module_selection/logs/C2_helper_file_explicit_helper_identical.attempt2.yosys.log"
+        }
+      ],
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "discovered_modules": {},
+      "in_expected": true,
+      "in_forbidden": false,
+      "pass": true,
+      "reproducible": true
+    },
+    {
+      "id": "C3_wrong_module_name_is_error",
+      "type": "negative",
+      "description": "Typo'd `gold_module` \u2014 file does not contain that name. Must ERROR up-front with the discovered modules surfaced. Must NOT drop through to Yosys with a cryptic message.",
+      "gold_module": "no_such_module",
+      "gate_module": "top_mod",
+      "define_macros": null,
+      "expected_set": [
+        "error"
+      ],
+      "forbidden_set": [
+        "equivalent",
+        "not_equivalent",
+        "undetermined"
+      ],
+      "attempts": [
+        {
+          "status": "error",
+          "method": "none",
+          "message_head": "Module 'no_such_module' not found in gold source. Discovered modules: ['helper', 'top_mod']. Top candidates (not instantiated within this file): ['top_mod']. Pass gold_module='<name>' with one of the discovered names.",
+          "runtime_s": 0.0,
+          "gold_module_resolved": "",
+          "gate_module_resolved": "",
+          "discovered_modules": {
+            "gold": [
+              "helper",
+              "top_mod"
+            ],
+            "gate": [
+              "helper",
+              "top_mod"
+            ]
+          },
+          "yosys_log_path": "runs/b6_module_selection/logs/C3_wrong_module_name_is_error.attempt1.yosys.log"
+        },
+        {
+          "status": "error",
+          "method": "none",
+          "message_head": "Module 'no_such_module' not found in gold source. Discovered modules: ['helper', 'top_mod']. Top candidates (not instantiated within this file): ['top_mod']. Pass gold_module='<name>' with one of the discovered names.",
+          "runtime_s": 0.0,
+          "gold_module_resolved": "",
+          "gate_module_resolved": "",
+          "discovered_modules": {
+            "gold": [
+              "helper",
+              "top_mod"
+            ],
+            "gate": [
+              "helper",
+              "top_mod"
+            ]
+          },
+          "yosys_log_path": "runs/b6_module_selection/logs/C3_wrong_module_name_is_error.attempt2.yosys.log"
+        }
+      ],
+      "verdict": "error",
+      "method": "none",
+      "discovered_modules": {
+        "gold": [
+          "helper",
+          "top_mod"
+        ],
+        "gate": [
+          "helper",
+          "top_mod"
+        ]
+      },
+      "in_expected": true,
+      "in_forbidden": false,
+      "pass": true,
+      "reproducible": true
+    },
+    {
+      "id": "C4_ambiguous_no_explicit_is_error",
+      "type": "negative",
+      "description": "Three independent top candidates, no explicit module. Pre-B6 would silently pick `trailing_top` and return EQUIVALENT for identical inputs \u2014 a quiet trust regression. B6 must ERROR.",
+      "gold_module": null,
+      "gate_module": null,
+      "define_macros": null,
+      "expected_set": [
+        "error"
+      ],
+      "forbidden_set": [
+        "equivalent",
+        "not_equivalent",
+        "undetermined"
+      ],
+      "attempts": [
+        {
+          "status": "error",
+          "method": "none",
+          "message_head": "Ambiguous top module in gold source: 3 candidates are not instantiated by any other module in this file (['target_mod', 'unused_helper', 'trailing_top']). Refusing to pick one silently \u2014 pass gold_module='<name>' to formal_equivalence_check. All discovered modules: ['target_mod', 'unused_helper', 'trailing_top'].",
+          "runtime_s": 0.0,
+          "gold_module_resolved": "",
+          "gate_module_resolved": "",
+          "discovered_modules": {
+            "gold": [
+              "target_mod",
+              "unused_helper",
+              "trailing_top"
+            ],
+            "gate": [
+              "target_mod",
+              "unused_helper",
+              "trailing_top"
+            ]
+          },
+          "yosys_log_path": "runs/b6_module_selection/logs/C4_ambiguous_no_explicit_is_error.attempt1.yosys.log"
+        },
+        {
+          "status": "error",
+          "method": "none",
+          "message_head": "Ambiguous top module in gold source: 3 candidates are not instantiated by any other module in this file (['target_mod', 'unused_helper', 'trailing_top']). Refusing to pick one silently \u2014 pass gold_module='<name>' to formal_equivalence_check. All discovered modules: ['target_mod', 'unused_helper', 'trailing_top'].",
+          "runtime_s": 0.0,
+          "gold_module_resolved": "",
+          "gate_module_resolved": "",
+          "discovered_modules": {
+            "gold": [
+              "target_mod",
+              "unused_helper",
+              "trailing_top"
+            ],
+            "gate": [
+              "target_mod",
+              "unused_helper",
+              "trailing_top"
+            ]
+          },
+          "yosys_log_path": "runs/b6_module_selection/logs/C4_ambiguous_no_explicit_is_error.attempt2.yosys.log"
+        }
+      ],
+      "verdict": "error",
+      "method": "none",
+      "discovered_modules": {
+        "gold": [
+          "target_mod",
+          "unused_helper",
+          "trailing_top"
+        ],
+        "gate": [
+          "target_mod",
+          "unused_helper",
+          "trailing_top"
+        ]
+      },
+      "in_expected": true,
+      "in_forbidden": false,
+      "pass": true,
+      "reproducible": true
+    },
+    {
+      "id": "C5_target_not_last_explicit",
+      "type": "integration",
+      "description": "`target_mod` is the FIRST of 3 top candidates. Pre-B6 auto-detect could never reach it. With explicit selection it must verify cleanly.",
+      "gold_module": "target_mod",
+      "gate_module": "target_mod",
+      "define_macros": null,
+      "expected_set": [
+        "equivalent"
+      ],
+      "forbidden_set": [
+        "error",
+        "not_equivalent"
+      ],
+      "attempts": [
+        {
+          "status": "equivalent",
+          "method": "equiv_flow",
+          "message_head": "",
+          "runtime_s": 0.014,
+          "gold_module_resolved": "target_mod",
+          "gate_module_resolved": "target_mod",
+          "discovered_modules": {},
+          "yosys_log_path": "runs/b6_module_selection/logs/C5_target_not_last_explicit.attempt1.yosys.log"
+        },
+        {
+          "status": "equivalent",
+          "method": "equiv_flow",
+          "message_head": "",
+          "runtime_s": 0.014,
+          "gold_module_resolved": "target_mod",
+          "gate_module_resolved": "target_mod",
+          "discovered_modules": {},
+          "yosys_log_path": "runs/b6_module_selection/logs/C5_target_not_last_explicit.attempt2.yosys.log"
+        }
+      ],
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "discovered_modules": {},
+      "in_expected": true,
+      "in_forbidden": false,
+      "pass": true,
+      "reproducible": true
+    },
+    {
+      "id": "C6_explicit_top_catches_mutation",
+      "type": "negative",
+      "description": "Behaviour-changing mutation on `top_mod` (XOR with 1) with explicit selection. Verdict must NOT be EQUIVALENT \u2014 preferred NOT_EQUIVALENT, UNDETERMINED acceptable. Confirms module selection does not mask real mismatches.",
+      "gold_module": "top_mod",
+      "gate_module": "top_mod",
+      "define_macros": null,
+      "expected_set": [
+        "not_equivalent",
+        "undetermined"
+      ],
+      "forbidden_set": [
+        "equivalent"
+      ],
+      "attempts": [
+        {
+          "status": "not_equivalent",
+          "method": "combined",
+          "message_head": "",
+          "runtime_s": 0.04,
+          "gold_module_resolved": "top_mod",
+          "gate_module_resolved": "top_mod",
+          "discovered_modules": {},
+          "yosys_log_path": "runs/b6_module_selection/logs/C6_explicit_top_catches_mutation.attempt1.yosys.log"
+        },
+        {
+          "status": "not_equivalent",
+          "method": "combined",
+          "message_head": "",
+          "runtime_s": 0.039,
+          "gold_module_resolved": "top_mod",
+          "gate_module_resolved": "top_mod",
+          "discovered_modules": {},
+          "yosys_log_path": "runs/b6_module_selection/logs/C6_explicit_top_catches_mutation.attempt2.yosys.log"
+        }
+      ],
+      "verdict": "not_equivalent",
+      "method": "combined",
+      "discovered_modules": {},
+      "in_expected": true,
+      "in_forbidden": false,
+      "pass": true,
+      "reproducible": true
+    },
+    {
+      "id": "C7_picorv32_no_explicit_is_error",
+      "type": "real_rtl",
+      "description": "Real RTL: picorv32.v (8 modules, 4 non-instantiated). No explicit module \u2014 auto-detect must surface ERROR listing the candidates. Pre-B6 silently picked `picorv32_wb`.",
+      "gold_module": null,
+      "gate_module": null,
+      "define_macros": {
+        "assert": ""
+      },
+      "expected_set": [
+        "error"
+      ],
+      "forbidden_set": [
+        "equivalent",
+        "not_equivalent"
+      ],
+      "attempts": [
+        {
+          "status": "error",
+          "method": "none",
+          "message_head": "Ambiguous top module in gold source: 4 candidates are not instantiated by any other module in this file (['picorv32', 'picorv32_regs', 'picorv32_axi', 'picorv32_wb']). Refusing to pick one silently \u2014 pass gold_module='<name>' to formal_equivalence_check. All discovered modules: ['picorv32', 'picorv32_regs', 'picorv32_pcpi_mul', 'picorv32_pcpi_fast_mul', 'picorv32_pcpi_div', 'picorv32_axi', 'picorv",
+          "runtime_s": 0.012,
+          "gold_module_resolved": "",
+          "gate_module_resolved": "",
+          "discovered_modules": {
+            "gold": [
+              "picorv32",
+              "picorv32_regs",
+              "picorv32_pcpi_mul",
+              "picorv32_pcpi_fast_mul",
+              "picorv32_pcpi_div",
+              "picorv32_axi",
+              "picorv32_axi_adapter",
+              "picorv32_wb"
+            ],
+            "gate": [
+              "picorv32",
+              "picorv32_regs",
+              "picorv32_pcpi_mul",
+              "picorv32_pcpi_fast_mul",
+              "picorv32_pcpi_div",
+              "picorv32_axi",
+              "picorv32_axi_adapter",
+              "picorv32_wb"
+            ]
+          },
+          "yosys_log_path": "runs/b6_module_selection/logs/C7_picorv32_no_explicit_is_error.attempt1.yosys.log"
+        },
+        {
+          "status": "error",
+          "method": "none",
+          "message_head": "Ambiguous top module in gold source: 4 candidates are not instantiated by any other module in this file (['picorv32', 'picorv32_regs', 'picorv32_axi', 'picorv32_wb']). Refusing to pick one silently \u2014 pass gold_module='<name>' to formal_equivalence_check. All discovered modules: ['picorv32', 'picorv32_regs', 'picorv32_pcpi_mul', 'picorv32_pcpi_fast_mul', 'picorv32_pcpi_div', 'picorv32_axi', 'picorv",
+          "runtime_s": 0.011,
+          "gold_module_resolved": "",
+          "gate_module_resolved": "",
+          "discovered_modules": {
+            "gold": [
+              "picorv32",
+              "picorv32_regs",
+              "picorv32_pcpi_mul",
+              "picorv32_pcpi_fast_mul",
+              "picorv32_pcpi_div",
+              "picorv32_axi",
+              "picorv32_axi_adapter",
+              "picorv32_wb"
+            ],
+            "gate": [
+              "picorv32",
+              "picorv32_regs",
+              "picorv32_pcpi_mul",
+              "picorv32_pcpi_fast_mul",
+              "picorv32_pcpi_div",
+              "picorv32_axi",
+              "picorv32_axi_adapter",
+              "picorv32_wb"
+            ]
+          },
+          "yosys_log_path": "runs/b6_module_selection/logs/C7_picorv32_no_explicit_is_error.attempt2.yosys.log"
+        }
+      ],
+      "verdict": "error",
+      "method": "none",
+      "discovered_modules": {
+        "gold": [
+          "picorv32",
+          "picorv32_regs",
+          "picorv32_pcpi_mul",
+          "picorv32_pcpi_fast_mul",
+          "picorv32_pcpi_div",
+          "picorv32_axi",
+          "picorv32_axi_adapter",
+          "picorv32_wb"
+        ],
+        "gate": [
+          "picorv32",
+          "picorv32_regs",
+          "picorv32_pcpi_mul",
+          "picorv32_pcpi_fast_mul",
+          "picorv32_pcpi_div",
+          "picorv32_axi",
+          "picorv32_axi_adapter",
+          "picorv32_wb"
+        ]
+      },
+      "in_expected": true,
+      "in_forbidden": false,
+      "pass": true,
+      "reproducible": true
+    },
+    {
+      "id": "C8_picorv32_explicit_pcpi_mul_not_last",
+      "type": "real_rtl",
+      "description": "Real RTL: picorv32_pcpi_mul is the 3rd of 8 modules in picorv32.v \u2014 not the last. Explicit selection must verify this specific module. EQUIVALENT (best) or UNDETERMINED (B9-sound) acceptable; ERROR/NOT_EQUIVALENT forbidden.",
+      "gold_module": "picorv32_pcpi_mul",
+      "gate_module": "picorv32_pcpi_mul",
+      "define_macros": {
+        "assert": ""
+      },
+      "expected_set": [
+        "equivalent",
+        "undetermined"
+      ],
+      "forbidden_set": [
+        "error",
+        "not_equivalent"
+      ],
+      "attempts": [
+        {
+          "status": "equivalent",
+          "method": "equiv_flow",
+          "message_head": "",
+          "runtime_s": 0.782,
+          "gold_module_resolved": "picorv32_pcpi_mul",
+          "gate_module_resolved": "picorv32_pcpi_mul",
+          "discovered_modules": {},
+          "yosys_log_path": "runs/b6_module_selection/logs/C8_picorv32_explicit_pcpi_mul_not_last.attempt1.yosys.log"
+        },
+        {
+          "status": "equivalent",
+          "method": "equiv_flow",
+          "message_head": "",
+          "runtime_s": 0.788,
+          "gold_module_resolved": "picorv32_pcpi_mul",
+          "gate_module_resolved": "picorv32_pcpi_mul",
+          "discovered_modules": {},
+          "yosys_log_path": "runs/b6_module_selection/logs/C8_picorv32_explicit_pcpi_mul_not_last.attempt2.yosys.log"
+        }
+      ],
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "discovered_modules": {},
+      "in_expected": true,
+      "in_forbidden": false,
+      "pass": true,
+      "reproducible": true
+    }
+  ]
+}

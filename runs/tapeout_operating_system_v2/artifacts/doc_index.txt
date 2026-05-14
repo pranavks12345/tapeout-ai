@@ -1,0 +1,37 @@
+# Extra files to include in tapeout_operating_system_v2_bundle.zip.
+# package_task_artifacts.py adds these in addition to the run dir crawl.
+# Comments (#) and blank lines are ignored.
+
+# New scripts
+scripts/create_task_skeleton.py
+scripts/validate_task_artifacts.py
+scripts/package_task_artifacts.py
+scripts/extract_changed_files.py
+scripts/check_forbidden_files.py
+scripts/task_status.py
+scripts/bootstrap_worktree.sh
+
+# New docs
+docs/TASK_LIFECYCLE.md
+docs/PROMPT_PATTERNS.md
+docs/CLAIM_BOUNDARY_STANDARD.md
+docs/WORKTREE_PLAYBOOK.md
+docs/HOOKS_PLAN.md
+docs/SCALING_OPERATING_MODEL.md
+docs/CONTRIBUTOR_OPERATING_MODEL.md
+docs/OSS_RELEASE_GATES.md
+docs/CLAUDE_WORKFLOW_AUTOMATION.md
+
+# New slash commands
+.claude/commands/new-task.md
+.claude/commands/validate-task.md
+.claude/commands/package-task.md
+.claude/commands/task-status.md
+.claude/commands/soundness-review.md
+.claude/commands/claim-boundary-check.md
+.claude/commands/next-prompt.md
+.claude/commands/forbidden-file-check.md
+.claude/commands/bundle-review.md
+
+# New Makefile
+Makefile

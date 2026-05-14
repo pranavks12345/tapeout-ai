@@ -1,0 +1,69 @@
+component,kind,path,size_loc,role_today,role_for_tapeout_wedge,classification,rationale
+fec_engine,product,shared/formal_equivalence.py,1904,FEC engine with B9 contract; sv2v + yosys-native frontends plumbed in; B4 macros; B6 strict module resolver; B9 depth budget params,Load-bearing product primitive,KEEP_NOW,The wedge. Every other product surface wraps this.
+fec_unit_tests,product,tests/unit/test_formal_equivalence.py,3131,205 tests; B9 regression; B3B/B3C/B3D SV; B4 macro; B6 module selection,Soundness gate,KEEP_NOW,Without these tests the B9 contract is unverifiable; every change touches them.
+fec_integration_sv,product,tests/integration/test_sv_real_rtl.py,206,5 ibex_alu / prim_assert integration tests for B3C sv2v path,Real-RTL gate,KEEP_NOW,First real RTL integration the wedge has.
+fec_integration_b3d,product,tests/integration/test_sv_real_rtl_benchmark.py,155,22 tests for 8-module / 12-mutation real-RTL benchmark,Real-RTL soundness floor,KEEP_NOW,Required for any product-readiness claim on SV.
+sv_real_rtl_fixtures,product,tests/fixtures/sv_real_rtl_benchmark/,n/a,5 fixture SV designs (simple_fsm.sv simple_fifo.sv register_file.sv uart_tx.sv prim_arbiter_fixed_subset.sv),Real-RTL fixtures,KEEP_NOW,Used by B3D harness; must remain byte-stable to keep digest 3de14b25fcd835ee.
+sv_converter,product,foundation/sv_converter.py,379,sv2v wrapper with sha256 cache; called by FEC _preelaborate_sv,SV frontend,KEEP_NOW,Promoted into FEC blast radius via shared/formal_equivalence.py:1060 import. Not legacy.
+dialect_detector,product,foundation/dialect_detector.py,327,SV vs V2001 classifier; HARD vs SV2V_REQUIRED feature sets; STRONG_SV gate,Frontend router,KEEP_NOW,Promoted into FEC blast radius via shared/formal_equivalence.py:1055 import. Not legacy.
+benchmark_fsms,product,benchmarks/designs/fsms/,n/a,100 FSM benchmark designs for soundness sweep,Eval set,KEEP_NOW,Canonical FSM eval cohort referenced from B9/B3 audits.
+benchmark_picorv32,product,benchmarks/designs/picorv32/,n/a,Real RTL submodule (Verilog-2005),Eval set,KEEP_NOW,Used by FEC feasibility audit and B9; the load-bearing real-Verilog corpus.
+benchmark_ibex,product,benchmarks/designs/ibex/,n/a,Real RTL submodule (SystemVerilog),Eval set,KEEP_NOW,Used by B3C/B3D for SV real-RTL gates.
+benchmark_fsm_runner,product,benchmarks/run_10_fsms_full.py + fsm_baseline.py + fsm_mutation_seeder.py + run_benchmark.py,n/a,FSM benchmark harness scripts,Eval automation,KEEP_NOW,Re-used by every soundness sweep; do not refactor on a whim.
+run_b9_soundness,product,runs/b9_fec_soundness_audit/,n/a,B9 audit raw evidence + scripts,Soundness audit log,KEEP_NOW,Reproducibility witness; required by docs/B9_FEC_SOUNDNESS_AUDIT.md.
+run_b3_audit,product,runs/b3_sv_audit/ runs/b3b_sv_integration/ runs/b3c_sv_production/ runs/b3d_real_rtl_benchmark/,n/a,SV capability + integration + production + benchmark run logs,SV evidence chain,KEEP_NOW,Backs every published SV claim with checked-in results.json.
+run_b4_b6_b9depth,product,runs/b4_macro_support/ runs/b6_module_selection/ runs/b9_depth_budget_tuning/ runs/b9_followup_picorv32/,n/a,Macro / module / depth-budget evidence,Roadmap evidence,KEEP_NOW,Same as above; needed for traceable claims.
+docs_core_strategy,product,CLAUDE.md docs/TESTING_RULES.md docs/EXECUTION_ROADMAP.md docs/DEFERRED_WORK.md docs/PARALLEL_WORKFLOW.md docs/SYSTEMVERILOG_SUPPORT.md docs/B9_FEC_SOUNDNESS_AUDIT.md docs/B3_SYSTEMVERILOG_AUDIT.md docs/B3_IMPLEMENTATION_PLAN.md docs/FEC_FEASIBILITY_AUDIT.md docs/TapeOutAI_ONE_PAGER.md docs/SYSTEM_STATE.md,n/a,Strategy + audit docs,Strategy spine,KEEP_NOW,Already enforced by CLAUDE.md hard rules. Anchor every new surface here.
+claude_skills_cmds,product,.claude/skills/ + .claude/commands/,n/a,fec-soundness eval-harness formal-review github-native-distribution + b9-diagnose fec-fix build-check-flow,Process discipline,KEEP_NOW,Implements the B9 contract behaviorally; the lowest-cost productivity asset in the repo.
+shared_config,product,shared/config.py,277,Anthropic client + model constants,Dashboard-only AI client,DEFER,No FEC code path imports this. Required only by dashboard.py / legacy agents. Re-enter when AI repair (Phase 6) needs it.
+shared_constraints,legacy,shared/constraints.py,798,User-constraint parser for pipeline,Pipeline only,DEFER,Useful when AI repair lands; out of wedge scope.
+shared_validation,legacy,shared/validation.py,571,Verilog validator used by agents,Pipeline only,DEFER,Could be reused for pre-check sanity. Not now.
+shared_temp_manager,maybe,shared/temp_manager.py,200,Temp-file context manager,Generic util,UNKNOWN_NEEDS_AUDIT,Likely safe to keep; verify whether shared/formal_equivalence.py imports it before any cleanup.
+shared_cost_tracker,legacy,shared/cost_tracker.py,282,Anthropic token / cost telemetry,Pipeline metric,DEFER,Useful for AI repair cost telemetry later.
+shared_context_injection,legacy,shared/context_injection.py,35,inspect.signature shim for user_context arg,Pipeline glue,DELETE_LATER,No FEC path; not needed for wedge.
+cli_pipeline,legacy,cli.py,218,Tapeout-pipeline CLI (foundation+stages 1-4),Pipeline entry,DEFER_AND_REPLACE,Will be replaced by a much smaller `tapeoutai check` CLI focused on FEC.
+main_entry,legacy,main.py,27,Trivial pipeline entry,Pipeline glue,DELETE_LATER,Replaced by the new CLI.
+dashboard_py,legacy,dashboard.py,~470,Web dashboard for pipeline,Out of scope,DEFER,Hosted dashboard is explicitly deferred (DEFERRED_WORK.md). Do not extend.
+dashboard_preview_html,legacy,dashboard_preview.html,n/a,Static HTML preview,Out of scope,DEFER,Same.
+report_generator,legacy,report_generator.py,288,HTML report for pipeline run,Pipeline only,DEFER,No use in wedge UX (GitHub PR comment template lives in formal-review skill).
+run_tests_script,legacy,run_tests.py,401,Pipeline batch test runner,Pipeline only,DEFER,Replaced by pytest + per-task run_eval.py scripts.
+verify_pipeline_script,legacy,verify_pipeline.py,~400,Smoke check for pipeline imports + Neo4j + Docker tools,Pipeline only,DEFER,Out of wedge scope.
+core_dir,legacy,core/,~600 total,ProjectManager / PerfectOrchestrator / ProjectRequirements / Constraints / metrics / pdk_config,Pipeline glue,DEFER,Tightly coupled to RTL-Autopilot pipeline.
+agents_stage1_healing,legacy,agents/stage1_healing/,~3500,Healer/Designer/Reasoner/Verifier agents (regular + 'ultimate'),Pipeline,DEFER_AND_DOWNSIZE,Has prompt patterns reusable for AI repair (Phase 6). Do not extend now.
+agents_stage2_verification,legacy,agents/stage2_verification/,~2000,CDC / coverage / simulation / testbench agents,Pipeline,DEFER,Simulation agent could become a CEX-replay engine later; currently disconnected from FEC.
+agents_stage3_optimization,legacy,agents/stage3_optimization/,~2500,Area / power optimizer + synthesis + AST,Pipeline,DEFER,FEC already proves what AI ships; optimization is downstream of the wedge.
+agents_stage4_physical,legacy,agents/stage4_physical/,~3000,DRC / LVS / OpenROAD physical agents,OUT OF SCOPE,DELETE_LATER,CLAUDE.md hard rule: no Stage 4. Pure dead weight for TapeOut.
+agents_timing,legacy,agents/timing/,~800,OpenSTA via Docker,OUT OF SCOPE,DELETE_LATER,Static timing is a pipeline concern not a proof concern.
+agents_support,legacy,agents/support/,0 (empty init),Empty placeholder,DELETE_LATER,No content.
+orchestrator_pipeline,legacy,orchestrator/pipeline_orchestrator.py,1259,Master pipeline runner,Pipeline,DEFER,Couples Stages 1-4; not a wedge surface.
+orchestrator_interactive,legacy,orchestrator/interactive_controller.py,559,Interactive controller + human-loop,Pipeline,DEFER,Out of wedge scope.
+foundation_orchestrator,legacy,foundation/foundation_orchestrator.py,667,Design DB builder + FSM extraction,Pipeline,DEFER,Pipeline-internal. Calls SV converter for non-FEC consumers (already duplicated for FEC).
+foundation_project_bundle,legacy,foundation/project_bundle.py,743,Universal project loader,Pipeline,DEFER,Useful template for CLI multi-file discovery in Phase 2; do not import yet.
+foundation_design_db,legacy,foundation/design_database.py + design_enricher.py + design_metrics.py,~2000,Design DB / signals / FSM extraction,Pipeline,DEFER,Pipeline-internal.
+foundation_constraint_validator,legacy,foundation/constraint_validator.py,~500,Pipeline constraint check,Pipeline,DEFER,Out of wedge scope.
+foundation_query,legacy,foundation/query_interface.py + fsm_extractor.py + sdc_parser.py + tool_integration.py + vcd_parser.py,~2000,Design queries / FSM regex / SDC parser / VCD parser,Pipeline,DEFER,Out of wedge scope.
+kg_auto_updater,legacy,kg/auto_updater.py,795,Writes successful Stage-1 fixes back to Neo4j KG,Pipeline,DEFER_OR_REWRITE_LATER,Pattern: store proof-verified mutations + counterexamples (Phase 8). Rewrite then; do not import now.
+kg_seeder,legacy,kg/deterministic_seeder.py,2789,Hardcoded error-pattern KG seeder,Pipeline,DELETE_LATER,Encodes Verilog-lint patterns - not proof artifacts. Wrong substrate.
+kg_scraper,legacy,kg/knowledge_scraper.py,1568,StackOverflow + GitHub scraper,Pipeline,DELETE_LATER,Predates the wedge; LLM-cost-heavy; not provable.
+kg_opensource_miner,legacy,kg/opensource_miner.py,999,Mines real Verilog bug fixes from GitHub commits,Pipeline,DEFER_OR_REWRITE_LATER,Idea is reusable for assembling a *labeled* mutation corpus once iverilog/Verilator ground truth is wired (Phase 5+).
+kg_neo4j_loader,legacy,kg/neo4j_loader.py,769,Loads scraped dataset into Neo4j,Pipeline,DELETE_LATER,Neo4j dependency is not desirable for the wedge.
+load_pd_knowledge_graph,legacy,load_pd_knowledge_graph.py,217,PD KG loader,OUT OF SCOPE,DELETE_LATER,Physical design KG; pure dead weight.
+pd_kg_data,legacy,pd_kg_data.py,367,Sky130 cell library / PD rules data,OUT OF SCOPE,DELETE_LATER,Physical design data; pure dead weight.
+test_neo4j_script,legacy,test_neo4j.py,~50,Neo4j connectivity smoke test,OUT OF SCOPE,DELETE_LATER,Wedge does not depend on Neo4j.
+utils_neo4j,legacy,utils/neo4j_client.py,n/a,Neo4j wrapper,OUT OF SCOPE,DELETE_LATER,Same.
+src_parsers,legacy,src/{error_parser,lint_parser,verilog_parser,yosys_parser}.py,n/a,Custom Verilog/Yosys parsers,Pipeline,DEFER,Possibly useful for richer CEX rendering; not now.
+parser_out,dead,parser.out + parsetab.py,~2.4MB,PLY parser-generator artifacts,Build cache,DELETE_LATER,Should never be checked in; safe to delete.
+backups_dir,dead,backups/stage1_originals/,n/a,Snapshot of pre-pivot stage1 files,Historical,DELETE_LATER,Dead.
+golden_tests,dead,golden_tests/,n/a,18 toy Verilog buggy/fixed pairs for Stage 1 healer,Pipeline test corpus,DELETE_LATER,Not used by FEC. Could seed mutation tests one day; low value.
+test_suite,dead,test_suite/,n/a,17 small .v files for pipeline,Pipeline test corpus,DELETE_LATER,Not used by FEC.
+test_output,dead,test_output/,n/a,Old pipeline outputs,Pipeline output,DELETE_LATER,Should be gitignored.
+outputs_outputs,dead,outputs/ + output/,n/a,Stale pipeline outputs (.gds .sdc .v),Pipeline output,DELETE_LATER,Should be gitignored.
+data_knowledge,dead,data/knowledge/scraped_knowledge_golden/,~few MB,Scraped KG dataset JSONs,KG data,DELETE_LATER,KG is deferred; data is unverifiable; remove or move to off-repo storage.
+extra_dir,dead,Extra/test_all_comprehensive.py + test_foundation_god_tier.py + test_results.json,n/a,Ad-hoc benchmark scripts,Misc,DELETE_LATER,Not part of wedge.
+audit_md_legacy,legacy,AUDIT.md + PROJECT.md,~76KB,Pre-pivot strategy / audit notes,Historical,DEFER,Read-only; do not edit. Useful provenance for Direction K decisions.
+empty_marker_files,dead,_762_: _771_: _812_: _816_: README.md (empty),n/a,Empty marker files,Junk,DELETE_LATER,Junk; remove on cleanup pass.
+ds_store,dead,.DS_Store everywhere,n/a,macOS thumbnails,Junk,DELETE_LATER,Should be gitignored.
+existing_zips,build,b3_sv_audit_bundle.zip + b3b_sv_integration_bundle.* + b3c_sv_production_bundle.zip + b3d_real_rtl_benchmark_bundle.zip,n/a,Prior task bundles,Build artifact,KEEP_NOW,Reproducibility provenance; do not delete.
+tools_dir,dead,tools/,n/a,Empty init only,Placeholder,DELETE_LATER,No content.
+pipfile_reqs,build,Pipfile + requirements.txt,n/a,Python env definitions,Build glue,KEEP_NOW,Pin once the wedge package layout is finalized.
+gitmodules,build,.gitmodules,n/a,Submodule pointers (ibex picorv32),Build glue,KEEP_NOW,Required to clone benchmark designs.

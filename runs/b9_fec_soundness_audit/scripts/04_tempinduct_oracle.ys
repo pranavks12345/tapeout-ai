@@ -1,0 +1,23 @@
+read_verilog runs/b9_fec_soundness_audit/rtl/triv_eq_gold.v
+hierarchy -top triv
+proc
+flatten
+async2sync
+clk2fflogic
+opt_clean
+rename triv __gold
+
+read_verilog runs/b9_fec_soundness_audit/rtl/triv_eq_gate.v
+proc
+flatten triv
+async2sync
+clk2fflogic
+opt_clean
+rename triv __gate
+
+miter -equiv -flatten -make_outputs -make_assert __gold __gate __miter
+hierarchy -top __miter
+flatten
+opt -full
+
+sat -prove trigger 0 -tempinduct -seq 5 __miter

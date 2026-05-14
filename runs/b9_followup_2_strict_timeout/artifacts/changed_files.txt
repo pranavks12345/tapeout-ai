@@ -1,0 +1,34 @@
+# Changed files attributable to b9_followup_2_strict_timeout.
+#
+# extract_changed_files.py --base main returns 317 files because the
+# branch carries pre-existing infrastructure changes from
+# b3a-systemverilog-audit (operating-system v2 docs, scripts, prior task
+# runs). That full diff is preserved at:
+#   runs/b9_followup_2_strict_timeout/artifacts/changed_files_full_branch_diff.txt
+#
+# The list below is the diff THIS TASK introduced (i.e. since branching
+# off the pre-task baseline). check_forbidden_files.py reads this file
+# and is scoped to this task's allow-list.
+shared/formal_equivalence.py
+tests/unit/test_formal_equivalence.py
+docs/B9_FEC_SOUNDNESS_AUDIT.md
+runs/b9_followup_2_strict_timeout/RESULTS.md
+runs/b9_followup_2_strict_timeout/artifacts/allowed_files.txt
+runs/b9_followup_2_strict_timeout/artifacts/changed_files.txt
+runs/b9_followup_2_strict_timeout/artifacts/changed_files_full_branch_diff.txt
+runs/b9_followup_2_strict_timeout/artifacts/claim_boundaries.md
+runs/b9_followup_2_strict_timeout/logs/.keep
+runs/b9_followup_2_strict_timeout/logs/01_reproduce_overshoot.console.log
+runs/b9_followup_2_strict_timeout/logs/01_reproduce_overshoot.json
+runs/b9_followup_2_strict_timeout/logs/02_postfix_overshoot.console.log
+runs/b9_followup_2_strict_timeout/logs/03_picorv32_regs_b.console.log
+runs/b9_followup_2_strict_timeout/logs/03_picorv32_regs_b__r1.yosys.log
+runs/b9_followup_2_strict_timeout/logs/03_picorv32_regs_b__r2.yosys.log
+runs/b9_followup_2_strict_timeout/logs/04_fsm_mini_cohort.console.log
+runs/b9_followup_2_strict_timeout/prompts/next_prompt.md
+runs/b9_followup_2_strict_timeout/results/03_picorv32_regs_b.json
+runs/b9_followup_2_strict_timeout/results/04_fsm_mini_cohort.json
+runs/b9_followup_2_strict_timeout/results/results.json
+runs/b9_followup_2_strict_timeout/scripts/01_reproduce_overshoot.py
+runs/b9_followup_2_strict_timeout/scripts/03_picorv32_regs_b.py
+runs/b9_followup_2_strict_timeout/scripts/04_fsm_mini_cohort.py

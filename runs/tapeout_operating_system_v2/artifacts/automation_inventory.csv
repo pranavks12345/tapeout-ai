@@ -1,0 +1,20 @@
+rule,source,enforced_by,kind,coverage
+Task lives under runs/<task>/ with standard layout,docs/TESTING_RULES.md §4,scripts/create_task_skeleton.py + scripts/validate_task_artifacts.py,script,structural
+RESULTS.md contains readiness verdict,docs/TESTING_RULES.md §4,scripts/validate_task_artifacts.py,script,structural
+results/results.json is parseable JSON,.claude/skills/eval-harness/SKILL.md,scripts/validate_task_artifacts.py,script,structural
+artifacts/claim_boundaries.md exists,docs/TESTING_RULES.md §2,scripts/validate_task_artifacts.py,script,structural
+prompts/next_prompt.md exists,CLAUDE.md §4,scripts/validate_task_artifacts.py,script,structural
+Task ends with a packaged <task>_bundle.zip,docs/TASK_LIFECYCLE.md,scripts/package_task_artifacts.py,script,structural
+Bundle is named <task>_bundle.zip at repo root,docs/TASK_LIFECYCLE.md,scripts/package_task_artifacts.py,script,structural
+Changes stay inside the declared blast radius,fec-soundness skill,scripts/check_forbidden_files.py,script,structural (requires allowed_files.txt)
+Changed-files list is current,docs/TASK_LIFECYCLE.md,scripts/extract_changed_files.py,script,helper
+Worktree setup follows onboarding rules,docs/PARALLEL_WORKFLOW.md,scripts/bootstrap_worktree.sh,script,advisory output
+Wedge alignment,CLAUDE.md §1 §3,(prompt discipline),manual,session reads CLAUDE.md
+B9 contract upheld in engine,CLAUDE.md §4 + fec-soundness skill,(prompt discipline + future hook H4),manual,session reads skill
+Eight required metrics in results.json,eval-harness skill,(prompt discipline; validator checks parse only),manual,session must populate
+Counterexamples re-simulate,formal-review skill,(prompt discipline + benchmark-time check),manual,benchmark step
+No unsupported claims,docs/CLAIM_BOUNDARY_STANDARD.md (added by this task),(prompt discipline + /claim-boundary-check),manual,review step
+No forbidden language,docs/CLAIM_BOUNDARY_STANDARD.md,(prompt discipline + /claim-boundary-check),manual,review step
+No stage 4 / dashboard / KG side-effects,DEFERRED_WORK.md,(prompt discipline),manual,session reads doc
+Parallel-edit lock on shared/formal_equivalence.py,docs/PARALLEL_WORKFLOW.md,(prompt discipline + future hook H1),manual,session reads doc
+Reproducibility (byte-stable JSON across runs),eval-harness skill,(benchmark task scripts),manual,benchmark step

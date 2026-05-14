@@ -1,0 +1,24 @@
+construct,case,phase,frontend,supported,status,runtime,notes
+package+package_import+typedef_enum+unique_case,sv_pkg_user,identity,sv2v,True,equivalent,0.19,
+interface+modport,sv_iface_user,identity,sv2v,True,equivalent,0.082,
+package+typedef+localparam_import,sv_pkg_param,identity,sv2v,True,equivalent,0.084,
+sv_pkg_user,sv_pkg_user.swap_op_arm,mutation,sv2v,True,not_equivalent,0.122,
+sv_iface_user,sv_iface_user.swap_data_valid,mutation,sv2v,True,not_equivalent,0.115,
+sv_pkg_param,sv_pkg_param.xor_to_and,mutation,sv2v,True,not_equivalent,0.133,
+class_decl,class.yosys_sv,still_unsafe,yosys_sv,False,error,0.0,SystemVerilog construct(s) outside the B3C safe subset were detected: ['class_decl']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent s
+class_decl,class.sv2v,still_unsafe,sv2v,False,error,0.0,SystemVerilog construct(s) outside the B3C safe subset were detected: ['class_decl']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent s
+class_decl,class.auto,still_unsafe,auto,False,error,0.0,SystemVerilog construct(s) outside the B3C safe subset were detected: ['class_decl']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent s
+foreach_loop,foreach.yosys_sv,still_unsafe,yosys_sv,False,error,0.0,SystemVerilog construct(s) outside the B3C safe subset were detected: ['foreach_loop']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent
+foreach_loop,foreach.sv2v,still_unsafe,sv2v,False,error,0.0,SystemVerilog construct(s) outside the B3C safe subset were detected: ['foreach_loop']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent
+foreach_loop,foreach.auto,still_unsafe,auto,False,error,0.0,SystemVerilog construct(s) outside the B3C safe subset were detected: ['foreach_loop']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent
+streaming_op,streaming.yosys_sv,still_unsafe,yosys_sv,False,error,0.0,SystemVerilog construct(s) outside the B3C safe subset were detected: ['streaming_op']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent
+streaming_op,streaming.sv2v,still_unsafe,sv2v,False,error,0.0,SystemVerilog construct(s) outside the B3C safe subset were detected: ['streaming_op']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent
+streaming_op,streaming.auto,still_unsafe,auto,False,error,0.0,SystemVerilog construct(s) outside the B3C safe subset were detected: ['streaming_op']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent
+include,missing_include.yosys_sv,still_unsafe,yosys_sv,False,error,0.0,Unresolved `include directive(s): ['this_file_does_not_exist.svh']. Pass include_dirs=[...] to formal_equivalence_check so missing parameters/assertions cannot silently strip (see B3 audit R10).
+include,missing_include.sv2v,still_unsafe,sv2v,False,error,0.0,Unresolved `include directive(s): ['this_file_does_not_exist.svh']. Pass include_dirs=[...] to formal_equivalence_check so missing parameters/assertions cannot silently strip (see B3 audit R10).
+include,missing_include.auto,still_unsafe,auto,False,error,0.0,Unresolved `include directive(s): ['this_file_does_not_exist.svh']. Pass include_dirs=[...] to formal_equivalence_check so missing parameters/assertions cannot silently strip (see B3 audit R10).
+"package_decl,package_import",pkg_on_yosys_sv,yosys_sv_refusal,yosys_sv,False,error,0.001,"SystemVerilog construct(s) require the sv2v frontend for sound elaboration: ['package_decl', 'package_import']. The current frontend ('yosys_sv') would silently flatten or fail to parse these construc"
+"interface_decl,modport_decl",iface_on_yosys_sv,yosys_sv_refusal,yosys_sv,False,error,0.001,"SystemVerilog construct(s) require the sv2v frontend for sound elaboration: ['interface_decl', 'modport_decl']. The current frontend ('yosys_sv') would silently flatten or fail to parse these construc"
+package_import+typedef_enum+unique_case+generate+parameter,ibex_alu.identity,real_rtl,sv2v,True,equivalent,0.817,
+alu_operation_encoding_mutation,ibex_alu.alu_op_encoding_swap,real_rtl,sv2v,False,not_equivalent,3.132,
+include_dirs+prim_assert.sv,prim_assert_include_resolution,real_rtl,sv2v,True,equivalent,0.087,

@@ -1,0 +1,8 @@
+# b9_followup_2_strict_timeout — allow-list
+# Format described in scripts/check_forbidden_files.py.
+# Anything outside this list is a blast-radius violation.
+
+shared/formal_equivalence.py
+tests/unit/test_formal_equivalence.py
+runs/b9_followup_2_strict_timeout/**
+docs/B9_FEC_SOUNDNESS_AUDIT.md

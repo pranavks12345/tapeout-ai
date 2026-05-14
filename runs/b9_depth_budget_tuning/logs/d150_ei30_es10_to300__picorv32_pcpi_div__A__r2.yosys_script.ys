@@ -1,0 +1,53 @@
+# ═══ FORMAL EQUIVALENCE CHECK — EQUIV FLOW ═══
+# Gold: /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_gkb3l5yv/gold.v
+# Gate: /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_gkb3l5yv/gate.v
+
+# ── Read gold design, flatten and rename ──
+read_verilog /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_gkb3l5yv/gold.v
+hierarchy -top picorv32_pcpi_div
+proc
+flatten
+memory
+# B9 follow-up: convert async-reset FFs to sync-reset so equiv_simple's
+# per-cone SAT can run. Without this, designs with `always @(posedge clk
+# or negedge rst_n)` trip "No SAT model available for async FF" and the
+# whole equiv flow errors out, forcing the auto-mode fall back to miter
+# BMC — which is unsound for sequential designs (see B9). Doing the
+# conversion symmetrically on gold and gate preserves equivalence.
+async2sync
+opt_clean
+rename picorv32_pcpi_div __gold
+
+# ── Read gate design, flatten and rename ──
+# (no hierarchy call — it would remove __gold as "unused")
+read_verilog /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_gkb3l5yv/gate.v
+proc
+flatten picorv32_pcpi_div
+memory
+async2sync
+opt_clean
+rename picorv32_pcpi_div __gate
+
+# ── Create equivalence checking module ──
+equiv_make __gold __gate equiv_mod
+hierarchy -top equiv_mod
+
+# ── Phase 1: Structural equivalence ──
+# Matches structurally identical logic cones — fast, handles most points
+equiv_struct
+
+# ── Phase 2: SAT-based equivalence on remaining cones ──
+# Proves individual output cones using bounded SAT
+equiv_simple -seq 10 -undef
+
+# ── Phase 3: Sequential induction ──
+# Proves remaining points using k-induction (handles state elements).
+# This is the only path that produces a SOUND forever-equivalence verdict
+# for sequential designs in this engine — the miter+SAT flow used as a
+# fallback can only do bounded model checking (see B9). Larger
+# equiv_induct depths only widen the set of points the engine can close;
+# they never relax soundness.
+equiv_induct -seq 30
+
+# ── Report status ──
+equiv_status -assert

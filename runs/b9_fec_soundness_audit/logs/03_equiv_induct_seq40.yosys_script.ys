@@ -1,0 +1,25 @@
+read_verilog /Users/pranavkumarsubha/startup_yc/rtl-autopilot/runs/b9_fec_soundness_audit/rtl/pcpi_mul_gold.v
+hierarchy -top picorv32_pcpi_mul
+proc
+flatten
+memory
+async2sync
+clk2fflogic
+opt_clean
+rename picorv32_pcpi_mul __gold
+
+read_verilog /Users/pranavkumarsubha/startup_yc/rtl-autopilot/runs/b9_fec_soundness_audit/rtl/pcpi_mul_gate.v
+proc
+flatten picorv32_pcpi_mul
+memory
+async2sync
+clk2fflogic
+opt_clean
+rename picorv32_pcpi_mul __gate
+
+equiv_make __gold __gate equiv_mod
+hierarchy -top equiv_mod
+equiv_struct
+equiv_simple -seq 5 -undef
+equiv_induct -seq 40
+equiv_status -assert

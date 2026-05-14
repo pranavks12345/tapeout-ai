@@ -1,0 +1,5 @@
+config_name,bmc_depth,equiv_induct_depth,equiv_simple_seq,timeout_s,false_equivalent_count,undetermined_count,p95_runtime_s,critical_case_verdict_rep1,regs__B_verdict_rep1
+baseline_d50_ei10_es5_to120,50,10,5,120,0,4,134.522,undetermined,undetermined
+d75_ei10_es5_to120,75,10,5,120,0,3,370.608,not_equivalent,undetermined
+d100_ei20_es5_to180,100,20,5,180,0,3,204.009,not_equivalent,undetermined
+d150_ei30_es10_to300,150,30,10,300,0,4,344.966,not_equivalent,undetermined

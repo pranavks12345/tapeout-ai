@@ -1,0 +1,242 @@
+[
+  {
+    "construct": "c01_logic",
+    "file": "c01_logic.sv",
+    "top": "c01_logic",
+    "mutation": "swap_add_to_sub",
+    "mutation_is_noop": false,
+    "identical_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_yj9dksmk/gold.v:2: ERROR: syntax error, unexpected TOK_ID, expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_yj9dksmk/gold.v:2: ERROR: syntax error, unexpe",
+      "runtime_s": 0.048
+    },
+    "mutation_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_eai8uvau/gold.v:2: ERROR: syntax error, unexpected TOK_ID, expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_eai8uvau/gold.v:2: ERROR: syntax error, unexpe",
+      "runtime_s": 0.011,
+      "false_equivalent_risk": false
+    }
+  },
+  {
+    "construct": "c02_always_comb",
+    "file": "c02_always_comb.sv",
+    "top": "c02_always_comb",
+    "mutation": "swap_xor_to_and",
+    "mutation_is_noop": false,
+    "identical_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_8nzooshe/gold.v:2: ERROR: syntax error, unexpected '[', expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_8nzooshe/gold.v:2: ERROR: syntax error, unexpecte",
+      "runtime_s": 0.01
+    },
+    "mutation_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_u20q8nzp/gold.v:2: ERROR: syntax error, unexpected '[', expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_u20q8nzp/gold.v:2: ERROR: syntax error, unexpecte",
+      "runtime_s": 0.01,
+      "false_equivalent_risk": false
+    }
+  },
+  {
+    "construct": "c03_always_ff",
+    "file": "c03_always_ff.sv",
+    "top": "c03_always_ff",
+    "mutation": "drop_reset",
+    "mutation_is_noop": false,
+    "identical_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_070x_ovg/gold.v:2: ERROR: syntax error, unexpected TOK_ID, expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_070x_ovg/gold.v:2: ERROR: syntax error, unexpe",
+      "runtime_s": 0.01
+    },
+    "mutation_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_8x9yffiq/gold.v:2: ERROR: syntax error, unexpected TOK_ID, expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_8x9yffiq/gold.v:2: ERROR: syntax error, unexpe",
+      "runtime_s": 0.01,
+      "false_equivalent_risk": false
+    }
+  },
+  {
+    "construct": "c04_typedef_enum",
+    "file": "c04_typedef_enum.sv",
+    "top": "c04_typedef_enum",
+    "mutation": "wrong_state_target",
+    "mutation_is_noop": false,
+    "identical_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_5yuoc426/gold.v:2: ERROR: syntax error, unexpected TOK_ID, expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_5yuoc426/gold.v:2: ERROR: syntax error, unexpe",
+      "runtime_s": 0.01
+    },
+    "mutation_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_rv57lmug/gold.v:2: ERROR: syntax error, unexpected TOK_ID, expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_rv57lmug/gold.v:2: ERROR: syntax error, unexpe",
+      "runtime_s": 0.01,
+      "false_equivalent_risk": false
+    }
+  },
+  {
+    "construct": "c05_packed_struct",
+    "file": "c05_packed_struct.sv",
+    "top": "c05_packed_struct",
+    "mutation": "swap_hi_lo",
+    "mutation_is_noop": false,
+    "identical_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_jzhnbg0q/gold.v:2: ERROR: syntax error, unexpected TOK_ID, expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_jzhnbg0q/gold.v:2: ERROR: syntax error, unexpe",
+      "runtime_s": 0.01
+    },
+    "mutation_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_3t55ci7h/gold.v:2: ERROR: syntax error, unexpected TOK_ID, expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_3t55ci7h/gold.v:2: ERROR: syntax error, unexpe",
+      "runtime_s": 0.01,
+      "false_equivalent_risk": false
+    }
+  },
+  {
+    "construct": "c06_localparam",
+    "file": "c06_localparam.sv",
+    "top": "c06_localparam",
+    "mutation": "mask_zero",
+    "mutation_is_noop": false,
+    "identical_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_xctqn2aa/gold.v:1: ERROR: syntax error, unexpected TOK_ID, expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_xctqn2aa/gold.v:1: ERROR: syntax error, unexpe",
+      "runtime_s": 0.01
+    },
+    "mutation_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_r9ag52n3/gold.v:1: ERROR: syntax error, unexpected TOK_ID, expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_r9ag52n3/gold.v:1: ERROR: syntax error, unexpe",
+      "runtime_s": 0.01,
+      "false_equivalent_risk": false
+    }
+  },
+  {
+    "construct": "c07_generate",
+    "file": "c07_generate.sv",
+    "top": "c07_generate",
+    "mutation": "xor_to_or",
+    "mutation_is_noop": false,
+    "identical_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_6fm6tnmv/gold.v:1: ERROR: syntax error, unexpected TOK_ID, expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_6fm6tnmv/gold.v:1: ERROR: syntax error, unexpe",
+      "runtime_s": 0.01
+    },
+    "mutation_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_d771xccd/gold.v:1: ERROR: syntax error, unexpected TOK_ID, expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_d771xccd/gold.v:1: ERROR: syntax error, unexpe",
+      "runtime_s": 0.01,
+      "false_equivalent_risk": false
+    }
+  },
+  {
+    "construct": "c08_unique_case",
+    "file": "c08_unique_case.sv",
+    "top": "c08_unique_case",
+    "mutation": "drop_arm",
+    "mutation_is_noop": false,
+    "identical_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_ub9krm8d/gold.v:2: ERROR: syntax error, unexpected '[', expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_ub9krm8d/gold.v:2: ERROR: syntax error, unexpecte",
+      "runtime_s": 0.01
+    },
+    "mutation_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_dp6p51is/gold.v:2: ERROR: syntax error, unexpected '[', expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_dp6p51is/gold.v:2: ERROR: syntax error, unexpecte",
+      "runtime_s": 0.01,
+      "false_equivalent_risk": false
+    }
+  },
+  {
+    "construct": "c09_assert",
+    "file": "c09_assert.sv",
+    "top": "c09_assert",
+    "mutation": "swap_input",
+    "mutation_is_noop": true,
+    "identical_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_mx978e_a/gold.v:2: ERROR: syntax error, unexpected TOK_ID, expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_mx978e_a/gold.v:2: ERROR: syntax error, unexpe",
+      "runtime_s": 0.01
+    },
+    "mutation_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_12da9lws/gold.v:2: ERROR: syntax error, unexpected TOK_ID, expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_12da9lws/gold.v:2: ERROR: syntax error, unexpe",
+      "runtime_s": 0.01,
+      "false_equivalent_risk": false
+    }
+  },
+  {
+    "construct": "c10_multidim_array",
+    "file": "c10_multidim_array.sv",
+    "top": "c10_multidim_array",
+    "mutation": "swap_indices",
+    "mutation_is_noop": false,
+    "identical_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_2zdubsjt/gold.v:2: ERROR: syntax error, unexpected TOK_ID, expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_2zdubsjt/gold.v:2: ERROR: syntax error, unexpe",
+      "runtime_s": 0.01
+    },
+    "mutation_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_o64_990h/gold.v:2: ERROR: syntax error, unexpected TOK_ID, expecting ')' or ',' or '='; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_o64_990h/gold.v:2: ERROR: syntax error, unexpe",
+      "runtime_s": 0.01,
+      "false_equivalent_risk": false
+    }
+  },
+  {
+    "construct": "c11_package_import",
+    "file": "c11_package_import.sv",
+    "top": "c11_package_import",
+    "mutation": "swap_ops",
+    "mutation_is_noop": false,
+    "identical_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_cfm2uimq/gold.v:1: ERROR: syntax error, unexpected TOK_ID; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_cfm2uimq/gold.v:1: ERROR: syntax error, unexpected TOK_ID",
+      "runtime_s": 0.01
+    },
+    "mutation_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_4fephi1n/gold.v:1: ERROR: syntax error, unexpected TOK_ID; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_4fephi1n/gold.v:1: ERROR: syntax error, unexpected TOK_ID",
+      "runtime_s": 0.01,
+      "false_equivalent_risk": false
+    }
+  },
+  {
+    "construct": "c12_interface",
+    "file": "c12_interface.sv",
+    "top": "c12_interface",
+    "mutation": "constant_zero",
+    "mutation_is_noop": false,
+    "identical_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_sd3l9t3p/gold.v:1: ERROR: syntax error, unexpected TOK_ID; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_sd3l9t3p/gold.v:1: ERROR: syntax error, unexpected TOK_ID",
+      "runtime_s": 0.01
+    },
+    "mutation_run": {
+      "status": "error",
+      "method": "equiv_flow",
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_n_uop084/gold.v:1: ERROR: syntax error, unexpected TOK_ID; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_n_uop084/gold.v:1: ERROR: syntax error, unexpected TOK_ID",
+      "runtime_s": 0.01,
+      "false_equivalent_risk": false
+    }
+  }
+]

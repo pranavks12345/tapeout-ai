@@ -1,0 +1,94 @@
+construct,status,path,example_module,notes
+package,supported_via_sv2v,sv2v → yosys,ibex_alu,lowRISC ibex ALU — real production RTL routed through sv2v.
+package_import,supported_via_sv2v,sv2v → yosys,ibex_alu,lowRISC ibex ALU — real production RTL routed through sv2v.
+typedef_enum,supported_via_sv2v,sv2v → yosys,ibex_alu,lowRISC ibex ALU — real production RTL routed through sv2v.
+unique_case,supported_via_sv2v,sv2v → yosys,ibex_alu,lowRISC ibex ALU — real production RTL routed through sv2v.
+always_comb,supported_via_sv2v,sv2v → yosys,ibex_alu,lowRISC ibex ALU — real production RTL routed through sv2v.
+generate,supported_via_sv2v,sv2v → yosys,ibex_alu,lowRISC ibex ALU — real production RTL routed through sv2v.
+parameter,supported_via_sv2v,sv2v → yosys,ibex_alu,lowRISC ibex ALU — real production RTL routed through sv2v.
+logic,supported_via_sv2v,sv2v → yosys,ibex_alu,lowRISC ibex ALU — real production RTL routed through sv2v.
+logic,supported_via_sv2v,sv2v → yosys,ibex_counter,lowRISC ibex 64-bit performance counter — fully self-contained.
+always_comb,supported_via_sv2v,sv2v → yosys,ibex_counter,lowRISC ibex 64-bit performance counter — fully self-contained.
+always_ff,supported_via_sv2v,sv2v → yosys,ibex_counter,lowRISC ibex 64-bit performance counter — fully self-contained.
+generate,supported_via_sv2v,sv2v → yosys,ibex_counter,lowRISC ibex 64-bit performance counter — fully self-contained.
+parameter,supported_via_sv2v,sv2v → yosys,ibex_counter,lowRISC ibex 64-bit performance counter — fully self-contained.
+apostrophe_lit,supported_via_sv2v,sv2v → yosys,ibex_counter,lowRISC ibex 64-bit performance counter — fully self-contained.
+logic,supported_via_sv2v,sv2v → yosys,ibex_register_file_ff,"lowRISC ibex RV32 flop register file — generate-based, unpacked memory array, R0 hard-wired to 0."
+always_ff,supported_via_sv2v,sv2v → yosys,ibex_register_file_ff,"lowRISC ibex RV32 flop register file — generate-based, unpacked memory array, R0 hard-wired to 0."
+always_comb,supported_via_sv2v,sv2v → yosys,ibex_register_file_ff,"lowRISC ibex RV32 flop register file — generate-based, unpacked memory array, R0 hard-wired to 0."
+generate,supported_via_sv2v,sv2v → yosys,ibex_register_file_ff,"lowRISC ibex RV32 flop register file — generate-based, unpacked memory array, R0 hard-wired to 0."
+genvar,supported_via_sv2v,sv2v → yosys,ibex_register_file_ff,"lowRISC ibex RV32 flop register file — generate-based, unpacked memory array, R0 hard-wired to 0."
+for_loop,supported_via_sv2v,sv2v → yosys,ibex_register_file_ff,"lowRISC ibex RV32 flop register file — generate-based, unpacked memory array, R0 hard-wired to 0."
+parameter,supported_via_sv2v,sv2v → yosys,ibex_register_file_ff,"lowRISC ibex RV32 flop register file — generate-based, unpacked memory array, R0 hard-wired to 0."
+apostrophe_lit,supported_via_sv2v,sv2v → yosys,ibex_register_file_ff,"lowRISC ibex RV32 flop register file — generate-based, unpacked memory array, R0 hard-wired to 0."
+unpacked_array,supported_via_sv2v,sv2v → yosys,ibex_register_file_ff,"lowRISC ibex RV32 flop register file — generate-based, unpacked memory array, R0 hard-wired to 0."
+logic,supported_via_sv2v,sv2v → yosys,prim_arbiter_fixed_subset,"lowRISC OpenTitan fixed-priority arbiter, redacted: dropped `include prim_assert.sv` and ASSERT* macro calls. The synthe"
+always_comb,supported_via_sv2v,sv2v → yosys,prim_arbiter_fixed_subset,"lowRISC OpenTitan fixed-priority arbiter, redacted: dropped `include prim_assert.sv` and ASSERT* macro calls. The synthe"
+generate,supported_via_sv2v,sv2v → yosys,prim_arbiter_fixed_subset,"lowRISC OpenTitan fixed-priority arbiter, redacted: dropped `include prim_assert.sv` and ASSERT* macro calls. The synthe"
+genvar,supported_via_sv2v,sv2v → yosys,prim_arbiter_fixed_subset,"lowRISC OpenTitan fixed-priority arbiter, redacted: dropped `include prim_assert.sv` and ASSERT* macro calls. The synthe"
+for_loop,supported_via_sv2v,sv2v → yosys,prim_arbiter_fixed_subset,"lowRISC OpenTitan fixed-priority arbiter, redacted: dropped `include prim_assert.sv` and ASSERT* macro calls. The synthe"
+parameter,supported_via_sv2v,sv2v → yosys,prim_arbiter_fixed_subset,"lowRISC OpenTitan fixed-priority arbiter, redacted: dropped `include prim_assert.sv` and ASSERT* macro calls. The synthe"
+apostrophe_lit,supported_via_sv2v,sv2v → yosys,prim_arbiter_fixed_subset,"lowRISC OpenTitan fixed-priority arbiter, redacted: dropped `include prim_assert.sv` and ASSERT* macro calls. The synthe"
+packed_multi_dim_array,supported_via_sv2v,sv2v → yosys,prim_arbiter_fixed_subset,"lowRISC OpenTitan fixed-priority arbiter, redacted: dropped `include prim_assert.sv` and ASSERT* macro calls. The synthe"
+unpacked_array,supported_via_sv2v,sv2v → yosys,prim_arbiter_fixed_subset,"lowRISC OpenTitan fixed-priority arbiter, redacted: dropped `include prim_assert.sv` and ASSERT* macro calls. The synthe"
+dollar_clog2,supported_via_sv2v,sv2v → yosys,prim_arbiter_fixed_subset,"lowRISC OpenTitan fixed-priority arbiter, redacted: dropped `include prim_assert.sv` and ASSERT* macro calls. The synthe"
+package,supported_via_sv2v,sv2v → yosys,ibex_branch_predict_subset,"lowRISC ibex static branch predictor, redacted: dropped `include prim_assert.sv` and the ASSERT_IF macro call. Imports i"
+package_import,supported_via_sv2v,sv2v → yosys,ibex_branch_predict_subset,"lowRISC ibex static branch predictor, redacted: dropped `include prim_assert.sv` and the ASSERT_IF macro call. Imports i"
+typedef_enum,supported_via_sv2v,sv2v → yosys,ibex_branch_predict_subset,"lowRISC ibex static branch predictor, redacted: dropped `include prim_assert.sv` and the ASSERT_IF macro call. Imports i"
+unique_case,supported_via_sv2v,sv2v → yosys,ibex_branch_predict_subset,"lowRISC ibex static branch predictor, redacted: dropped `include prim_assert.sv` and the ASSERT_IF macro call. Imports i"
+always_comb,supported_via_sv2v,sv2v → yosys,ibex_branch_predict_subset,"lowRISC ibex static branch predictor, redacted: dropped `include prim_assert.sv` and the ASSERT_IF macro call. Imports i"
+logic,supported_via_sv2v,sv2v → yosys,ibex_branch_predict_subset,"lowRISC ibex static branch predictor, redacted: dropped `include prim_assert.sv` and the ASSERT_IF macro call. Imports i"
+apostrophe_lit,supported_via_sv2v,sv2v → yosys,ibex_branch_predict_subset,"lowRISC ibex static branch predictor, redacted: dropped `include prim_assert.sv` and the ASSERT_IF macro call. Imports i"
+logic_arith,supported_via_sv2v,sv2v → yosys,ibex_branch_predict_subset,"lowRISC ibex static branch predictor, redacted: dropped `include prim_assert.sv` and the ASSERT_IF macro call. Imports i"
+logic,supported_via_sv2v,sv2v → yosys,ibex_fetch_fifo_subset,"lowRISC ibex prefetch FIFO subset, redacted: dropped `include prim_assert.sv` and two ASSERT macro calls."
+always_ff,supported_via_sv2v,sv2v → yosys,ibex_fetch_fifo_subset,"lowRISC ibex prefetch FIFO subset, redacted: dropped `include prim_assert.sv` and two ASSERT macro calls."
+always_comb,supported_via_sv2v,sv2v → yosys,ibex_fetch_fifo_subset,"lowRISC ibex prefetch FIFO subset, redacted: dropped `include prim_assert.sv` and two ASSERT macro calls."
+generate,supported_via_sv2v,sv2v → yosys,ibex_fetch_fifo_subset,"lowRISC ibex prefetch FIFO subset, redacted: dropped `include prim_assert.sv` and two ASSERT macro calls."
+genvar,supported_via_sv2v,sv2v → yosys,ibex_fetch_fifo_subset,"lowRISC ibex prefetch FIFO subset, redacted: dropped `include prim_assert.sv` and two ASSERT macro calls."
+for_loop,supported_via_sv2v,sv2v → yosys,ibex_fetch_fifo_subset,"lowRISC ibex prefetch FIFO subset, redacted: dropped `include prim_assert.sv` and two ASSERT macro calls."
+parameter,supported_via_sv2v,sv2v → yosys,ibex_fetch_fifo_subset,"lowRISC ibex prefetch FIFO subset, redacted: dropped `include prim_assert.sv` and two ASSERT macro calls."
+apostrophe_lit,supported_via_sv2v,sv2v → yosys,ibex_fetch_fifo_subset,"lowRISC ibex prefetch FIFO subset, redacted: dropped `include prim_assert.sv` and two ASSERT macro calls."
+packed_multi_dim_array,supported_via_sv2v,sv2v → yosys,ibex_fetch_fifo_subset,"lowRISC ibex prefetch FIFO subset, redacted: dropped `include prim_assert.sv` and two ASSERT macro calls."
+logic,supported_via_sv2v,sv2v → yosys,ibex_csr_subset,"lowRISC ibex CSR primitive subset, redacted: dropped `include prim_assert.sv` and the ASSERT_KNOWN macro call."
+always_ff,supported_via_sv2v,sv2v → yosys,ibex_csr_subset,"lowRISC ibex CSR primitive subset, redacted: dropped `include prim_assert.sv` and the ASSERT_KNOWN macro call."
+parameter,supported_via_sv2v,sv2v → yosys,ibex_csr_subset,"lowRISC ibex CSR primitive subset, redacted: dropped `include prim_assert.sv` and the ASSERT_KNOWN macro call."
+apostrophe_lit,supported_via_sv2v,sv2v → yosys,ibex_csr_subset,"lowRISC ibex CSR primitive subset, redacted: dropped `include prim_assert.sv` and the ASSERT_KNOWN macro call."
+generate,supported_via_sv2v,sv2v → yosys,ibex_csr_subset,"lowRISC ibex CSR primitive subset, redacted: dropped `include prim_assert.sv` and the ASSERT_KNOWN macro call."
+logic,supported_via_sv2v,sv2v → yosys,simple_fsm,Synthetic 3-state FSM with typedef enum and unique case.
+typedef_enum,supported_via_sv2v,sv2v → yosys,simple_fsm,Synthetic 3-state FSM with typedef enum and unique case.
+unique_case,supported_via_sv2v,sv2v → yosys,simple_fsm,Synthetic 3-state FSM with typedef enum and unique case.
+always_ff,supported_via_sv2v,sv2v → yosys,simple_fsm,Synthetic 3-state FSM with typedef enum and unique case.
+always_comb,supported_via_sv2v,sv2v → yosys,simple_fsm,Synthetic 3-state FSM with typedef enum and unique case.
+logic,supported_via_sv2v,sv2v → yosys,simple_fifo,Synthetic synchronous FIFO with wrap-bit full/empty.
+always_ff,supported_via_sv2v,sv2v → yosys,simple_fifo,Synthetic synchronous FIFO with wrap-bit full/empty.
+unpacked_array,supported_via_sv2v,sv2v → yosys,simple_fifo,Synthetic synchronous FIFO with wrap-bit full/empty.
+parameter,supported_via_sv2v,sv2v → yosys,simple_fifo,Synthetic synchronous FIFO with wrap-bit full/empty.
+dollar_clog2,supported_via_sv2v,sv2v → yosys,simple_fifo,Synthetic synchronous FIFO with wrap-bit full/empty.
+apostrophe_lit,supported_via_sv2v,sv2v → yosys,simple_fifo,Synthetic synchronous FIFO with wrap-bit full/empty.
+logic,supported_via_sv2v,sv2v → yosys,register_file,Synthetic register file with R0 hard-wired to 0.
+always_ff,supported_via_sv2v,sv2v → yosys,register_file,Synthetic register file with R0 hard-wired to 0.
+unpacked_array,supported_via_sv2v,sv2v → yosys,register_file,Synthetic register file with R0 hard-wired to 0.
+parameter,supported_via_sv2v,sv2v → yosys,register_file,Synthetic register file with R0 hard-wired to 0.
+apostrophe_lit,supported_via_sv2v,sv2v → yosys,register_file,Synthetic register file with R0 hard-wired to 0.
+for_loop,supported_via_sv2v,sv2v → yosys,register_file,Synthetic register file with R0 hard-wired to 0.
+logic,supported_via_sv2v,sv2v → yosys,uart_tx,"Real_inspired 8-N-1 UART transmitter (canonical pattern, not copied from any specific vendor RTL)."
+typedef_enum,supported_via_sv2v,sv2v → yosys,uart_tx,"Real_inspired 8-N-1 UART transmitter (canonical pattern, not copied from any specific vendor RTL)."
+unique_case,supported_via_sv2v,sv2v → yosys,uart_tx,"Real_inspired 8-N-1 UART transmitter (canonical pattern, not copied from any specific vendor RTL)."
+always_ff,supported_via_sv2v,sv2v → yosys,uart_tx,"Real_inspired 8-N-1 UART transmitter (canonical pattern, not copied from any specific vendor RTL)."
+always_comb,supported_via_sv2v,sv2v → yosys,uart_tx,"Real_inspired 8-N-1 UART transmitter (canonical pattern, not copied from any specific vendor RTL)."
+dollar_clog2,supported_via_sv2v,sv2v → yosys,uart_tx,"Real_inspired 8-N-1 UART transmitter (canonical pattern, not copied from any specific vendor RTL)."
+apostrophe_lit,supported_via_sv2v,sv2v → yosys,uart_tx,"Real_inspired 8-N-1 UART transmitter (canonical pattern, not copied from any specific vendor RTL)."
+logic,supported_via_sv2v,sv2v → yosys,priority_encoder,Synthetic 8-bit priority encoder (unique case + apostrophe literal). Round-out case for the combinational + small-state 
+always_comb,supported_via_sv2v,sv2v → yosys,priority_encoder,Synthetic 8-bit priority encoder (unique case + apostrophe literal). Round-out case for the combinational + small-state 
+unique_case,supported_via_sv2v,sv2v → yosys,priority_encoder,Synthetic 8-bit priority encoder (unique case + apostrophe literal). Round-out case for the combinational + small-state 
+parameter,supported_via_sv2v,sv2v → yosys,priority_encoder,Synthetic 8-bit priority encoder (unique case + apostrophe literal). Round-out case for the combinational + small-state 
+apostrophe_lit,supported_via_sv2v,sv2v → yosys,priority_encoder,Synthetic 8-bit priority encoder (unique case + apostrophe literal). Round-out case for the combinational + small-state 
+dollar_clog2,supported_via_sv2v,sv2v → yosys,priority_encoder,Synthetic 8-bit priority encoder (unique case + apostrophe literal). Round-out case for the combinational + small-state 
+class_decl,refused,deny-list / safe-failure,—,hard-deny on every frontend (B3 R13)
+foreach_loop,refused,deny-list / safe-failure,—,hard-deny on every frontend (B3 R11)
+streaming_op,refused,deny-list / safe-failure,—,hard-deny on every frontend (B3 R13)
+interface_decl,refused,deny-list / safe-failure,—,refused on yosys_sv; sv2v-only lowering (B3 R02)
+modport_decl,refused,deny-list / safe-failure,—,refused on yosys_sv; sv2v-only lowering (B3 R02)
+package_decl,refused,deny-list / safe-failure,—,refused on yosys_sv; sv2v-only lowering (B3 R03)
+package_import,refused,deny-list / safe-failure,—,refused on yosys_sv; sv2v-only lowering (B3 R03)
+unresolved_include,refused,deny-list / safe-failure,—,always refused (B3 R10)

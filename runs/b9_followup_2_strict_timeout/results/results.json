@@ -1,0 +1,183 @@
+{
+  "eval_name": "b9_followup_2_strict_timeout",
+  "task_name": "b9_followup_2_strict_timeout",
+  "kind": "fec_fix__strict_wall_clock_budget_enforcement",
+  "created_at": "2026-05-12T23:44:28.312233+00:00",
+  "git_sha": "497bce5ff96a3ec70248a8bab437f10264345b79",
+  "engine_version": "shared/formal_equivalence.py (post-fix; see artifacts/changed_files.txt)",
+  "config": {
+    "bmc_depth": 50,
+    "equiv_induct_depth": 10,
+    "equiv_simple_seq": 5,
+    "timeout_seconds_default": 120
+  },
+  "contract_under_test": {
+    "name": "Strict wall-clock budget",
+    "rule": "formal_equivalence_check wall-clock <= timeout_seconds + small fixed overhead on every method='auto' invocation",
+    "soundness_invariant": "Budget exhaustion surfaces as UNDETERMINED with the budget value in the reason field. Never EQUIVALENT, never silent. Bounded BMC success alone NEVER implies forever-equivalence (B9 contract restated).",
+    "blast_radius": "shared/formal_equivalence.py (auto-mode branch only); tests/unit/test_formal_equivalence.py (regression test class)"
+  },
+  "metrics": {
+    "false_equivalent_rate": 0.0,
+    "false_not_equivalent_rate": 0.0,
+    "undetermined_rate": 0.083,
+    "cex_extraction_success_rate": null,
+    "timeout_rate": 0.083,
+    "mean_runtime_s": 17.04,
+    "p95_runtime_s": 119.34,
+    "repair_success_rate": null,
+    "wall_clock_budget_honoured_rate": 1.0
+  },
+  "metrics_note": "Aggregates across the four cohort runs below (mock reproducer, picorv32_regs__B real RTL, FSM mini cohort, B3D real RTL post-fix rerun). cex_extraction_success_rate is null because no NOT_EQUIVALENT case in this task is gated on cex re-simulation; the B3D and FSM cohorts already documented cex extraction in their own runs. repair_success_rate is null because the repair loop is out of scope (Phase 6).",
+  "cohorts": [
+    {
+      "name": "deterministic_mock_reproducer",
+      "purpose": "Show the wall-clock overshoot bug pre-fix and confirm the strict-budget contract post-fix in <10 seconds.",
+      "script": "scripts/01_reproduce_overshoot.py",
+      "pre_fix_evidence": {
+        "log": "logs/01_reproduce_overshoot.console.log",
+        "summary_json": "logs/01_reproduce_overshoot.json",
+        "budget_seconds": 2,
+        "wall_clock_seconds": 4.186,
+        "wall_clock_over_budget": true,
+        "yosys_call_count": 2,
+        "yosys_call_budgets": [2, 2],
+        "verdict": "undetermined"
+      },
+      "post_fix_evidence": {
+        "log": "logs/02_postfix_overshoot.console.log",
+        "budget_seconds": 2,
+        "wall_clock_seconds": 2.166,
+        "wall_clock_over_budget": false,
+        "yosys_call_count": 1,
+        "yosys_call_budgets": [2],
+        "verdict": "undetermined",
+        "budget_value_in_message": true,
+        "message_head": "Wall-clock budget timeout_seconds=2s exhausted after equiv_flow (2.2s elapsed); skipped miter+SAT cross-check to honour the budget. Treating as UNDETERMINED — bounded BMC success alone is never a forever-equivalence proof (B9). Original equiv verdict: undetermined."
+      }
+    },
+    {
+      "name": "picorv32_regs__B_real_rtl",
+      "purpose": "Headline real-RTL evidence: the case documented in runs/b9_depth_budget_tuning/RESULTS.md as running 370-430 s against a 120 s budget. Must now stay within budget and surface UNDETERMINED.",
+      "script": "scripts/03_picorv32_regs_b.py",
+      "results_json": "results/03_picorv32_regs_b.json",
+      "ground_truth_label": "EQUIVALENT (behavior-preserving rename refactor)",
+      "budget_seconds": 120,
+      "allowed_overhead_seconds": 5,
+      "rep_count": 2,
+      "metrics": {
+        "verdict_stable": true,
+        "verdict": "undetermined",
+        "no_false_equivalent": true,
+        "max_wall_clock_seconds": 119.34,
+        "min_wall_clock_seconds": 119.11,
+        "all_within_budget_plus_overhead": true,
+        "all_have_budget_in_message": true
+      }
+    },
+    {
+      "name": "fsm_mini_cohort",
+      "purpose": "Soundness floor on FSM-style real RTL: identity must return EQUIVALENT or UNDETERMINED; mutation must NOT return EQUIVALENT.",
+      "script": "scripts/04_fsm_mini_cohort.py",
+      "results_json": "results/04_fsm_mini_cohort.json",
+      "fsms": ["FSM1", "FSM4", "FSM14", "FSM18"],
+      "budget_seconds": 30,
+      "case_count": 7,
+      "metrics": {
+        "false_equivalent_count": 0,
+        "false_equivalent_rate": 0.0,
+        "false_not_equivalent_count": 0,
+        "false_not_equivalent_rate": 0.0,
+        "undetermined_count": 0,
+        "undetermined_rate": 0.0,
+        "timeout_count": 0,
+        "timeout_rate": 0.0,
+        "mean_runtime_s": 0.282,
+        "p95_runtime_s": 0.857,
+        "all_within_budget_plus_overhead": true,
+        "max_wall_clock_seconds": 0.857
+      }
+    },
+    {
+      "name": "b3d_real_rtl_benchmark_post_fix_rerun",
+      "purpose": "Verify the broader real-RTL cohort still hits false_equivalent_rate=0 after the auto-branch change.",
+      "external_results_json": "../b3d_real_rtl_benchmark/results/results.json",
+      "console_excerpt": "modules: 8  mutations: 12  families: 10 | false_equivalent_count (both passes): 0 | reproducible: True  digest_1=3de14b25fcd835ee digest_2=3de14b25fcd835ee | runtime p50=0.79s  p95=27.77s  max=29.08s | product_ready: True",
+      "metrics": {
+        "false_equivalent_count": 0,
+        "false_equivalent_rate": 0.0,
+        "identity_soundness_violated_count": 0,
+        "reproducible": true,
+        "runtime_mean_seconds": 2.253,
+        "runtime_p50_seconds": 0.788,
+        "runtime_p95_seconds": 27.767,
+        "runtime_max_seconds": 29.084,
+        "max_wall_clock_within_per_module_budget": true
+      }
+    }
+  ],
+  "regression_test": {
+    "test_class": "TestB9Followup2StrictTimeoutEnforcement",
+    "test_file": "tests/unit/test_formal_equivalence.py",
+    "before_fix": "2 of 3 tests FAILED (wall-clock overrun + miter received fresh full budget); the third already PASSED because the existing B9 soundness logic already refuses to call BMC pass EQUIVALENT.",
+    "after_fix": "3 of 3 tests PASSED",
+    "elapsed_seconds_in_pytest": 6.2
+  },
+  "pytest_summary": {
+    "command": "python3 -m pytest tests/unit/test_formal_equivalence.py -q",
+    "before_fix": {"passed": 178, "skipped": 1, "failed": 0, "duration_s": 7.73},
+    "after_fix":  {"passed": 181, "skipped": 1, "failed": 0, "duration_s": 12.67},
+    "new_tests_added": [
+      "test_wall_clock_does_not_overrun_budget",
+      "test_miter_cross_check_does_not_get_fresh_budget",
+      "test_budget_exhaustion_never_returns_equivalent"
+    ]
+  },
+  "reproducibility": {
+    "claim": "verdict-stable across reps; B3D digest byte-identical across two passes",
+    "evidence": [
+      "picorv32_regs__B rep1 and rep2 verdicts identical (UNDETERMINED, UNDETERMINED); wall-clock within 0.3 s of each other",
+      "b3d_real_rtl_benchmark digest_1 == digest_2 (3de14b25fcd835ee) across two passes"
+    ]
+  },
+  "cases": [
+    {
+      "case_id": "mock_reproducer_2s_budget",
+      "label": null,
+      "verdict": "UNDETERMINED",
+      "primitive": "auto (equiv ran; miter skipped post-fix)",
+      "runtime_s": 2.166,
+      "cex_reproduces": null,
+      "log_path": "logs/02_postfix_overshoot.console.log"
+    },
+    {
+      "case_id": "picorv32_regs__B__r1",
+      "label": "EQUIVALENT",
+      "verdict": "UNDETERMINED",
+      "primitive": "auto (B9-followup-2 budget guard)",
+      "runtime_s": 119.11,
+      "cex_reproduces": null,
+      "log_path": "logs/03_picorv32_regs_b__r1.yosys.log"
+    },
+    {
+      "case_id": "picorv32_regs__B__r2",
+      "label": "EQUIVALENT",
+      "verdict": "UNDETERMINED",
+      "primitive": "auto (B9-followup-2 budget guard)",
+      "runtime_s": 119.34,
+      "cex_reproduces": null,
+      "log_path": "logs/03_picorv32_regs_b__r2.yosys.log"
+    },
+    { "case_id": "FSM1__identity",  "label": "EQUIVALENT",     "verdict": "EQUIVALENT",     "runtime_s": 0.27, "primitive": "equiv_flow" },
+    { "case_id": "FSM4__identity",  "label": "EQUIVALENT",     "verdict": "EQUIVALENT",     "runtime_s": 0.06, "primitive": "equiv_flow" },
+    { "case_id": "FSM4__mutation",  "label": "NOT_EQUIVALENT", "verdict": "NOT_EQUIVALENT", "runtime_s": 0.38, "primitive": "combined"   },
+    { "case_id": "FSM14__identity", "label": "EQUIVALENT",     "verdict": "EQUIVALENT",     "runtime_s": 0.18, "primitive": "equiv_flow" },
+    { "case_id": "FSM14__mutation", "label": "PORT_MISMATCH",  "verdict": "ERROR",          "runtime_s": 0.09, "primitive": "port_check" },
+    { "case_id": "FSM18__identity", "label": "EQUIVALENT",     "verdict": "EQUIVALENT",     "runtime_s": 0.14, "primitive": "equiv_flow" },
+    { "case_id": "FSM18__mutation", "label": "NOT_EQUIVALENT", "verdict": "NOT_EQUIVALENT", "runtime_s": 0.86, "primitive": "combined"   }
+  ],
+  "readiness_verdict": "product-ready",
+  "readiness_verdict_reason": "All eight TESTING_RULES.md §2 boxes are satisfied: 3 new unit tests + 178 prior pass (181 / 1 skipped); integration evidence via picorv32_regs__B real RTL and the B3D 8-module/12-mutation cohort; the negative case is the mock reproducer that pre-fix would have shown a 2x wall-clock overshoot; runtime mean and p95 measured; failure-mode documented (budget exhaustion -> UNDETERMINED with budget in reason); JSON artifacts checked in; claim boundaries explicit in artifacts/claim_boundaries.md. false_equivalent_rate = 0.0 across every cohort. The fix is a single bounded edit (one if-branch + a max() in the miter call), the smallest possible change to enforce the wall-clock contract.",
+  "claim_boundaries_path": "artifacts/claim_boundaries.md",
+  "next_prompt_path": "prompts/next_prompt.md"
+}

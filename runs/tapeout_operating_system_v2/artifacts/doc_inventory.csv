@@ -1,0 +1,18 @@
+doc,path,purpose,added_or_updated_by_this_task
+TASK_LIFECYCLE.md,docs/TASK_LIFECYCLE.md,standard 18-step task lifecycle + done criteria,added
+PROMPT_PATTERNS.md,docs/PROMPT_PATTERNS.md,15 prompt templates per task type + standard final-summary block,added
+CLAIM_BOUNDARY_STANDARD.md,docs/CLAIM_BOUNDARY_STANDARD.md,allowed-vs-forbidden claim language,added
+WORKTREE_PLAYBOOK.md,docs/WORKTREE_PLAYBOOK.md,operational companion to PARALLEL_WORKFLOW.md,added
+HOOKS_PLAN.md,docs/HOOKS_PLAN.md,which hooks to add later vs not yet,added
+SCALING_OPERATING_MODEL.md,docs/SCALING_OPERATING_MODEL.md,Stages 1-5 of how TapeOut scales,added
+CONTRIBUTOR_OPERATING_MODEL.md,docs/CONTRIBUTOR_OPERATING_MODEL.md,external contributor handbook (activates at Stage 4),added
+OSS_RELEASE_GATES.md,docs/OSS_RELEASE_GATES.md,Tier 1-5 release gates with required evidence,added
+CLAUDE_WORKFLOW_AUTOMATION.md,docs/CLAUDE_WORKFLOW_AUTOMATION.md,inventory of scripts/commands and what is/isn't enforced,added
+CLAUDE.md,CLAUDE.md,operating manual,not modified
+TESTING_RULES.md,docs/TESTING_RULES.md,evidence bar per major task,not modified
+EXECUTION_ROADMAP.md,docs/EXECUTION_ROADMAP.md,phase plan,not modified
+PARALLEL_WORKFLOW.md,docs/PARALLEL_WORKFLOW.md,parallel-session rules,not modified
+DEFERRED_WORK.md,docs/DEFERRED_WORK.md,non-goals,not modified
+STARTUP_STRATEGY.md,docs/STARTUP_STRATEGY.md,strategy doc,not modified
+ARCHITECTURE_ROADMAP.md,docs/ARCHITECTURE_ROADMAP.md,architecture spine,not modified
+SYSTEMVERILOG_SUPPORT.md,docs/SYSTEMVERILOG_SUPPORT.md,supported SV subset,not modified

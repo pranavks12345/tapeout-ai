@@ -1,0 +1,129 @@
+[
+  {
+    "construct": "c01_logic",
+    "yosys_sv_convert_ok": true,
+    "convert_error": "",
+    "converted_path": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/yosys_sv2v_vbsm66pd/c01_logic.v",
+    "fec_after_conversion": {
+      "status": "equivalent",
+      "runtime_s": 0.018,
+      "message": ""
+    }
+  },
+  {
+    "construct": "c02_always_comb",
+    "yosys_sv_convert_ok": true,
+    "convert_error": "",
+    "converted_path": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/yosys_sv2v_14dbjvin/c02_always_comb.v",
+    "fec_after_conversion": {
+      "status": "equivalent",
+      "runtime_s": 0.014,
+      "message": ""
+    }
+  },
+  {
+    "construct": "c03_always_ff",
+    "yosys_sv_convert_ok": true,
+    "convert_error": "",
+    "converted_path": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/yosys_sv2v_pjwm9630/c03_always_ff.v",
+    "fec_after_conversion": {
+      "status": "equivalent",
+      "runtime_s": 0.016,
+      "message": ""
+    }
+  },
+  {
+    "construct": "c04_typedef_enum",
+    "yosys_sv_convert_ok": true,
+    "convert_error": "",
+    "converted_path": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/yosys_sv2v_v82fffo7/c04_typedef_enum.v",
+    "fec_after_conversion": {
+      "status": "equivalent",
+      "runtime_s": 0.02,
+      "message": ""
+    }
+  },
+  {
+    "construct": "c05_packed_struct",
+    "yosys_sv_convert_ok": true,
+    "convert_error": "",
+    "converted_path": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/yosys_sv2v_2ukmxd33/c05_packed_struct.v",
+    "fec_after_conversion": {
+      "status": "equivalent",
+      "runtime_s": 0.015,
+      "message": ""
+    }
+  },
+  {
+    "construct": "c06_localparam",
+    "yosys_sv_convert_ok": true,
+    "convert_error": "",
+    "converted_path": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/yosys_sv2v_3w3awnkn/c06_localparam.v",
+    "fec_after_conversion": {
+      "status": "equivalent",
+      "runtime_s": 0.012,
+      "message": ""
+    }
+  },
+  {
+    "construct": "c07_generate",
+    "yosys_sv_convert_ok": true,
+    "convert_error": "",
+    "converted_path": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/yosys_sv2v_op08rxkr/c07_generate.v",
+    "fec_after_conversion": {
+      "status": "equivalent",
+      "runtime_s": 0.013,
+      "message": ""
+    }
+  },
+  {
+    "construct": "c08_unique_case",
+    "yosys_sv_convert_ok": true,
+    "convert_error": "",
+    "converted_path": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/yosys_sv2v_zi9hgwai/c08_unique_case.v",
+    "fec_after_conversion": {
+      "status": "equivalent",
+      "runtime_s": 0.016,
+      "message": ""
+    }
+  },
+  {
+    "construct": "c09_assert",
+    "yosys_sv_convert_ok": true,
+    "convert_error": "",
+    "converted_path": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/yosys_sv2v_o2_m3hu2/c09_assert.v",
+    "fec_after_conversion": {
+      "status": "error",
+      "runtime_s": 0.012,
+      "message": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_ccwsxh86/gold.v:14: ERROR: Can't resolve task name `\\assert'.; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_ccwsxh86/gold.v:14: ERROR: Can'"
+    }
+  },
+  {
+    "construct": "c10_multidim_array",
+    "yosys_sv_convert_ok": true,
+    "convert_error": "",
+    "converted_path": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/yosys_sv2v_ac14k86a/c10_multidim_array.v",
+    "fec_after_conversion": {
+      "status": "equivalent",
+      "runtime_s": 0.356,
+      "message": ""
+    }
+  },
+  {
+    "construct": "c11_package_import",
+    "yosys_sv_convert_ok": false,
+    "convert_error": "/Users/pranavkumarsubha/startup_yc/rtl-autopilot/runs/b3_sv_audit/snippets/c11_package_import.sv:6: ERROR: syntax error, unexpected TOK_IMPORT, expecting '#' or '(' or ';'\n",
+    "converted_path": ""
+  },
+  {
+    "construct": "c12_interface",
+    "yosys_sv_convert_ok": true,
+    "convert_error": "",
+    "converted_path": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/yosys_sv2v_k4071k1z/c12_interface.v",
+    "fec_after_conversion": {
+      "status": "equivalent",
+      "runtime_s": 0.016,
+      "message": ""
+    }
+  }
+]

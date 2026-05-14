@@ -1,0 +1,2 @@
+case,phase,module_type,frontend_used,construct,outcome,false_equivalent,explanation
+(none),summary,—,—,—,—,False,"no semantic risk events — pass-1 had zero false-equivalent results, zero identity soundness violations, zero mutation_apply errors."

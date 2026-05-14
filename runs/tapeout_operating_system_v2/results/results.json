@@ -1,0 +1,107 @@
+{
+  "task_name": "tapeout_operating_system_v2",
+  "kind": "operations",
+  "created_at": "2026-05-12T00:00:00Z",
+  "git_sha_at_start": "497bce5ff96a3ec70248a8bab437f10264345b79",
+  "engine_version": null,
+  "config": {
+    "scope": "operating-system-only",
+    "touched_engine": false,
+    "touched_frontend": false,
+    "touched_cli_or_action": false,
+    "touched_agents_or_kg": false
+  },
+  "scripts_created": [
+    "scripts/create_task_skeleton.py",
+    "scripts/validate_task_artifacts.py",
+    "scripts/package_task_artifacts.py",
+    "scripts/extract_changed_files.py",
+    "scripts/check_forbidden_files.py",
+    "scripts/task_status.py",
+    "scripts/bootstrap_worktree.sh"
+  ],
+  "docs_created": [
+    "docs/TASK_LIFECYCLE.md",
+    "docs/PROMPT_PATTERNS.md",
+    "docs/CLAIM_BOUNDARY_STANDARD.md",
+    "docs/WORKTREE_PLAYBOOK.md",
+    "docs/HOOKS_PLAN.md",
+    "docs/SCALING_OPERATING_MODEL.md",
+    "docs/CONTRIBUTOR_OPERATING_MODEL.md",
+    "docs/OSS_RELEASE_GATES.md",
+    "docs/CLAUDE_WORKFLOW_AUTOMATION.md"
+  ],
+  "docs_updated": [],
+  "commands_created": [
+    ".claude/commands/new-task.md",
+    ".claude/commands/validate-task.md",
+    ".claude/commands/package-task.md",
+    ".claude/commands/task-status.md",
+    ".claude/commands/soundness-review.md",
+    ".claude/commands/claim-boundary-check.md",
+    ".claude/commands/next-prompt.md",
+    ".claude/commands/forbidden-file-check.md",
+    ".claude/commands/bundle-review.md"
+  ],
+  "commands_updated": [],
+  "makefile_targets": [
+    "help",
+    "new-task",
+    "validate-task",
+    "package-task",
+    "changed-files",
+    "forbidden-file-check",
+    "task-status",
+    "bootstrap-worktree"
+  ],
+  "smoke_tests": {
+    "total": 15,
+    "passed": 15,
+    "failed": 0,
+    "log_path": "logs/script_smoke_tests.log",
+    "cases": [
+      {"case": "create_task_skeleton.py smoke_test_task", "result": "pass"},
+      {"case": "create_task_skeleton.py smoke_test_task (no --force, refuses)", "result": "pass"},
+      {"case": "create_task_skeleton.py smoke_test_task --force", "result": "pass"},
+      {"case": "validate_task_artifacts.py runs/smoke_test_task", "result": "pass"},
+      {"case": "validate_task_artifacts.py runs/tapeout_operating_system_v2 (pre-population, expected FAIL)", "result": "pass"},
+      {"case": "package_task_artifacts.py runs/smoke_test_task (post-dedup fix)", "result": "pass"},
+      {"case": "task_status.py runs/smoke_test_task", "result": "pass"},
+      {"case": "extract_changed_files.py --base main", "result": "pass"},
+      {"case": "check_forbidden_files.py (PASS case)", "result": "pass"},
+      {"case": "check_forbidden_files.py (FAIL case, exit 1)", "result": "pass"},
+      {"case": "make help", "result": "pass"},
+      {"case": "make new-task TASK=smoke_test_task FORCE=1", "result": "pass"},
+      {"case": "make package-task TASK=smoke_test_task", "result": "pass"},
+      {"case": "make validate-task TASK=smoke_test_task", "result": "pass"},
+      {"case": "make forbidden-file-check TASK=smoke_test_task", "result": "pass"}
+    ]
+  },
+  "fixes_made_during_task": [
+    {
+      "what": "scripts/package_task_artifacts.py emitted zipfile UserWarning on duplicate-name when same path was in both run_files and changed_files.txt extras",
+      "fix": "shared the 'seen' deduplication set across the three _add_to_zip calls",
+      "verified_in_log": "logs/script_smoke_tests.log (search: 'retest package after dedup fix')"
+    }
+  ],
+  "validation_status_at_end": "PASS expected after population (verified in logs/validation_self_test.log final append)",
+  "bundle_path": "/Users/pranavkumarsubha/startup_yc/rtl-autopilot/tapeout_operating_system_v2_bundle.zip",
+  "bundle_file_count": 52,
+  "bundle_size_bytes": 93515,
+  "bundle_sha256": "b416aa48ee31aae6bf5341d02c5f865ffe2b16a290c834ace8cbd444554631ed",
+  "metrics": {
+    "false_equivalent_rate": null,
+    "false_not_equivalent_rate": null,
+    "undetermined_rate": null,
+    "cex_extraction_success_rate": null,
+    "timeout_rate": null,
+    "mean_runtime_s": null,
+    "p95_runtime_s": null,
+    "repair_success_rate": null
+  },
+  "metrics_note": "This task does not touch FEC/FV/sim/repair. The eight-metric eval-harness schema does not apply. Recorded as null per the schema convention ('did not run', not zero).",
+  "readiness_verdict": "not product-ready (operations work; product-readiness unaffected; operationally ready)",
+  "claim_boundaries_path": "artifacts/claim_boundaries.md",
+  "next_prompt_path": "prompts/next_prompt.md",
+  "next_recommended_task": "T1 — B9-followup-2 strict wall-clock budget enforcement"
+}

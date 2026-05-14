@@ -1,0 +1,8 @@
+script,purpose,lifecycle_step,exit_codes,added_by_this_task
+scripts/create_task_skeleton.py,Generate runs/<task>/ skeleton with templated stubs,4,0=ok / 2=usage or refusal,yes
+scripts/validate_task_artifacts.py,Structural validation of a runs/<task>/ bundle,15,0=PASS / 1=FAIL / 2=usage,yes
+scripts/package_task_artifacts.py,Zip a runs/<task>/ into <task>_bundle.zip,16,0=ok / 2=missing run dir,yes
+scripts/extract_changed_files.py,Write git diff --name-only <base>...HEAD to a file,14,0=ok,yes
+scripts/check_forbidden_files.py,Check changed files against an allow-list,5 / 14,0=PASS / 1=FAIL / 2=usage,yes
+scripts/task_status.py,Terminal dashboard for one runs/<task>/,any,0=PASS / 1=FAIL,yes
+scripts/bootstrap_worktree.sh,Create a git worktree on a new branch + print onboarding,1,0=ok / 2=usage,yes

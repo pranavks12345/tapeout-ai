@@ -1,0 +1,28 @@
+read_verilog /Users/pranavkumarsubha/startup_yc/rtl-autopilot/runs/b9_fec_soundness_audit/rtl/pcpi_mul_gold.v
+hierarchy -top picorv32_pcpi_mul
+proc
+flatten
+memory
+async2sync
+clk2fflogic
+opt_clean
+rename picorv32_pcpi_mul __gold
+
+read_verilog /Users/pranavkumarsubha/startup_yc/rtl-autopilot/runs/b9_fec_soundness_audit/rtl/pcpi_mul_gate.v
+proc
+flatten picorv32_pcpi_mul
+memory
+async2sync
+clk2fflogic
+opt_clean
+rename picorv32_pcpi_mul __gate
+
+miter -equiv -flatten -make_outputs -make_assert __gold __gate __miter
+hierarchy -top __miter
+flatten
+opt -full
+# Constrain the first two cycle-0 FFs of the input pin so the first ~2 cycles
+# see resetn=0 (= the realistic reset transient).
+sat -prove trigger 0 -seq 50 -set-init-zero \
+    -set-at 1 in_resetn 0 -set-at 2 in_resetn 0 \
+    -show-inputs -show-outputs __miter

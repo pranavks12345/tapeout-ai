@@ -1,0 +1,2 @@
+# smoke test allow-list
+runs/smoke_test_task/**

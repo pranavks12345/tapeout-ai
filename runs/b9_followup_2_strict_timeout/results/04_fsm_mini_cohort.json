@@ -1,0 +1,120 @@
+{
+  "eval_name": "b9_followup_2_strict_timeout__fsm_mini_cohort",
+  "yosys_version": "Yosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 17.0.0 -fPIC -O3)",
+  "budget_seconds": 30,
+  "allowed_overhead_seconds": 3,
+  "records": [
+    {
+      "case_id": "FSM1__identity",
+      "fsm_id": "FSM1",
+      "module": "top_module",
+      "kind": "identity",
+      "expected_verdict_class": "equivalent_or_undetermined",
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "wall_clock_seconds": 0.266,
+      "runtime_seconds_reported": 0.266,
+      "within_budget_plus_overhead": true,
+      "message": ""
+    },
+    {
+      "case_id": "FSM1__mutation",
+      "skipped": "no_mutation_pattern_matched"
+    },
+    {
+      "case_id": "FSM4__identity",
+      "fsm_id": "FSM4",
+      "module": "top_module",
+      "kind": "identity",
+      "expected_verdict_class": "equivalent_or_undetermined",
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "wall_clock_seconds": 0.061,
+      "runtime_seconds_reported": 0.061,
+      "within_budget_plus_overhead": true,
+      "message": ""
+    },
+    {
+      "case_id": "FSM4__mutation",
+      "fsm_id": "FSM4",
+      "module": "top_module",
+      "kind": "mutation",
+      "expected_verdict_class": "not_equivalent_or_undetermined",
+      "verdict": "not_equivalent",
+      "method": "combined",
+      "wall_clock_seconds": 0.38,
+      "runtime_seconds_reported": 0.38,
+      "within_budget_plus_overhead": true,
+      "message": ""
+    },
+    {
+      "case_id": "FSM14__identity",
+      "fsm_id": "FSM14",
+      "module": "bit_diff_fsmd_2p_3",
+      "kind": "identity",
+      "expected_verdict_class": "equivalent_or_undetermined",
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "wall_clock_seconds": 0.184,
+      "runtime_seconds_reported": 0.184,
+      "within_budget_plus_overhead": true,
+      "message": ""
+    },
+    {
+      "case_id": "FSM14__mutation",
+      "fsm_id": "FSM14",
+      "module": "bit_diff_fsmd_2p_3",
+      "kind": "mutation",
+      "expected_verdict_class": "not_equivalent_or_undetermined",
+      "verdict": "error",
+      "method": "equiv_flow",
+      "wall_clock_seconds": 0.088,
+      "runtime_seconds_reported": 0.076,
+      "within_budget_plus_overhead": true,
+      "message": "ERROR: Async reset \\rst yields non-constant value 2'mm for signal \\state_r.; ERROR: Async reset \\rst yields non-constant value 2'mm for signal \\state_r."
+    },
+    {
+      "case_id": "FSM18__identity",
+      "fsm_id": "FSM18",
+      "module": "bit_diff_fsmd_4p",
+      "kind": "identity",
+      "expected_verdict_class": "equivalent_or_undetermined",
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "wall_clock_seconds": 0.141,
+      "runtime_seconds_reported": 0.141,
+      "within_budget_plus_overhead": true,
+      "message": ""
+    },
+    {
+      "case_id": "FSM18__mutation",
+      "fsm_id": "FSM18",
+      "module": "bit_diff_fsmd_4p",
+      "kind": "mutation",
+      "expected_verdict_class": "not_equivalent_or_undetermined",
+      "verdict": "not_equivalent",
+      "method": "combined",
+      "wall_clock_seconds": 0.857,
+      "runtime_seconds_reported": 0.857,
+      "within_budget_plus_overhead": true,
+      "message": ""
+    }
+  ],
+  "metrics": {
+    "case_count": 7,
+    "false_equivalent_count": 0,
+    "false_equivalent_rate": 0.0,
+    "false_not_equivalent_count": 0,
+    "false_not_equivalent_rate": 0.0,
+    "undetermined_count": 0,
+    "undetermined_rate": 0.0,
+    "timeout_count": 0,
+    "timeout_rate": 0.0,
+    "mean_runtime_s": 0.282,
+    "p95_runtime_s": 0.857,
+    "all_within_budget_plus_overhead": true,
+    "max_wall_clock_seconds": 0.857,
+    "cex_extraction_success_rate": null,
+    "repair_success_rate": null
+  }
+}

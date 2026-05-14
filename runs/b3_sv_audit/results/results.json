@@ -1,0 +1,88 @@
+{
+  "task": "b3_sv_audit",
+  "type": "audit_and_plan",
+  "date_utc": "2026-05-12",
+  "scope": "Audit existing SystemVerilog support in TapeOut AI repo; do not implement.",
+  "machine": {
+    "platform": "darwin 24.2.0",
+    "yosys_version": "0.62 (git 7326bb7d6641500ecb285c291a54a662cb1e76cf)",
+    "sv2v_installed": false,
+    "yosys_slang_installed": false,
+    "slang_installed": false,
+    "surelog_installed": false,
+    "verific_in_yosys_binary": "command present, full Verific lib not bundled"
+  },
+  "existing_code_inspection": {
+    "fec_engine_path": "shared/formal_equivalence.py",
+    "fec_engine_sv_aware": false,
+    "fec_engine_calls_read_verilog_with_sv_flag": false,
+    "fec_engine_calls_sv2v": false,
+    "scaffolding": {
+      "sv_converter_path": "foundation/sv_converter.py",
+      "dialect_detector_path": "foundation/dialect_detector.py",
+      "consumers": [
+        "foundation/foundation_orchestrator.py:154 (stage 2 parse)",
+        "foundation/foundation_orchestrator.py:332 (stage 6 FSM extract)",
+        "benchmarks/run_10_fsms_full.py (indirect via orchestrator)"
+      ],
+      "product_surface_consumption": "none — neither the FEC engine nor the CLI invoke these"
+    },
+    "unit_test_sv_coverage": "0 of 140 tests in tests/unit/test_formal_equivalence.py exercise SV"
+  },
+  "construct_matrix_summary": {
+    "constructs_tested": 12,
+    "yosys_v2001_pass": 0,
+    "yosys_sv_pass": 10,
+    "yosys_sv_formal_pass": 11,
+    "yosys_sv_parse_fail": ["c11_package_import"],
+    "yosys_sv_silent_mislower": ["c12_interface"]
+  },
+  "fec_engine_on_sv_summary": {
+    "snippets": 12,
+    "identical_run_equivalent": 0,
+    "identical_run_error": 12,
+    "false_equivalent_under_mutation": 0,
+    "note": "Every SV snippet errors at the read_verilog step because no -sv or sv2v is in path."
+  },
+  "yosys_as_converter_summary": {
+    "convert_ok": 11,
+    "convert_fail": ["c11_package_import"],
+    "fec_after_conversion_equivalent": 11,
+    "fec_after_conversion_error": ["c09_assert (assertion in proc/opt_clean pipeline)"],
+    "mutation_runs": 9,
+    "false_equivalent": 0,
+    "not_equivalent": 7,
+    "undetermined": 2,
+    "undetermined_cases": ["c10_multidim_array", "c12_interface"]
+  },
+  "real_rtl_summary": {
+    "fsm_benchmarks": {"total": 5, "yosys_sv_pass": 5, "yosys_sv_fail": 0},
+    "ibex_rtl_sample": {
+      "total": 5,
+      "yosys_sv_pass": 0,
+      "yosys_sv_warn": 1,
+      "yosys_sv_fail": 4,
+      "failure_modes": [
+        "TOK_PACKAGESEP — package/import (ibex_alu.sv)",
+        "Can't open include file 'prim_assert.sv' — +incdir missing (3 modules)"
+      ]
+    }
+  },
+  "soundness_b9_contract": {
+    "false_equivalent_observed": 0,
+    "rationale": "Zero EQUIVALENT verdicts were issued on any tested mutation. Honest ERROR or UNDETERMINED in degraded cases. B9 contract holds.",
+    "weakness": "Yosys-native interface conversion is structurally lossy. Under different mutation shapes (e.g. both sides equally lossy) the same pipeline could in principle yield false EQUIVALENT. This is the primary risk to harden in B3B."
+  },
+  "production_readiness": "not product-ready",
+  "claim_boundaries_doc": "runs/b3_sv_audit/artifacts/claim_boundaries.md",
+  "readiness_assessment_doc": "runs/b3_sv_audit/artifacts/readiness_assessment.md",
+  "artifacts": {
+    "construct_matrix_csv": "runs/b3_sv_audit/artifacts/construct_matrix.csv",
+    "semantic_risks_csv":   "runs/b3_sv_audit/artifacts/semantic_risks.csv",
+    "toolchain_csv":        "runs/b3_sv_audit/artifacts/toolchain_availability.csv",
+    "real_rtl_csv":         "runs/b3_sv_audit/artifacts/real_rtl_targets.csv",
+    "fec_sv_results":       "runs/b3_sv_audit/results/fec_sv_results.json",
+    "yosys_converter":      "runs/b3_sv_audit/results/yosys_converter_results.json",
+    "yosys_converter_mutation": "runs/b3_sv_audit/results/yosys_converter_mutation_results.json"
+  }
+}

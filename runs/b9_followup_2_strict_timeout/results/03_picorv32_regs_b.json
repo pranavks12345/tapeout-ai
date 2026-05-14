@@ -1,0 +1,42 @@
+{
+  "case": "picorv32_regs__B (refactor: regs -> mem rename)",
+  "ground_truth_label": "EQUIVALENT (behavior-preserving rename)",
+  "fec_engine_path": "shared/formal_equivalence.py",
+  "yosys_version": "Yosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 17.0.0 -fPIC -O3)",
+  "budget_seconds": 120,
+  "allowed_overhead_seconds": 5,
+  "rep_count": 2,
+  "reps": [
+    {
+      "rep": 1,
+      "verdict": "undetermined",
+      "method": "combined",
+      "wall_clock_seconds": 119.109,
+      "runtime_seconds_reported": 119.108,
+      "within_budget_plus_overhead": true,
+      "message": "Both engines inconclusive: equiv flow gave up after equiv_induct -seq 10; miter+SAT at -seq 50 did not finish within 120s. Consider larger timeout, larger equiv_induct depth, hierarchical FEC, or manual review.",
+      "budget_value_in_message": true,
+      "yosys_log_path": "logs/03_picorv32_regs_b__r1.yosys.log"
+    },
+    {
+      "rep": 2,
+      "verdict": "undetermined",
+      "method": "combined",
+      "wall_clock_seconds": 119.341,
+      "runtime_seconds_reported": 119.341,
+      "within_budget_plus_overhead": true,
+      "message": "Both engines inconclusive: equiv flow gave up after equiv_induct -seq 10; miter+SAT at -seq 50 did not finish within 120s. Consider larger timeout, larger equiv_induct depth, hierarchical FEC, or manual review.",
+      "budget_value_in_message": true,
+      "yosys_log_path": "logs/03_picorv32_regs_b__r2.yosys.log"
+    }
+  ],
+  "metrics": {
+    "verdict_stable": true,
+    "verdict": "undetermined",
+    "no_false_equivalent": true,
+    "max_wall_clock_seconds": 119.341,
+    "min_wall_clock_seconds": 119.109,
+    "all_within_budget_plus_overhead": true,
+    "all_have_budget_in_message": true
+  }
+}

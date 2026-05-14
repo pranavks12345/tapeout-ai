@@ -1,0 +1,3 @@
+runs/smoke_test_task/RESULTS.md
+runs/smoke_test_task/results/results.json
+runs/smoke_test_task/artifacts/claim_boundaries.md

@@ -1,0 +1,17 @@
+{
+  "budget_seconds": 2,
+  "wall_clock_seconds": 2.166,
+  "wall_clock_over_budget": true,
+  "wall_clock_over_2x_budget_minus_margin": false,
+  "verdict": "undetermined",
+  "message_head": "Wall-clock budget timeout_seconds=2s exhausted after equiv_flow (2.2s elapsed); skipped miter+SAT cross-check to honour the budget. Treating as UNDETERMINED \u2014 bounded BMC success alone is never a forever-equivalence proof (B9). Original equiv verdict: undetermined.",
+  "runtime_seconds_reported_by_wrapper": 2.164,
+  "yosys_calls": [
+    {
+      "passed_timeout_seconds": 2,
+      "slept_seconds": 2.0,
+      "script_head": "# \u2550\u2550\u2550 FORMAL EQUIVALENCE CHECK \u2014 EQUIV FLOW \u2550\u2550\u2550 # Gold: /var/folders/4z/ggrzkm31"
+    }
+  ],
+  "yosys_call_count": 1
+}

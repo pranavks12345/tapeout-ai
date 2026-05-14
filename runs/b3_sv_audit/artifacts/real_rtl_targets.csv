@@ -1,0 +1,11 @@
+category,path,dialect,sv_features,line_count,yosys_sv_parse,diagnostic
+fsm_benchmark,benchmarks/designs/fsms/FSM100/example5.sv,systemverilog,"always_comb,always_ff,apostrophe_lit,enum_type,logic_type,typedef",220,PASS,
+fsm_benchmark,benchmarks/designs/fsms/FSM96/example1.sv,systemverilog,"always_comb,always_ff,apostrophe_lit,enum_type,logic_type,typedef",89,PASS,
+fsm_benchmark,benchmarks/designs/fsms/FSM97/example2.sv,systemverilog,"always_comb,always_ff,apostrophe_lit,enum_type,logic_type,typedef",74,PASS,
+fsm_benchmark,benchmarks/designs/fsms/FSM98/example3.sv,systemverilog,"always_comb,always_ff,apostrophe_lit,enum_type,logic_type,typedef",143,PASS,
+fsm_benchmark,benchmarks/designs/fsms/FSM99/example4.sv,systemverilog,"always_comb,always_ff,apostrophe_lit,enum_type,logic_type,typedef",163,PASS,
+ibex_rtl,benchmarks/designs/ibex/rtl/ibex_alu.sv,systemverilog,"always_comb,apostrophe_lit,dollar_clog2,inc_dec_op,logic_type,unique_case",1401,FAIL,/Users/pranavkumarsubha/startup_yc/rtl-autopilot/benchmarks/designs/ibex/rtl/ibex_alu.sv:10: ERROR: syntax error; unexpected TOK_PACKAGESEP; expecting ')' or ';' or '='
+ibex_rtl,benchmarks/designs/ibex/rtl/ibex_compressed_decoder.sv,systemverilog,"always_comb,always_ff,apostrophe_lit,enum_type,logic_type,typedef",848,FAIL,ERROR: Can't open include file `prim_assert.sv'!
+ibex_rtl,benchmarks/designs/ibex/rtl/ibex_branch_predict.sv,systemverilog,"always_comb,logic_type,unique_case",101,FAIL,ERROR: Can't open include file `prim_assert.sv'!
+ibex_rtl,benchmarks/designs/ibex/rtl/ibex_register_file_ff.sv,systemverilog,"always_comb,always_ff,apostrophe_lit,inc_dec_op,logic_type",109,WARN,Warning: Replacing memory \rf_reg with list of registers. See /Users/pranavkumarsubha/startup_yc/rtl-autopilot/benchmarks/designs/ibex/rtl/ibex_register_file_ff.sv:69
+ibex_rtl,benchmarks/designs/ibex/rtl/ibex_decoder.sv,systemverilog,"always_comb,always_ff,apostrophe_lit,logic_type,unique_case",1213,FAIL,ERROR: Can't open include file `prim_assert.sv'!

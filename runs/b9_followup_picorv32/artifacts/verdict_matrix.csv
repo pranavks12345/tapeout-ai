@@ -1,0 +1,13 @@
+module,mutation_type,expected_verdict,actual_verdict_rep1,actual_verdict_rep2,runtime_rep1_s,runtime_rep2_s,reproducible,counterexample_found,release_blocker
+picorv32_regs,identical,equivalent,equivalent,equivalent,3.464,3.689,yes,no,no
+picorv32_regs,refactor,equivalent,undetermined,undetermined,133.569,133.971,yes,no,no
+picorv32_regs,mutation,not_equivalent,not_equivalent,not_equivalent,34.942,32.932,yes,yes,no
+picorv32_axi_adapter,identical,equivalent,equivalent,equivalent,0.033,0.033,yes,no,no
+picorv32_axi_adapter,refactor,equivalent,not_equivalent,not_equivalent,0.243,0.242,yes,yes,no
+picorv32_axi_adapter,mutation,not_equivalent,not_equivalent,not_equivalent,0.26,0.253,yes,yes,no
+picorv32_pcpi_div,identical,equivalent,equivalent,equivalent,0.39,0.395,yes,no,no
+picorv32_pcpi_div,refactor,equivalent,equivalent,equivalent,0.39,0.389,yes,no,no
+picorv32_pcpi_div,mutation,not_equivalent,not_equivalent,not_equivalent,5.854,5.784,yes,yes,no
+picorv32_pcpi_mul,identical,equivalent,equivalent,equivalent,0.48,0.476,yes,no,no
+picorv32_pcpi_mul,refactor,equivalent,equivalent,equivalent,0.477,0.481,yes,no,no
+picorv32_pcpi_mul,mutation,not_equivalent,undetermined,undetermined,179.057,241.163,yes,no,no

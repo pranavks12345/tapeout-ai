@@ -1,0 +1,44 @@
+{
+  "equiv": {
+    "status": "undetermined",
+    "method": "equiv_flow",
+    "runtime_s": 1.22,
+    "message": "453 unresolved points",
+    "equivalent_points": 0,
+    "total_points": 453,
+    "unresolved_points": 453,
+    "has_counterexample": false,
+    "cex_inputs": {},
+    "cex_raw_text_excerpt": "",
+    "log_path": "/Users/pranavkumarsubha/startup_yc/rtl-autopilot/runs/b9_fec_soundness_audit/logs/01_repro_equiv.yosys.log",
+    "script_path": "/Users/pranavkumarsubha/startup_yc/rtl-autopilot/runs/b9_fec_soundness_audit/logs/01_repro_equiv.yosys_script.ys"
+  },
+  "miter": {
+    "status": "equivalent",
+    "method": "miter_sat",
+    "runtime_s": 176.73,
+    "message": "",
+    "equivalent_points": 0,
+    "total_points": 0,
+    "unresolved_points": 0,
+    "has_counterexample": false,
+    "cex_inputs": {},
+    "cex_raw_text_excerpt": "",
+    "log_path": "/Users/pranavkumarsubha/startup_yc/rtl-autopilot/runs/b9_fec_soundness_audit/logs/01_repro_miter.yosys.log",
+    "script_path": "/Users/pranavkumarsubha/startup_yc/rtl-autopilot/runs/b9_fec_soundness_audit/logs/01_repro_miter.yosys_script.ys"
+  },
+  "auto": {
+    "status": "undetermined",
+    "method": "combined",
+    "runtime_s": 168.15,
+    "message": "equiv_flow could not prove equivalence (453 unproven cells after equiv_induct -seq 10); miter+SAT BMC at -seq 50 -set-init-zero found no counterexample, but that is not a sound forever-equivalence proof on a sequential design. A divergence first appearing at cycle > 50 from the all-zero init state is not detected (see B9). Treating as UNDETERMINED to prevent a false-safe verdict.",
+    "equivalent_points": 0,
+    "total_points": 453,
+    "unresolved_points": 453,
+    "has_counterexample": false,
+    "cex_inputs": {},
+    "cex_raw_text_excerpt": "",
+    "log_path": "/Users/pranavkumarsubha/startup_yc/rtl-autopilot/runs/b9_fec_soundness_audit/logs/01_repro_auto.yosys.log",
+    "script_path": "/Users/pranavkumarsubha/startup_yc/rtl-autopilot/runs/b9_fec_soundness_audit/logs/01_repro_auto.yosys_script.ys"
+  }
+}

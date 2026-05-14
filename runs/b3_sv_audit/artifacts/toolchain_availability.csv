@@ -1,0 +1,8 @@
+tool,role,installed,path,version,note
+yosys,Verilog/SV frontend + FEC backend,yes,/opt/homebrew/bin/yosys,0.62 (git 7326bb7d),Native read_verilog -sv supports a small SV subset; -sv -formal accepts assertions
+sv2v,SV-to-V2001 transpiler (Zachary Snow),no,,,Referenced by foundation/sv_converter.py and run_10_fsms_full.py but NOT installed; convert_sv_to_v returns error
+yosys-slang,Yosys plugin frontend (slang-based SV),no,,,Not installed; no plugin in /opt/homebrew/share/yosys/plugins/
+slang,SV parser (Michael Popoloski),no,,,Not installed
+surelog,SV elaborator (chipsalliance),no,,,Not installed
+uhdm,SV/Verilog IR,no,,,Not installed
+verific,Commercial Yosys frontend,partial,bundled in yosys binary,Yosys 0.62 ships `verific` command but requires Verific lib,Open-source build of Yosys typically lacks Verific support; not available in this binary for production use

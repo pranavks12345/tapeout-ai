@@ -1,0 +1,7 @@
+case,construct,outcome,deny_list_message_ok,explanation
+interface,interface_decl,equivalent,False,
+package_import,"package_decl,package_import",equivalent,False,
+class,class_decl,error,True,SystemVerilog construct(s) outside the B3C safe subset were detected: ['class_decl']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent s
+foreach,foreach_loop,error,True,SystemVerilog construct(s) outside the B3C safe subset were detected: ['foreach_loop']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent
+streaming,streaming_op,error,True,SystemVerilog construct(s) outside the B3C safe subset were detected: ['streaming_op']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent
+missing_include,include,error,True,Unresolved `include directive(s): ['this_file_does_not_exist.svh']. Pass include_dirs=[...] to formal_equivalence_check so missing parameters/assertions cannot silently strip (see B3 audit R10).

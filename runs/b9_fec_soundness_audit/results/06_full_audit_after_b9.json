@@ -1,0 +1,162 @@
+[
+  {
+    "module": "picorv32_regs",
+    "loc": 18,
+    "case_A": {
+      "label": "Case A identical",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 3.55,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample_summary": "",
+      "yosys_log_tail": "g to prove $equiv for \\regs[30] [15]: success!\n  Trying to prove $equiv for \\regs[30] [16]: success!\n  Trying to prove $equiv for \\regs[30] [17]: success!\n  Trying to prove $equiv for \\regs[30] [18]: success!\n  Trying to prove $equiv for \\regs[30] [19]: success!\n  Trying to prove $equiv for \\regs[30] [20]: success!\n  Trying to prove $equiv for \\regs[30] [21]: success!\n  Trying to prove $equiv for \\regs[30] [22]: success!\n  Trying to prove $equiv for \\regs[30] [23]: success!\n  Trying to prove $equiv for \\regs[30] [24]: success!\n  Trying to prove $equiv for \\regs[30] [25]: success!\n  Trying to prove $equiv for \\regs[30] [26]: success!\n  Trying to prove $equiv for \\regs[30] [27]: success!\n  Trying to prove $equiv for \\regs[30] [28]: success!\n  Trying to prove $equiv for \\regs[30] [29]: success!\n  Trying to prove $equiv for \\regs[30] [30]: success!\n  Trying to prove $equiv for \\regs[30] [31]: success!\nProved 1056 previously unproven $equiv cells.\n\n18. Executing EQUIV_INDUCT pass.\nNo selected unproven $equiv cells found in equiv_mod.\nProved 0 previously unproven $equiv cells.\n\n19. Executing EQUIV_STATUS pass.\nFound 1056 $equiv cells in equiv_mod:\n  Of those cells 1056 are proven and 0 are unproven.\n  Equivalence successfully proven!\n\nEnd of script. Logfile hash: 6801bc8978, CPU: user 3.41s system 0.06s, MEM: 117.95 MB peak\nYosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 17.0.0 -fPIC -O3)\nTime spent: 96% 1x equiv_simple (3 sec), 1% 6x opt_clean (0 sec), ...\n\n"
+    },
+    "case_B": {
+      "label": "Case B refactor",
+      "status": "undetermined",
+      "method": "combined",
+      "runtime_s": 134.39,
+      "message": "Both engines inconclusive: equiv flow gave up after equiv_induct -seq 10; miter+SAT did not finish within 120s. Consider larger timeout, hie",
+      "equivalent_points": 0,
+      "total_points": 0,
+      "unresolved_points": 0,
+      "counterexample_summary": "",
+      "yosys_log_tail": ""
+    },
+    "case_C": {
+      "label": "Case C mutation",
+      "status": "not_equivalent",
+      "method": "combined",
+      "runtime_s": 30.98,
+      "message": "",
+      "equivalent_points": 0,
+      "total_points": 0,
+      "unresolved_points": 0,
+      "counterexample_summary": "cycle=1 diff=[]",
+      "yosys_log_tail": "                                                            0         0                                   0\n    50 \\in_raddr1                                                                                                                             15         f                              001111\n    50 \\in_raddr2                                                                                                                              0         0                              000000\n    50 \\in_waddr                                                                                                                               0         0                              000000\n    50 \\in_wdata                                                                                                                               0         0    00000000000000000000000000000000\n    50 \\in_wen                                                                                                                                 0         0                                   0\n    50 \\trigger                                                                                                                                0         0                                   0\n\nEnd of script. Logfile hash: 9b9c72dd35, CPU: user 15.18s system 2.70s, MEM: 1255.61 MB peak\nYosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 17.0.0 -fPIC -O3)\nTime spent: 97% 1x sat (17 sec), 0% 9x opt_clean (0 sec), ...\n\n"
+    }
+  },
+  {
+    "module": "picorv32_axi_adapter",
+    "loc": 79,
+    "case_A": {
+      "label": "Case A identical",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 0.03,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample_summary": "",
+      "yosys_log_tail": "ing to prove $equiv for \\mem_rdata [19]: success!\n  Trying to prove $equiv for \\mem_rdata [20]: success!\n  Trying to prove $equiv for \\mem_rdata [21]: success!\n  Trying to prove $equiv for \\mem_rdata [22]: success!\n  Trying to prove $equiv for \\mem_rdata [23]: success!\n  Trying to prove $equiv for \\mem_rdata [24]: success!\n  Trying to prove $equiv for \\mem_rdata [25]: success!\n  Trying to prove $equiv for \\mem_rdata [26]: success!\n  Trying to prove $equiv for \\mem_rdata [27]: success!\n  Trying to prove $equiv for \\mem_rdata [28]: success!\n  Trying to prove $equiv for \\mem_rdata [29]: success!\n  Trying to prove $equiv for \\mem_rdata [30]: success!\n  Trying to prove $equiv for \\mem_rdata [31]: success!\n  Trying to prove $equiv for \\ack_awvalid: success!\n  Trying to prove $equiv for \\ack_arvalid: success!\n  Trying to prove $equiv for \\ack_wvalid: success!\n  Trying to prove $equiv for \\xfer_done: success!\nProved 81 previously unproven $equiv cells.\n\n18. Executing EQUIV_INDUCT pass.\nNo selected unproven $equiv cells found in equiv_mod.\nProved 0 previously unproven $equiv cells.\n\n19. Executing EQUIV_STATUS pass.\nFound 114 $equiv cells in equiv_mod:\n  Of those cells 114 are proven and 0 are unproven.\n  Equivalence successfully proven!\n\nEnd of script. Logfile hash: 886cb19e37, CPU: user 0.03s system 0.00s, MEM: 13.75 MB peak\nYosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 17.0.0 -fPIC -O3)\nTime spent: 40% 1x equiv_simple (0 sec), 18% 6x opt_clean (0 sec), ...\n\n"
+    },
+    "case_B": {
+      "label": "Case B refactor",
+      "status": "not_equivalent",
+      "method": "combined",
+      "runtime_s": 0.24,
+      "message": "",
+      "equivalent_points": 0,
+      "total_points": 0,
+      "unresolved_points": 0,
+      "counterexample_summary": "cycle=1 diff=[]",
+      "yosys_log_tail": "0         0                                   0\n    50 \\in_mem_axi_wready                                                                                                    0         0                                   0\n    50 \\in_mem_instr                                                                                                         0         0                                   0\n    50 \\in_mem_valid                                                                                                         1         1                                   1\n    50 \\in_mem_wdata                                                                                                         0         0    00000000000000000000000000000000\n    50 \\in_mem_wstrb                                                                                                         8         8                                1000\n    50 \\in_resetn                                                                                                            1         1                                   1\n    50 \\trigger                                                                                                              1         1                                   1\n\nEnd of script. Logfile hash: d15087465c, CPU: user 0.12s system 0.00s, MEM: 31.67 MB peak\nYosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 17.0.0 -fPIC -O3)\nTime spent: 77% 1x sat (0 sec), 6% 7x opt_expr (0 sec), ...\n\n"
+    },
+    "case_C": {
+      "label": "Case C mutation",
+      "status": "not_equivalent",
+      "method": "combined",
+      "runtime_s": 0.25,
+      "message": "",
+      "equivalent_points": 0,
+      "total_points": 0,
+      "unresolved_points": 0,
+      "counterexample_summary": "cycle=1 diff=[]",
+      "yosys_log_tail": "0         0                                   0\n    50 \\in_mem_axi_wready                                                                                                    0         0                                   0\n    50 \\in_mem_instr                                                                                                         0         0                                   0\n    50 \\in_mem_valid                                                                                                         1         1                                   1\n    50 \\in_mem_wdata                                                                                                         0         0    00000000000000000000000000000000\n    50 \\in_mem_wstrb                                                                                                         4         4                                0100\n    50 \\in_resetn                                                                                                            1         1                                   1\n    50 \\trigger                                                                                                              1         1                                   1\n\nEnd of script. Logfile hash: 9bd177f548, CPU: user 0.13s system 0.00s, MEM: 35.12 MB peak\nYosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 17.0.0 -fPIC -O3)\nTime spent: 79% 1x sat (0 sec), 5% 7x opt_expr (0 sec), ...\n\n"
+    }
+  },
+  {
+    "module": "picorv32_pcpi_div",
+    "loc": 92,
+    "case_A": {
+      "label": "Case A identical",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 0.39,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample_summary": "",
+      "yosys_log_tail": "ccess!\n  Trying to prove $equiv for \\quotient_msk [18]: success!\n  Trying to prove $equiv for \\quotient_msk [19]: success!\n  Trying to prove $equiv for \\quotient_msk [20]: success!\n  Trying to prove $equiv for \\quotient_msk [21]: success!\n  Trying to prove $equiv for \\quotient_msk [22]: success!\n  Trying to prove $equiv for \\quotient_msk [23]: success!\n  Trying to prove $equiv for \\quotient_msk [24]: success!\n  Trying to prove $equiv for \\quotient_msk [25]: success!\n  Trying to prove $equiv for \\quotient_msk [26]: success!\n  Trying to prove $equiv for \\quotient_msk [27]: success!\n  Trying to prove $equiv for \\quotient_msk [28]: success!\n  Trying to prove $equiv for \\quotient_msk [29]: success!\n  Trying to prove $equiv for \\quotient_msk [30]: success!\n  Trying to prove $equiv for \\quotient_msk [31]: success!\n  Trying to prove $equiv for \\running: success!\n  Trying to prove $equiv for \\outsign: success!\nProved 203 previously unproven $equiv cells.\n\n18. Executing EQUIV_INDUCT pass.\nNo selected unproven $equiv cells found in equiv_mod.\nProved 0 previously unproven $equiv cells.\n\n19. Executing EQUIV_STATUS pass.\nFound 203 $equiv cells in equiv_mod:\n  Of those cells 203 are proven and 0 are unproven.\n  Equivalence successfully proven!\n\nEnd of script. Logfile hash: 47d62abeb7, CPU: user 0.38s system 0.01s, MEM: 36.19 MB peak\nYosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 17.0.0 -fPIC -O3)\nTime spent: 90% 1x equiv_simple (0 sec), 3% 6x opt_clean (0 sec), ...\n\n"
+    },
+    "case_B": {
+      "label": "Case B refactor",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 0.39,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample_summary": "",
+      "yosys_log_tail": "ccess!\n  Trying to prove $equiv for \\quotient_msk [18]: success!\n  Trying to prove $equiv for \\quotient_msk [19]: success!\n  Trying to prove $equiv for \\quotient_msk [20]: success!\n  Trying to prove $equiv for \\quotient_msk [21]: success!\n  Trying to prove $equiv for \\quotient_msk [22]: success!\n  Trying to prove $equiv for \\quotient_msk [23]: success!\n  Trying to prove $equiv for \\quotient_msk [24]: success!\n  Trying to prove $equiv for \\quotient_msk [25]: success!\n  Trying to prove $equiv for \\quotient_msk [26]: success!\n  Trying to prove $equiv for \\quotient_msk [27]: success!\n  Trying to prove $equiv for \\quotient_msk [28]: success!\n  Trying to prove $equiv for \\quotient_msk [29]: success!\n  Trying to prove $equiv for \\quotient_msk [30]: success!\n  Trying to prove $equiv for \\quotient_msk [31]: success!\n  Trying to prove $equiv for \\running: success!\n  Trying to prove $equiv for \\outsign: success!\nProved 203 previously unproven $equiv cells.\n\n18. Executing EQUIV_INDUCT pass.\nNo selected unproven $equiv cells found in equiv_mod.\nProved 0 previously unproven $equiv cells.\n\n19. Executing EQUIV_STATUS pass.\nFound 203 $equiv cells in equiv_mod:\n  Of those cells 203 are proven and 0 are unproven.\n  Equivalence successfully proven!\n\nEnd of script. Logfile hash: e63338b9b7, CPU: user 0.38s system 0.01s, MEM: 44.97 MB peak\nYosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 17.0.0 -fPIC -O3)\nTime spent: 90% 1x equiv_simple (0 sec), 3% 6x opt_clean (0 sec), ...\n\n"
+    },
+    "case_C": {
+      "label": "Case C mutation",
+      "status": "not_equivalent",
+      "method": "combined",
+      "runtime_s": 5.74,
+      "message": "",
+      "equivalent_points": 0,
+      "total_points": 0,
+      "unresolved_points": 0,
+      "counterexample_summary": "cycle=1 diff=[]",
+      "yosys_log_tail": "                               1\n    50 \\in_pcpi_insn                                                                                                      8192      2000                                   00000000000000000010000000000000\n    50 \\in_pcpi_rs1                                                                                                   -4635277  ffb94573                                   11111111101110010100010101110011\n    50 \\in_pcpi_rs2                                                                                                          0         0                                   00000000000000000000000000000000\n    50 \\in_pcpi_valid                                                                                                        0         0                                                                  0\n    50 \\in_resetn                                                                                                            1         1                                                                  1\n    50 \\trigger                                                                                                              1         1                                                                  1\n\nEnd of script. Logfile hash: 2bdf4a93a3, CPU: user 4.34s system 0.15s, MEM: 833.97 MB peak\nYosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 17.0.0 -fPIC -O3)\nTime spent: 98% 1x sat (4 sec), 0% 8x opt_clean (0 sec), ...\n\n"
+    }
+  },
+  {
+    "module": "picorv32_pcpi_mul",
+    "loc": 121,
+    "case_A": {
+      "label": "Case A identical",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 0.48,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample_summary": "",
+      "yosys_log_tail": "s!\n  Trying to prove $equiv for \\next_rdx [40]: success!\n  Trying to prove $equiv for \\next_rdx [44]: success!\n  Trying to prove $equiv for \\next_rdx [48]: success!\n  Trying to prove $equiv for \\next_rdx [52]: success!\n  Trying to prove $equiv for \\next_rdx [56]: success!\n  Trying to prove $equiv for \\next_rdx [60]: success!\n  Trying to prove $equiv for \\next_rdt [63]: success!\n Grouping SAT models for \\mul_counter:\n  Trying to prove $equiv for \\mul_counter [0]: success!\n  Trying to prove $equiv for \\mul_counter [1]: success!\n  Trying to prove $equiv for \\mul_counter [2]: success!\n  Trying to prove $equiv for \\mul_counter [3]: success!\n  Trying to prove $equiv for \\mul_counter [4]: success!\n  Trying to prove $equiv for \\mul_counter [5]: success!\n  Trying to prove $equiv for \\mul_counter [6]: success!\n  Trying to prove $equiv for \\mul_waiting: success!\n  Trying to prove $equiv for \\mul_finish: success!\nProved 453 previously unproven $equiv cells.\n\n18. Executing EQUIV_INDUCT pass.\nNo selected unproven $equiv cells found in equiv_mod.\nProved 0 previously unproven $equiv cells.\n\n19. Executing EQUIV_STATUS pass.\nFound 455 $equiv cells in equiv_mod:\n  Of those cells 455 are proven and 0 are unproven.\n  Equivalence successfully proven!\n\nEnd of script. Logfile hash: d1a686f600, CPU: user 0.46s system 0.01s, MEM: 39.38 MB peak\nYosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 17.0.0 -fPIC -O3)\nTime spent: 88% 1x equiv_simple (0 sec), 2% 6x opt_clean (0 sec), ...\n\n"
+    },
+    "case_B": {
+      "label": "Case B refactor",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 0.47,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample_summary": "",
+      "yosys_log_tail": "s!\n  Trying to prove $equiv for \\next_rdx [40]: success!\n  Trying to prove $equiv for \\next_rdx [44]: success!\n  Trying to prove $equiv for \\next_rdx [48]: success!\n  Trying to prove $equiv for \\next_rdx [52]: success!\n  Trying to prove $equiv for \\next_rdx [56]: success!\n  Trying to prove $equiv for \\next_rdx [60]: success!\n  Trying to prove $equiv for \\next_rdt [63]: success!\n Grouping SAT models for \\mul_counter:\n  Trying to prove $equiv for \\mul_counter [0]: success!\n  Trying to prove $equiv for \\mul_counter [1]: success!\n  Trying to prove $equiv for \\mul_counter [2]: success!\n  Trying to prove $equiv for \\mul_counter [3]: success!\n  Trying to prove $equiv for \\mul_counter [4]: success!\n  Trying to prove $equiv for \\mul_counter [5]: success!\n  Trying to prove $equiv for \\mul_counter [6]: success!\n  Trying to prove $equiv for \\mul_waiting: success!\n  Trying to prove $equiv for \\mul_finish: success!\nProved 453 previously unproven $equiv cells.\n\n18. Executing EQUIV_INDUCT pass.\nNo selected unproven $equiv cells found in equiv_mod.\nProved 0 previously unproven $equiv cells.\n\n19. Executing EQUIV_STATUS pass.\nFound 455 $equiv cells in equiv_mod:\n  Of those cells 455 are proven and 0 are unproven.\n  Equivalence successfully proven!\n\nEnd of script. Logfile hash: 3f857f400d, CPU: user 0.46s system 0.01s, MEM: 42.72 MB peak\nYosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 17.0.0 -fPIC -O3)\nTime spent: 88% 1x equiv_simple (0 sec), 2% 6x opt_clean (0 sec), ...\n\n"
+    },
+    "case_C": {
+      "label": "Case C mutation",
+      "status": "undetermined",
+      "method": "combined",
+      "runtime_s": 178.85,
+      "message": "equiv_flow could not prove equivalence (453 unproven cells after equiv_induct -seq 10); miter+SAT BMC at -seq 50 -set-init-zero found no cou",
+      "equivalent_points": 0,
+      "total_points": 453,
+      "unresolved_points": 453,
+      "counterexample_summary": "",
+      "yosys_log_tail": "wr\nImport show expression: \\gold.rd\nImport show expression: \\gold.rdx\nImport show expression: \\gold.resetn\nImport show expression: \\gold.rs1\nImport show expression: \\gold.rs2\nImport show expression: \\gold.this_rs2\nImport show expression: \\gold_pcpi_rd\nImport show expression: \\gold_pcpi_ready\nImport show expression: \\gold_pcpi_wait\nImport show expression: \\gold_pcpi_wr\nImport show expression: \\in_clk\nImport show expression: \\in_pcpi_insn\nImport show expression: \\in_pcpi_rs1\nImport show expression: \\in_pcpi_rs2\nImport show expression: \\in_pcpi_valid\nImport show expression: \\in_resetn\nImport show expression: \\trigger\n\nSolving problem with 1086738 variables and 2894959 clauses..\nSAT proof finished - no model found: SUCCESS!\n\n                  /$$$$$$      /$$$$$$$$     /$$$$$$$    \n                 /$$__  $$    | $$_____/    | $$__  $$   \n                | $$  \\ $$    | $$          | $$  \\ $$   \n                | $$  | $$    | $$$$$       | $$  | $$   \n                | $$  | $$    | $$__/       | $$  | $$   \n                | $$/$$ $$    | $$          | $$  | $$   \n                |  $$$$$$/ /$$| $$$$$$$$ /$$| $$$$$$$//$$\n                 \\____ $$$|__/|________/|__/|_______/|__/\n                       \\__/                              \n\nEnd of script. Logfile hash: 2e2c125da7, CPU: user 171.24s system 2.01s, MEM: 710.48 MB peak\nYosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 17.0.0 -fPIC -O3)\nTime spent: 99% 1x sat (173 sec), 0% 9x opt_clean (0 sec), ...\n\n"
+    }
+  }
+]

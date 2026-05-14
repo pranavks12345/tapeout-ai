@@ -1,0 +1,41 @@
+# ═══ FORMAL EQUIVALENCE CHECK — MITER + SAT ═══
+# Gold: /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_ye6qjg8k/gold.v
+# Gate: /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_ye6qjg8k/gate.v
+
+# ── Read gold design, flatten and rename ──
+read_verilog /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_ye6qjg8k/gold.v
+hierarchy -top picorv32_regs
+proc
+flatten
+memory
+async2sync
+clk2fflogic
+opt_clean
+rename picorv32_regs __gold
+
+# ── Read gate design, flatten and rename ──
+# (no hierarchy call — it would remove __gold as "unused")
+read_verilog /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_ye6qjg8k/gate.v
+proc
+flatten picorv32_regs
+memory
+async2sync
+clk2fflogic
+opt_clean
+rename picorv32_regs __gate
+
+# ── Build miter circuit ──
+# Connects identical inputs, XORs outputs, trigger = any difference
+miter -equiv -flatten -make_outputs -make_assert __gold __gate __miter
+
+# ── Flatten and optimize miter ──
+hierarchy -top __miter
+flatten
+opt -full
+
+# ── Run SAT solver ──
+# -prove trigger 0: prove that trigger (output difference) is always 0
+# -seq N: check up to N clock cycles for sequential designs
+# -set-init-zero: assume all FFs start at 0 (industry standard reset assumption)
+# -show-all -show-inputs -show-outputs: capture full counterexample
+sat -prove trigger 0 -seq 100 -set-init-zero -show-all -show-inputs -show-outputs __miter

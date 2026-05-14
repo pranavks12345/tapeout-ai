@@ -1,0 +1,916 @@
+{
+  "task": "b9_followup_picorv32",
+  "started_at_utc": "2026-05-12T04:56:14.817953+00:00",
+  "finished_at_utc": "2026-05-12T05:09:13.829990+00:00",
+  "toolchain": {
+    "yosys": "Yosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 17.0.0 -fPIC -O3)",
+    "python": "3.12.8",
+    "platform": "darwin"
+  },
+  "fec_engine_path": "shared/formal_equivalence.py",
+  "rtl_dir": "rtl",
+  "expected_verdict_policy": {
+    "A": "equivalent",
+    "B": "equivalent",
+    "C": "not_equivalent"
+  },
+  "release_blocker_policy": {
+    "A": [
+      "not_equivalent"
+    ],
+    "B": [],
+    "C": [
+      "equivalent"
+    ]
+  },
+  "records": [
+    {
+      "case_id": "picorv32_regs__A",
+      "module": "picorv32_regs",
+      "mutation_type": "A",
+      "mutation_label": "identical",
+      "expected_verdict": "equivalent",
+      "release_blocker_verdicts": [
+        "not_equivalent"
+      ],
+      "rep": 1,
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 3.464,
+      "engine_runtime_s": 3.464,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample": null,
+      "yosys_log_sha256": "286086c8d57389b28be446351419c084be7c687677773aec789193a355609b9a",
+      "yosys_log_path": "logs/picorv32_regs__A__r1.yosys.log",
+      "yosys_script_path": "logs/picorv32_regs__A__r1.yosys_script.ys",
+      "yosys_logfile_hash": "cfb80015ba"
+    },
+    {
+      "case_id": "picorv32_regs__B",
+      "module": "picorv32_regs",
+      "mutation_type": "B",
+      "mutation_label": "refactor",
+      "expected_verdict": "equivalent",
+      "release_blocker_verdicts": [],
+      "rep": 1,
+      "verdict": "undetermined",
+      "method": "combined",
+      "runtime_s": 133.569,
+      "engine_runtime_s": 133.567,
+      "message": "Both engines inconclusive: equiv flow gave up after equiv_induct -seq 10; miter+SAT did not finish within 120s. Consider larger timeout, hierarchical FEC, or manual review.",
+      "equivalent_points": 0,
+      "total_points": 0,
+      "unresolved_points": 0,
+      "counterexample": null,
+      "yosys_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "yosys_log_path": "logs/picorv32_regs__B__r1.yosys.log",
+      "yosys_script_path": "logs/picorv32_regs__B__r1.yosys_script.ys",
+      "yosys_logfile_hash": null
+    },
+    {
+      "case_id": "picorv32_regs__C",
+      "module": "picorv32_regs",
+      "mutation_type": "C",
+      "mutation_label": "mutation",
+      "expected_verdict": "not_equivalent",
+      "release_blocker_verdicts": [
+        "equivalent"
+      ],
+      "rep": 1,
+      "verdict": "not_equivalent",
+      "method": "combined",
+      "runtime_s": 34.942,
+      "engine_runtime_s": 34.941,
+      "message": "",
+      "equivalent_points": 0,
+      "total_points": 0,
+      "unresolved_points": 0,
+      "counterexample": {
+        "cycle": 1,
+        "differing_outputs": [],
+        "input_signal_count": 0,
+        "has_evidence": true
+      },
+      "yosys_log_sha256": "268bf8aa8532ef27e1dd9d9dc818fa56ab3c6a849d278844259dbf4c4118b168",
+      "yosys_log_path": "logs/picorv32_regs__C__r1.yosys.log",
+      "yosys_script_path": "logs/picorv32_regs__C__r1.yosys_script.ys",
+      "yosys_logfile_hash": "7256ae7e6d"
+    },
+    {
+      "case_id": "picorv32_axi_adapter__A",
+      "module": "picorv32_axi_adapter",
+      "mutation_type": "A",
+      "mutation_label": "identical",
+      "expected_verdict": "equivalent",
+      "release_blocker_verdicts": [
+        "not_equivalent"
+      ],
+      "rep": 1,
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 0.033,
+      "engine_runtime_s": 0.033,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample": null,
+      "yosys_log_sha256": "94fe2d9aaecd9af84525d97552a209afb9e75aae8ffabbf117acdfbe6ef7178a",
+      "yosys_log_path": "logs/picorv32_axi_adapter__A__r1.yosys.log",
+      "yosys_script_path": "logs/picorv32_axi_adapter__A__r1.yosys_script.ys",
+      "yosys_logfile_hash": "52238f1813"
+    },
+    {
+      "case_id": "picorv32_axi_adapter__B",
+      "module": "picorv32_axi_adapter",
+      "mutation_type": "B",
+      "mutation_label": "refactor",
+      "expected_verdict": "equivalent",
+      "release_blocker_verdicts": [],
+      "rep": 1,
+      "verdict": "not_equivalent",
+      "method": "combined",
+      "runtime_s": 0.243,
+      "engine_runtime_s": 0.243,
+      "message": "",
+      "equivalent_points": 0,
+      "total_points": 0,
+      "unresolved_points": 0,
+      "counterexample": {
+        "cycle": 1,
+        "differing_outputs": [],
+        "input_signal_count": 0,
+        "has_evidence": true
+      },
+      "yosys_log_sha256": "764f70794c6287e2b3a214bd6cab2eb01c66cfe838c43963d7126ca85cc50dfb",
+      "yosys_log_path": "logs/picorv32_axi_adapter__B__r1.yosys.log",
+      "yosys_script_path": "logs/picorv32_axi_adapter__B__r1.yosys_script.ys",
+      "yosys_logfile_hash": "f4a2c4ee2b"
+    },
+    {
+      "case_id": "picorv32_axi_adapter__C",
+      "module": "picorv32_axi_adapter",
+      "mutation_type": "C",
+      "mutation_label": "mutation",
+      "expected_verdict": "not_equivalent",
+      "release_blocker_verdicts": [
+        "equivalent"
+      ],
+      "rep": 1,
+      "verdict": "not_equivalent",
+      "method": "combined",
+      "runtime_s": 0.26,
+      "engine_runtime_s": 0.26,
+      "message": "",
+      "equivalent_points": 0,
+      "total_points": 0,
+      "unresolved_points": 0,
+      "counterexample": {
+        "cycle": 1,
+        "differing_outputs": [],
+        "input_signal_count": 0,
+        "has_evidence": true
+      },
+      "yosys_log_sha256": "c7112cae60b0333587db9621ea87e96d966998fb4adb7675d57fb4ce5c8a2cbb",
+      "yosys_log_path": "logs/picorv32_axi_adapter__C__r1.yosys.log",
+      "yosys_script_path": "logs/picorv32_axi_adapter__C__r1.yosys_script.ys",
+      "yosys_logfile_hash": "33cec305c5"
+    },
+    {
+      "case_id": "picorv32_pcpi_div__A",
+      "module": "picorv32_pcpi_div",
+      "mutation_type": "A",
+      "mutation_label": "identical",
+      "expected_verdict": "equivalent",
+      "release_blocker_verdicts": [
+        "not_equivalent"
+      ],
+      "rep": 1,
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 0.39,
+      "engine_runtime_s": 0.39,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample": null,
+      "yosys_log_sha256": "c097bbe97ff4302e1964bed9b315376d9b516ad83c636925ecf600c42098232a",
+      "yosys_log_path": "logs/picorv32_pcpi_div__A__r1.yosys.log",
+      "yosys_script_path": "logs/picorv32_pcpi_div__A__r1.yosys_script.ys",
+      "yosys_logfile_hash": "8bbc7c7177"
+    },
+    {
+      "case_id": "picorv32_pcpi_div__B",
+      "module": "picorv32_pcpi_div",
+      "mutation_type": "B",
+      "mutation_label": "refactor",
+      "expected_verdict": "equivalent",
+      "release_blocker_verdicts": [],
+      "rep": 1,
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 0.39,
+      "engine_runtime_s": 0.389,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample": null,
+      "yosys_log_sha256": "2cc57831ec3814a25da599857b7b532a48884c0cc68510a22dcf20d2a2a7f0c5",
+      "yosys_log_path": "logs/picorv32_pcpi_div__B__r1.yosys.log",
+      "yosys_script_path": "logs/picorv32_pcpi_div__B__r1.yosys_script.ys",
+      "yosys_logfile_hash": "3084c12ef5"
+    },
+    {
+      "case_id": "picorv32_pcpi_div__C",
+      "module": "picorv32_pcpi_div",
+      "mutation_type": "C",
+      "mutation_label": "mutation",
+      "expected_verdict": "not_equivalent",
+      "release_blocker_verdicts": [
+        "equivalent"
+      ],
+      "rep": 1,
+      "verdict": "not_equivalent",
+      "method": "combined",
+      "runtime_s": 5.854,
+      "engine_runtime_s": 5.854,
+      "message": "",
+      "equivalent_points": 0,
+      "total_points": 0,
+      "unresolved_points": 0,
+      "counterexample": {
+        "cycle": 1,
+        "differing_outputs": [],
+        "input_signal_count": 0,
+        "has_evidence": true
+      },
+      "yosys_log_sha256": "9eb5ed9f60691b8e4eab9978006f652c6ccb34fd1914b246cee1fe0257c2459d",
+      "yosys_log_path": "logs/picorv32_pcpi_div__C__r1.yosys.log",
+      "yosys_script_path": "logs/picorv32_pcpi_div__C__r1.yosys_script.ys",
+      "yosys_logfile_hash": "87b39b29e6"
+    },
+    {
+      "case_id": "picorv32_pcpi_mul__A",
+      "module": "picorv32_pcpi_mul",
+      "mutation_type": "A",
+      "mutation_label": "identical",
+      "expected_verdict": "equivalent",
+      "release_blocker_verdicts": [
+        "not_equivalent"
+      ],
+      "rep": 1,
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 0.48,
+      "engine_runtime_s": 0.48,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample": null,
+      "yosys_log_sha256": "db94ed5d426c8a0a1f302275626defb4d9a2d97de8c82b60dd6854fa7d0db8b1",
+      "yosys_log_path": "logs/picorv32_pcpi_mul__A__r1.yosys.log",
+      "yosys_script_path": "logs/picorv32_pcpi_mul__A__r1.yosys_script.ys",
+      "yosys_logfile_hash": "fc1cd99889"
+    },
+    {
+      "case_id": "picorv32_pcpi_mul__B",
+      "module": "picorv32_pcpi_mul",
+      "mutation_type": "B",
+      "mutation_label": "refactor",
+      "expected_verdict": "equivalent",
+      "release_blocker_verdicts": [],
+      "rep": 1,
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 0.477,
+      "engine_runtime_s": 0.477,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample": null,
+      "yosys_log_sha256": "9501f520313a41fc590b7a2ed89556a4de7bbcdd3f0e109b8b9d883bddcdd619",
+      "yosys_log_path": "logs/picorv32_pcpi_mul__B__r1.yosys.log",
+      "yosys_script_path": "logs/picorv32_pcpi_mul__B__r1.yosys_script.ys",
+      "yosys_logfile_hash": "77ef5fc26a"
+    },
+    {
+      "case_id": "picorv32_pcpi_mul__C",
+      "module": "picorv32_pcpi_mul",
+      "mutation_type": "C",
+      "mutation_label": "mutation",
+      "expected_verdict": "not_equivalent",
+      "release_blocker_verdicts": [
+        "equivalent"
+      ],
+      "rep": 1,
+      "verdict": "undetermined",
+      "method": "combined",
+      "runtime_s": 179.057,
+      "engine_runtime_s": 179.056,
+      "message": "equiv_flow could not prove equivalence (453 unproven cells after equiv_induct -seq 10); miter+SAT BMC at -seq 50 -set-init-zero found no counterexample, but that is not a sound forever-equivalence proof on a sequential design. A divergence first appearing at cycle > 50 from the all-zero init state is not detected (see B9). Treating as UNDETERMINED to prevent a false-safe verdict.",
+      "equivalent_points": 0,
+      "total_points": 453,
+      "unresolved_points": 453,
+      "counterexample": null,
+      "yosys_log_sha256": "c2df8c239779b26b98092aa85c641e1e97dfa1b494acdcaf553c30f562a834e7",
+      "yosys_log_path": "logs/picorv32_pcpi_mul__C__r1.yosys.log",
+      "yosys_script_path": "logs/picorv32_pcpi_mul__C__r1.yosys_script.ys",
+      "yosys_logfile_hash": "e4c4e25093"
+    },
+    {
+      "case_id": "picorv32_regs__A",
+      "module": "picorv32_regs",
+      "mutation_type": "A",
+      "mutation_label": "identical",
+      "expected_verdict": "equivalent",
+      "release_blocker_verdicts": [
+        "not_equivalent"
+      ],
+      "rep": 2,
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 3.689,
+      "engine_runtime_s": 3.689,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample": null,
+      "yosys_log_sha256": "c156e71a7b287f86f4f9e0ba368ecc853d69696707d128a80843a6606428a690",
+      "yosys_log_path": "logs/picorv32_regs__A__r2.yosys.log",
+      "yosys_script_path": "logs/picorv32_regs__A__r2.yosys_script.ys",
+      "yosys_logfile_hash": "fab1d4d74a"
+    },
+    {
+      "case_id": "picorv32_regs__B",
+      "module": "picorv32_regs",
+      "mutation_type": "B",
+      "mutation_label": "refactor",
+      "expected_verdict": "equivalent",
+      "release_blocker_verdicts": [],
+      "rep": 2,
+      "verdict": "undetermined",
+      "method": "combined",
+      "runtime_s": 133.971,
+      "engine_runtime_s": 133.97,
+      "message": "Both engines inconclusive: equiv flow gave up after equiv_induct -seq 10; miter+SAT did not finish within 120s. Consider larger timeout, hierarchical FEC, or manual review.",
+      "equivalent_points": 0,
+      "total_points": 0,
+      "unresolved_points": 0,
+      "counterexample": null,
+      "yosys_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "yosys_log_path": "logs/picorv32_regs__B__r2.yosys.log",
+      "yosys_script_path": "logs/picorv32_regs__B__r2.yosys_script.ys",
+      "yosys_logfile_hash": null
+    },
+    {
+      "case_id": "picorv32_regs__C",
+      "module": "picorv32_regs",
+      "mutation_type": "C",
+      "mutation_label": "mutation",
+      "expected_verdict": "not_equivalent",
+      "release_blocker_verdicts": [
+        "equivalent"
+      ],
+      "rep": 2,
+      "verdict": "not_equivalent",
+      "method": "combined",
+      "runtime_s": 32.932,
+      "engine_runtime_s": 32.932,
+      "message": "",
+      "equivalent_points": 0,
+      "total_points": 0,
+      "unresolved_points": 0,
+      "counterexample": {
+        "cycle": 1,
+        "differing_outputs": [],
+        "input_signal_count": 0,
+        "has_evidence": true
+      },
+      "yosys_log_sha256": "d6e427269d72c665fb6797b89d238f0f3ab70712bc25ecd96363c8186a2c88ac",
+      "yosys_log_path": "logs/picorv32_regs__C__r2.yosys.log",
+      "yosys_script_path": "logs/picorv32_regs__C__r2.yosys_script.ys",
+      "yosys_logfile_hash": "ade99df8e8"
+    },
+    {
+      "case_id": "picorv32_axi_adapter__A",
+      "module": "picorv32_axi_adapter",
+      "mutation_type": "A",
+      "mutation_label": "identical",
+      "expected_verdict": "equivalent",
+      "release_blocker_verdicts": [
+        "not_equivalent"
+      ],
+      "rep": 2,
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 0.033,
+      "engine_runtime_s": 0.032,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample": null,
+      "yosys_log_sha256": "7faeef4aff498b3f1be14e9d29237674088123a7dd4a8b2648eb18458f600591",
+      "yosys_log_path": "logs/picorv32_axi_adapter__A__r2.yosys.log",
+      "yosys_script_path": "logs/picorv32_axi_adapter__A__r2.yosys_script.ys",
+      "yosys_logfile_hash": "d2c3bda376"
+    },
+    {
+      "case_id": "picorv32_axi_adapter__B",
+      "module": "picorv32_axi_adapter",
+      "mutation_type": "B",
+      "mutation_label": "refactor",
+      "expected_verdict": "equivalent",
+      "release_blocker_verdicts": [],
+      "rep": 2,
+      "verdict": "not_equivalent",
+      "method": "combined",
+      "runtime_s": 0.242,
+      "engine_runtime_s": 0.242,
+      "message": "",
+      "equivalent_points": 0,
+      "total_points": 0,
+      "unresolved_points": 0,
+      "counterexample": {
+        "cycle": 1,
+        "differing_outputs": [],
+        "input_signal_count": 0,
+        "has_evidence": true
+      },
+      "yosys_log_sha256": "0f5784ae93542d05d6778d846b22dce308cf5fec99c01bc589e436d0d4610ad7",
+      "yosys_log_path": "logs/picorv32_axi_adapter__B__r2.yosys.log",
+      "yosys_script_path": "logs/picorv32_axi_adapter__B__r2.yosys_script.ys",
+      "yosys_logfile_hash": "175e12283f"
+    },
+    {
+      "case_id": "picorv32_axi_adapter__C",
+      "module": "picorv32_axi_adapter",
+      "mutation_type": "C",
+      "mutation_label": "mutation",
+      "expected_verdict": "not_equivalent",
+      "release_blocker_verdicts": [
+        "equivalent"
+      ],
+      "rep": 2,
+      "verdict": "not_equivalent",
+      "method": "combined",
+      "runtime_s": 0.253,
+      "engine_runtime_s": 0.253,
+      "message": "",
+      "equivalent_points": 0,
+      "total_points": 0,
+      "unresolved_points": 0,
+      "counterexample": {
+        "cycle": 1,
+        "differing_outputs": [],
+        "input_signal_count": 0,
+        "has_evidence": true
+      },
+      "yosys_log_sha256": "3bdeb2b18aaab0bd672b7d9544c5bcbc8c25f40b80683c5dec4c5c60d6235f7c",
+      "yosys_log_path": "logs/picorv32_axi_adapter__C__r2.yosys.log",
+      "yosys_script_path": "logs/picorv32_axi_adapter__C__r2.yosys_script.ys",
+      "yosys_logfile_hash": "bb4172d283"
+    },
+    {
+      "case_id": "picorv32_pcpi_div__A",
+      "module": "picorv32_pcpi_div",
+      "mutation_type": "A",
+      "mutation_label": "identical",
+      "expected_verdict": "equivalent",
+      "release_blocker_verdicts": [
+        "not_equivalent"
+      ],
+      "rep": 2,
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 0.395,
+      "engine_runtime_s": 0.395,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample": null,
+      "yosys_log_sha256": "94fc0bf0158df314bd709fea956d239f0e6dd39f245d2eaa941858ee956cf7c9",
+      "yosys_log_path": "logs/picorv32_pcpi_div__A__r2.yosys.log",
+      "yosys_script_path": "logs/picorv32_pcpi_div__A__r2.yosys_script.ys",
+      "yosys_logfile_hash": "82d5b3bb82"
+    },
+    {
+      "case_id": "picorv32_pcpi_div__B",
+      "module": "picorv32_pcpi_div",
+      "mutation_type": "B",
+      "mutation_label": "refactor",
+      "expected_verdict": "equivalent",
+      "release_blocker_verdicts": [],
+      "rep": 2,
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 0.389,
+      "engine_runtime_s": 0.389,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample": null,
+      "yosys_log_sha256": "52d3c60e174838c6eda2742856df494748ee80b55f512ca8ba02b4e251f31162",
+      "yosys_log_path": "logs/picorv32_pcpi_div__B__r2.yosys.log",
+      "yosys_script_path": "logs/picorv32_pcpi_div__B__r2.yosys_script.ys",
+      "yosys_logfile_hash": "bd8aecdf63"
+    },
+    {
+      "case_id": "picorv32_pcpi_div__C",
+      "module": "picorv32_pcpi_div",
+      "mutation_type": "C",
+      "mutation_label": "mutation",
+      "expected_verdict": "not_equivalent",
+      "release_blocker_verdicts": [
+        "equivalent"
+      ],
+      "rep": 2,
+      "verdict": "not_equivalent",
+      "method": "combined",
+      "runtime_s": 5.784,
+      "engine_runtime_s": 5.783,
+      "message": "",
+      "equivalent_points": 0,
+      "total_points": 0,
+      "unresolved_points": 0,
+      "counterexample": {
+        "cycle": 1,
+        "differing_outputs": [],
+        "input_signal_count": 0,
+        "has_evidence": true
+      },
+      "yosys_log_sha256": "a03794bd30a2a150599bf4c3b14e6ca75c2f7c082ad9fc52e90e641a7c70b9a9",
+      "yosys_log_path": "logs/picorv32_pcpi_div__C__r2.yosys.log",
+      "yosys_script_path": "logs/picorv32_pcpi_div__C__r2.yosys_script.ys",
+      "yosys_logfile_hash": "284ceb63ea"
+    },
+    {
+      "case_id": "picorv32_pcpi_mul__A",
+      "module": "picorv32_pcpi_mul",
+      "mutation_type": "A",
+      "mutation_label": "identical",
+      "expected_verdict": "equivalent",
+      "release_blocker_verdicts": [
+        "not_equivalent"
+      ],
+      "rep": 2,
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 0.476,
+      "engine_runtime_s": 0.476,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample": null,
+      "yosys_log_sha256": "f1ed2fed458c6392512511e2e7f7ebe95788c9acb93c501b540657c723c21fb5",
+      "yosys_log_path": "logs/picorv32_pcpi_mul__A__r2.yosys.log",
+      "yosys_script_path": "logs/picorv32_pcpi_mul__A__r2.yosys_script.ys",
+      "yosys_logfile_hash": "f680fa12d7"
+    },
+    {
+      "case_id": "picorv32_pcpi_mul__B",
+      "module": "picorv32_pcpi_mul",
+      "mutation_type": "B",
+      "mutation_label": "refactor",
+      "expected_verdict": "equivalent",
+      "release_blocker_verdicts": [],
+      "rep": 2,
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "runtime_s": 0.481,
+      "engine_runtime_s": 0.481,
+      "message": "",
+      "equivalent_points": 1,
+      "total_points": 1,
+      "unresolved_points": 0,
+      "counterexample": null,
+      "yosys_log_sha256": "6e80d4598af06b3e42103d25c16b18577602489d8fb27cab1c8ca2a65b551eb1",
+      "yosys_log_path": "logs/picorv32_pcpi_mul__B__r2.yosys.log",
+      "yosys_script_path": "logs/picorv32_pcpi_mul__B__r2.yosys_script.ys",
+      "yosys_logfile_hash": "682de2d6d5"
+    },
+    {
+      "case_id": "picorv32_pcpi_mul__C",
+      "module": "picorv32_pcpi_mul",
+      "mutation_type": "C",
+      "mutation_label": "mutation",
+      "expected_verdict": "not_equivalent",
+      "release_blocker_verdicts": [
+        "equivalent"
+      ],
+      "rep": 2,
+      "verdict": "undetermined",
+      "method": "combined",
+      "runtime_s": 241.163,
+      "engine_runtime_s": 241.16,
+      "message": "Both engines inconclusive: equiv flow gave up after equiv_induct -seq 10; miter+SAT did not finish within 240s. Consider larger timeout, hierarchical FEC, or manual review.",
+      "equivalent_points": 0,
+      "total_points": 0,
+      "unresolved_points": 0,
+      "counterexample": null,
+      "yosys_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "yosys_log_path": "logs/picorv32_pcpi_mul__C__r2.yosys.log",
+      "yosys_script_path": "logs/picorv32_pcpi_mul__C__r2.yosys_script.ys",
+      "yosys_logfile_hash": null
+    }
+  ],
+  "reproducibility": [
+    {
+      "case_id": "picorv32_regs__A",
+      "verdicts": [
+        "equivalent",
+        "equivalent"
+      ],
+      "runtimes_s": [
+        3.464,
+        3.689
+      ],
+      "log_sha256s": [
+        "286086c8d57389b28be446351419c084be7c687677773aec789193a355609b9a",
+        "c156e71a7b287f86f4f9e0ba368ecc853d69696707d128a80843a6606428a690"
+      ],
+      "yosys_logfile_hashes": [
+        "cfb80015ba",
+        "fab1d4d74a"
+      ],
+      "verdict_stable": true,
+      "byte_identical_logs": false
+    },
+    {
+      "case_id": "picorv32_regs__B",
+      "verdicts": [
+        "undetermined",
+        "undetermined"
+      ],
+      "runtimes_s": [
+        133.569,
+        133.971
+      ],
+      "log_sha256s": [
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "yosys_logfile_hashes": [
+        null,
+        null
+      ],
+      "verdict_stable": true,
+      "byte_identical_logs": true
+    },
+    {
+      "case_id": "picorv32_regs__C",
+      "verdicts": [
+        "not_equivalent",
+        "not_equivalent"
+      ],
+      "runtimes_s": [
+        34.942,
+        32.932
+      ],
+      "log_sha256s": [
+        "268bf8aa8532ef27e1dd9d9dc818fa56ab3c6a849d278844259dbf4c4118b168",
+        "d6e427269d72c665fb6797b89d238f0f3ab70712bc25ecd96363c8186a2c88ac"
+      ],
+      "yosys_logfile_hashes": [
+        "7256ae7e6d",
+        "ade99df8e8"
+      ],
+      "verdict_stable": true,
+      "byte_identical_logs": false
+    },
+    {
+      "case_id": "picorv32_axi_adapter__A",
+      "verdicts": [
+        "equivalent",
+        "equivalent"
+      ],
+      "runtimes_s": [
+        0.033,
+        0.033
+      ],
+      "log_sha256s": [
+        "94fe2d9aaecd9af84525d97552a209afb9e75aae8ffabbf117acdfbe6ef7178a",
+        "7faeef4aff498b3f1be14e9d29237674088123a7dd4a8b2648eb18458f600591"
+      ],
+      "yosys_logfile_hashes": [
+        "52238f1813",
+        "d2c3bda376"
+      ],
+      "verdict_stable": true,
+      "byte_identical_logs": false
+    },
+    {
+      "case_id": "picorv32_axi_adapter__B",
+      "verdicts": [
+        "not_equivalent",
+        "not_equivalent"
+      ],
+      "runtimes_s": [
+        0.243,
+        0.242
+      ],
+      "log_sha256s": [
+        "764f70794c6287e2b3a214bd6cab2eb01c66cfe838c43963d7126ca85cc50dfb",
+        "0f5784ae93542d05d6778d846b22dce308cf5fec99c01bc589e436d0d4610ad7"
+      ],
+      "yosys_logfile_hashes": [
+        "f4a2c4ee2b",
+        "175e12283f"
+      ],
+      "verdict_stable": true,
+      "byte_identical_logs": false
+    },
+    {
+      "case_id": "picorv32_axi_adapter__C",
+      "verdicts": [
+        "not_equivalent",
+        "not_equivalent"
+      ],
+      "runtimes_s": [
+        0.26,
+        0.253
+      ],
+      "log_sha256s": [
+        "c7112cae60b0333587db9621ea87e96d966998fb4adb7675d57fb4ce5c8a2cbb",
+        "3bdeb2b18aaab0bd672b7d9544c5bcbc8c25f40b80683c5dec4c5c60d6235f7c"
+      ],
+      "yosys_logfile_hashes": [
+        "33cec305c5",
+        "bb4172d283"
+      ],
+      "verdict_stable": true,
+      "byte_identical_logs": false
+    },
+    {
+      "case_id": "picorv32_pcpi_div__A",
+      "verdicts": [
+        "equivalent",
+        "equivalent"
+      ],
+      "runtimes_s": [
+        0.39,
+        0.395
+      ],
+      "log_sha256s": [
+        "c097bbe97ff4302e1964bed9b315376d9b516ad83c636925ecf600c42098232a",
+        "94fc0bf0158df314bd709fea956d239f0e6dd39f245d2eaa941858ee956cf7c9"
+      ],
+      "yosys_logfile_hashes": [
+        "8bbc7c7177",
+        "82d5b3bb82"
+      ],
+      "verdict_stable": true,
+      "byte_identical_logs": false
+    },
+    {
+      "case_id": "picorv32_pcpi_div__B",
+      "verdicts": [
+        "equivalent",
+        "equivalent"
+      ],
+      "runtimes_s": [
+        0.39,
+        0.389
+      ],
+      "log_sha256s": [
+        "2cc57831ec3814a25da599857b7b532a48884c0cc68510a22dcf20d2a2a7f0c5",
+        "52d3c60e174838c6eda2742856df494748ee80b55f512ca8ba02b4e251f31162"
+      ],
+      "yosys_logfile_hashes": [
+        "3084c12ef5",
+        "bd8aecdf63"
+      ],
+      "verdict_stable": true,
+      "byte_identical_logs": false
+    },
+    {
+      "case_id": "picorv32_pcpi_div__C",
+      "verdicts": [
+        "not_equivalent",
+        "not_equivalent"
+      ],
+      "runtimes_s": [
+        5.854,
+        5.784
+      ],
+      "log_sha256s": [
+        "9eb5ed9f60691b8e4eab9978006f652c6ccb34fd1914b246cee1fe0257c2459d",
+        "a03794bd30a2a150599bf4c3b14e6ca75c2f7c082ad9fc52e90e641a7c70b9a9"
+      ],
+      "yosys_logfile_hashes": [
+        "87b39b29e6",
+        "284ceb63ea"
+      ],
+      "verdict_stable": true,
+      "byte_identical_logs": false
+    },
+    {
+      "case_id": "picorv32_pcpi_mul__A",
+      "verdicts": [
+        "equivalent",
+        "equivalent"
+      ],
+      "runtimes_s": [
+        0.48,
+        0.476
+      ],
+      "log_sha256s": [
+        "db94ed5d426c8a0a1f302275626defb4d9a2d97de8c82b60dd6854fa7d0db8b1",
+        "f1ed2fed458c6392512511e2e7f7ebe95788c9acb93c501b540657c723c21fb5"
+      ],
+      "yosys_logfile_hashes": [
+        "fc1cd99889",
+        "f680fa12d7"
+      ],
+      "verdict_stable": true,
+      "byte_identical_logs": false
+    },
+    {
+      "case_id": "picorv32_pcpi_mul__B",
+      "verdicts": [
+        "equivalent",
+        "equivalent"
+      ],
+      "runtimes_s": [
+        0.477,
+        0.481
+      ],
+      "log_sha256s": [
+        "9501f520313a41fc590b7a2ed89556a4de7bbcdd3f0e109b8b9d883bddcdd619",
+        "6e80d4598af06b3e42103d25c16b18577602489d8fb27cab1c8ca2a65b551eb1"
+      ],
+      "yosys_logfile_hashes": [
+        "77ef5fc26a",
+        "682de2d6d5"
+      ],
+      "verdict_stable": true,
+      "byte_identical_logs": false
+    },
+    {
+      "case_id": "picorv32_pcpi_mul__C",
+      "verdicts": [
+        "undetermined",
+        "undetermined"
+      ],
+      "runtimes_s": [
+        179.057,
+        241.163
+      ],
+      "log_sha256s": [
+        "c2df8c239779b26b98092aa85c641e1e97dfa1b494acdcaf553c30f562a834e7",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "yosys_logfile_hashes": [
+        "e4c4e25093",
+        null
+      ],
+      "verdict_stable": true,
+      "byte_identical_logs": false
+    }
+  ],
+  "metrics": {
+    "case_count_unique": 12,
+    "case_count_total_with_reps": 24,
+    "rep_count": 2,
+    "false_equivalent_count": 0,
+    "false_equivalent_cases": [],
+    "false_not_equivalent_count": 0,
+    "false_not_equivalent_cases": [],
+    "undetermined_count": 2,
+    "undetermined_cases": [
+      "picorv32_regs__B",
+      "picorv32_pcpi_mul__C"
+    ],
+    "error_count": 0,
+    "timeout_count": 3,
+    "verdict_stability_rate": 1.0,
+    "byte_identical_log_rate": 0.083,
+    "runtime_summary_all_reps": {
+      "name": "all_reps",
+      "n": 24,
+      "mean": 32.457,
+      "median": 0.478,
+      "p95": 179.057,
+      "max": 241.163
+    },
+    "runtime_summary_rep1": {
+      "name": "rep1",
+      "n": 12,
+      "mean": 29.93,
+      "median": 0.478,
+      "p95": 133.569,
+      "max": 179.057
+    }
+  }
+}

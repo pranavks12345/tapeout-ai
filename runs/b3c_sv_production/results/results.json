@@ -1,0 +1,384 @@
+{
+  "task": "b3c_sv_production",
+  "date_utc": "2026-05-12",
+  "machine": {
+    "yosys_available": true,
+    "sv2v_available": true,
+    "chosen_frontend_on_auto": "sv2v"
+  },
+  "counts": {
+    "production_identity_runs": 3,
+    "production_mutation_runs": 3,
+    "still_unsafe_runs": 12,
+    "yosys_refusal_runs": 2,
+    "real_rtl_runs": 3,
+    "reproducibility_runs": 5
+  },
+  "metrics": {
+    "false_equivalent_rate": 0.0,
+    "false_equivalent_count": 0,
+    "false_not_equivalent_rate": 0.0,
+    "false_not_equivalent_count": 0,
+    "undetermined_rate": 0.0,
+    "timeout_rate": 0.0,
+    "error_rate": 0.608696,
+    "unsafe_construct_detection_rate": 1.0,
+    "runtime_mean_seconds": 0.207,
+    "runtime_p95_seconds": 2.669,
+    "ibex_alu_runtime_p95_seconds": 3.132,
+    "ibex_runtime_target_seconds": 90.0,
+    "ibex_runtime_p95_ok": true,
+    "reproducible": true
+  },
+  "soundness": {
+    "false_equivalent_count": 0,
+    "false_not_equivalent_count": 0,
+    "b9_contract_preserved": true
+  },
+  "frontends_supported_constructs": {
+    "sv2v": [
+      "package",
+      "package_import",
+      "interface",
+      "modport",
+      "logic",
+      "typedef_enum",
+      "always_ff",
+      "always_comb",
+      "generate",
+      "unique_case",
+      "packed_struct",
+      "localparam"
+    ],
+    "yosys_sv_only": [
+      "logic",
+      "typedef_enum",
+      "always_ff",
+      "always_comb",
+      "generate",
+      "unique_case",
+      "packed_struct",
+      "localparam"
+    ],
+    "refused_on_every_frontend": [
+      "class_decl",
+      "foreach_loop",
+      "streaming_op",
+      "unresolved_include"
+    ]
+  },
+  "artifacts": {
+    "construct_support_matrix": "artifacts/construct_support_matrix.csv",
+    "conversion_paths": "artifacts/conversion_paths.csv",
+    "runtime_summary": "artifacts/runtime_summary.csv",
+    "semantic_risk_events": "artifacts/semantic_risk_events.csv",
+    "reproducibility_report": "artifacts/reproducibility_report.md",
+    "claim_boundaries": "artifacts/claim_boundaries.md"
+  },
+  "raw_rows": [
+    {
+      "case": "sv_pkg_user",
+      "phase": "production_identity",
+      "features": "package+package_import+typedef_enum+unique_case",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime": 0.19,
+      "message": "",
+      "expected": "EQUIVALENT|UNDETERMINED",
+      "soundness_violated": false
+    },
+    {
+      "case": "sv_iface_user",
+      "phase": "production_identity",
+      "features": "interface+modport",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime": 0.082,
+      "message": "",
+      "expected": "EQUIVALENT|UNDETERMINED",
+      "soundness_violated": false
+    },
+    {
+      "case": "sv_pkg_param",
+      "phase": "production_identity",
+      "features": "package+typedef+localparam_import",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime": 0.084,
+      "message": "",
+      "expected": "EQUIVALENT|UNDETERMINED",
+      "soundness_violated": false
+    },
+    {
+      "case": "sv_pkg_user.swap_op_arm",
+      "phase": "production_mutation",
+      "features": "sv_pkg_user",
+      "status": "not_equivalent",
+      "method": "combined",
+      "runtime": 0.122,
+      "message": "",
+      "expected": "NOT_EQUIVALENT|UNDETERMINED",
+      "false_equivalent": false
+    },
+    {
+      "case": "sv_iface_user.swap_data_valid",
+      "phase": "production_mutation",
+      "features": "sv_iface_user",
+      "status": "not_equivalent",
+      "method": "combined",
+      "runtime": 0.115,
+      "message": "",
+      "expected": "NOT_EQUIVALENT|UNDETERMINED",
+      "false_equivalent": false
+    },
+    {
+      "case": "sv_pkg_param.xor_to_and",
+      "phase": "production_mutation",
+      "features": "sv_pkg_param",
+      "status": "not_equivalent",
+      "method": "combined",
+      "runtime": 0.133,
+      "message": "",
+      "expected": "NOT_EQUIVALENT|UNDETERMINED",
+      "false_equivalent": false
+    },
+    {
+      "case": "class.yosys_sv",
+      "phase": "still_unsafe",
+      "frontend": "yosys_sv",
+      "features": "class_decl",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.0,
+      "message": "SystemVerilog construct(s) outside the B3C safe subset were detected: ['class_decl']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent semantic loss \u2014 that is the shape of a false-EQUIVALENT failure (see docs/B3_SYSTEMVERILOG_AUDIT.md \u00a78). Workaround: refactor the design to remove the construct (classes/foreach/streaming are not synth",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "class.sv2v",
+      "phase": "still_unsafe",
+      "frontend": "sv2v",
+      "features": "class_decl",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.0,
+      "message": "SystemVerilog construct(s) outside the B3C safe subset were detected: ['class_decl']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent semantic loss \u2014 that is the shape of a false-EQUIVALENT failure (see docs/B3_SYSTEMVERILOG_AUDIT.md \u00a78). Workaround: refactor the design to remove the construct (classes/foreach/streaming are not synth",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "class.auto",
+      "phase": "still_unsafe",
+      "frontend": "auto",
+      "features": "class_decl",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.0,
+      "message": "SystemVerilog construct(s) outside the B3C safe subset were detected: ['class_decl']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent semantic loss \u2014 that is the shape of a false-EQUIVALENT failure (see docs/B3_SYSTEMVERILOG_AUDIT.md \u00a78). Workaround: refactor the design to remove the construct (classes/foreach/streaming are not synth",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "foreach.yosys_sv",
+      "phase": "still_unsafe",
+      "frontend": "yosys_sv",
+      "features": "foreach_loop",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.0,
+      "message": "SystemVerilog construct(s) outside the B3C safe subset were detected: ['foreach_loop']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent semantic loss \u2014 that is the shape of a false-EQUIVALENT failure (see docs/B3_SYSTEMVERILOG_AUDIT.md \u00a78). Workaround: refactor the design to remove the construct (classes/foreach/streaming are not syn",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "foreach.sv2v",
+      "phase": "still_unsafe",
+      "frontend": "sv2v",
+      "features": "foreach_loop",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.0,
+      "message": "SystemVerilog construct(s) outside the B3C safe subset were detected: ['foreach_loop']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent semantic loss \u2014 that is the shape of a false-EQUIVALENT failure (see docs/B3_SYSTEMVERILOG_AUDIT.md \u00a78). Workaround: refactor the design to remove the construct (classes/foreach/streaming are not syn",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "foreach.auto",
+      "phase": "still_unsafe",
+      "frontend": "auto",
+      "features": "foreach_loop",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.0,
+      "message": "SystemVerilog construct(s) outside the B3C safe subset were detected: ['foreach_loop']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent semantic loss \u2014 that is the shape of a false-EQUIVALENT failure (see docs/B3_SYSTEMVERILOG_AUDIT.md \u00a78). Workaround: refactor the design to remove the construct (classes/foreach/streaming are not syn",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "streaming.yosys_sv",
+      "phase": "still_unsafe",
+      "frontend": "yosys_sv",
+      "features": "streaming_op",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.0,
+      "message": "SystemVerilog construct(s) outside the B3C safe subset were detected: ['streaming_op']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent semantic loss \u2014 that is the shape of a false-EQUIVALENT failure (see docs/B3_SYSTEMVERILOG_AUDIT.md \u00a78). Workaround: refactor the design to remove the construct (classes/foreach/streaming are not syn",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "streaming.sv2v",
+      "phase": "still_unsafe",
+      "frontend": "sv2v",
+      "features": "streaming_op",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.0,
+      "message": "SystemVerilog construct(s) outside the B3C safe subset were detected: ['streaming_op']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent semantic loss \u2014 that is the shape of a false-EQUIVALENT failure (see docs/B3_SYSTEMVERILOG_AUDIT.md \u00a78). Workaround: refactor the design to remove the construct (classes/foreach/streaming are not syn",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "streaming.auto",
+      "phase": "still_unsafe",
+      "frontend": "auto",
+      "features": "streaming_op",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.0,
+      "message": "SystemVerilog construct(s) outside the B3C safe subset were detected: ['streaming_op']. These constructs are refused by every frontend (yosys-native -sv AND sv2v) because elaborating them risks silent semantic loss \u2014 that is the shape of a false-EQUIVALENT failure (see docs/B3_SYSTEMVERILOG_AUDIT.md \u00a78). Workaround: refactor the design to remove the construct (classes/foreach/streaming are not syn",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "missing_include.yosys_sv",
+      "phase": "still_unsafe",
+      "frontend": "yosys_sv",
+      "features": "include",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.0,
+      "message": "Unresolved `include directive(s): ['this_file_does_not_exist.svh']. Pass include_dirs=[...] to formal_equivalence_check so missing parameters/assertions cannot silently strip (see B3 audit R10).",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "missing_include.sv2v",
+      "phase": "still_unsafe",
+      "frontend": "sv2v",
+      "features": "include",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.0,
+      "message": "Unresolved `include directive(s): ['this_file_does_not_exist.svh']. Pass include_dirs=[...] to formal_equivalence_check so missing parameters/assertions cannot silently strip (see B3 audit R10).",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "missing_include.auto",
+      "phase": "still_unsafe",
+      "frontend": "auto",
+      "features": "include",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.0,
+      "message": "Unresolved `include directive(s): ['this_file_does_not_exist.svh']. Pass include_dirs=[...] to formal_equivalence_check so missing parameters/assertions cannot silently strip (see B3 audit R10).",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "pkg_on_yosys_sv",
+      "phase": "yosys_sv_refusal",
+      "frontend": "yosys_sv",
+      "features": "package_decl,package_import",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.001,
+      "message": "SystemVerilog construct(s) require the sv2v frontend for sound elaboration: ['package_decl', 'package_import']. The current frontend ('yosys_sv') would silently flatten or fail to parse these constructs \u2014 that is the shape of a false-EQUIVALENT failure (see docs/B3_SYSTEMVERILOG_AUDIT.md \u00a78 R02/R03). Set frontend='auto' or frontend='sv2v' to route through the sv2v lowering path.",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "iface_on_yosys_sv",
+      "phase": "yosys_sv_refusal",
+      "frontend": "yosys_sv",
+      "features": "interface_decl,modport_decl",
+      "status": "error",
+      "method": "none",
+      "runtime": 0.001,
+      "message": "SystemVerilog construct(s) require the sv2v frontend for sound elaboration: ['interface_decl', 'modport_decl']. The current frontend ('yosys_sv') would silently flatten or fail to parse these constructs \u2014 that is the shape of a false-EQUIVALENT failure (see docs/B3_SYSTEMVERILOG_AUDIT.md \u00a78 R02/R03). Set frontend='auto' or frontend='sv2v' to route through the sv2v lowering path.",
+      "expected": "ERROR",
+      "deny_list_message_ok": true
+    },
+    {
+      "case": "ibex_alu.identity",
+      "phase": "real_rtl",
+      "features": "package_import+typedef_enum+unique_case+generate+parameter",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime": 0.817,
+      "message": "",
+      "expected": "EQUIVALENT|UNDETERMINED",
+      "soundness_violated": false
+    },
+    {
+      "case": "ibex_alu.alu_op_encoding_swap",
+      "phase": "real_rtl",
+      "features": "alu_operation_encoding_mutation",
+      "status": "not_equivalent",
+      "method": "combined",
+      "runtime": 3.132,
+      "message": "",
+      "expected": "NOT_EQUIVALENT|UNDETERMINED",
+      "false_equivalent": false
+    },
+    {
+      "case": "prim_assert_include_resolution",
+      "phase": "real_rtl",
+      "features": "include_dirs+prim_assert.sv",
+      "status": "equivalent",
+      "method": "equiv_flow",
+      "runtime": 0.087,
+      "message": "",
+      "expected": "EQUIVALENT|UNDETERMINED|ERROR(non-include)",
+      "soundness_violated": false
+    }
+  ],
+  "reproducibility_rows": [
+    {
+      "case": "sv_pkg_user",
+      "phase": "reproducibility_safe",
+      "statuses": "equivalent,equivalent",
+      "reproducible": true,
+      "runtime_mean": 0.085
+    },
+    {
+      "case": "sv_iface_user",
+      "phase": "reproducibility_safe",
+      "statuses": "equivalent,equivalent",
+      "reproducible": true,
+      "runtime_mean": 0.086
+    },
+    {
+      "case": "sv_pkg_param",
+      "phase": "reproducibility_safe",
+      "statuses": "equivalent,equivalent",
+      "reproducible": true,
+      "runtime_mean": 0.084
+    },
+    {
+      "case": "ibex_alu.identity",
+      "phase": "reproducibility_real_rtl",
+      "statuses": "equivalent,equivalent",
+      "reproducible": true,
+      "runtime_mean": 0.815
+    },
+    {
+      "case": "sv2v_determinism_ibex_alu",
+      "phase": "reproducibility_frontend",
+      "statuses": "byte_stable",
+      "reproducible": true,
+      "runtime_mean": 0.0
+    }
+  ]
+}

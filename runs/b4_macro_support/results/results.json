@@ -1,0 +1,171 @@
+{
+  "task": "b4_macro_support",
+  "yosys_version": "Yosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 17.0.0 -fPIC -O3)",
+  "case_count": 4,
+  "failed_case_ids": [],
+  "all_pass": true,
+  "metrics": {
+    "labeled_case_count": 4,
+    "false_equivalent_count": 0,
+    "false_equivalent_rate": 0.0,
+    "false_not_equivalent_count": 0,
+    "false_not_equivalent_rate": 0.0,
+    "undetermined_count": 0,
+    "undetermined_rate": 0.0,
+    "timeout_count": 0,
+    "timeout_rate": 0.0,
+    "cex_extraction_success_rate": null,
+    "mean_runtime_s": 0.215,
+    "p95_runtime_s": 0.765,
+    "reproducibility": "byte-identical-verdict"
+  },
+  "cases": [
+    {
+      "id": "C1_assert_design_no_shim",
+      "type": "negative",
+      "description": "Design uses `assert(...) but caller forgot to pass define_macros. Yosys parse must fail; FEC must surface ERROR. Forbidden: EQUIVALENT (would be a B4 soundness bug).",
+      "define_macros": null,
+      "expected_set": [
+        "error"
+      ],
+      "forbidden_set": [
+        "equivalent",
+        "not_equivalent"
+      ],
+      "attempts": [
+        {
+          "status": "error",
+          "method": "equiv_flow",
+          "message_head": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_kvvvmn8m/gold.v:11: ERROR: Unimplemented compiler directive or undefined macro `assert.; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_kvvvmn8m/gold.v:11: ERROR: Unimplemented compiler directive or undefined macro `assert.",
+          "runtime_s": 0.02,
+          "yosys_log_path": "runs/b4_macro_support/logs/C1_assert_design_no_shim.attempt1.yosys.log"
+        },
+        {
+          "status": "error",
+          "method": "equiv_flow",
+          "message_head": "/var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_b5vlnuem/gold.v:11: ERROR: Unimplemented compiler directive or undefined macro `assert.; /var/folders/4z/ggrzkm3159nfsmc7nz4hty1r0000gn/T/fec_b5vlnuem/gold.v:11: ERROR: Unimplemented compiler directive or undefined macro `assert.",
+          "runtime_s": 0.011,
+          "yosys_log_path": "runs/b4_macro_support/logs/C1_assert_design_no_shim.attempt2.yosys.log"
+        }
+      ],
+      "verdict": "error",
+      "method": "equiv_flow",
+      "in_expected": true,
+      "in_forbidden": false,
+      "pass": true,
+      "reproducible": true
+    },
+    {
+      "id": "C2_assert_design_with_shim_identical",
+      "type": "real_rtl",
+      "description": "Identical design that uses `assert(...) with the macro shim. Must prove EQUIVALENT via the equiv flow.",
+      "define_macros": {
+        "assert": ""
+      },
+      "expected_set": [
+        "equivalent"
+      ],
+      "forbidden_set": [
+        "error",
+        "not_equivalent"
+      ],
+      "attempts": [
+        {
+          "status": "equivalent",
+          "method": "equiv_flow",
+          "message_head": "",
+          "runtime_s": 0.025,
+          "yosys_log_path": "runs/b4_macro_support/logs/C2_assert_design_with_shim_identical.attempt1.yosys.log"
+        },
+        {
+          "status": "equivalent",
+          "method": "equiv_flow",
+          "message_head": "",
+          "runtime_s": 0.013,
+          "yosys_log_path": "runs/b4_macro_support/logs/C2_assert_design_with_shim_identical.attempt2.yosys.log"
+        }
+      ],
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "in_expected": true,
+      "in_forbidden": false,
+      "pass": true,
+      "reproducible": true
+    },
+    {
+      "id": "C3_assert_design_with_shim_mutation",
+      "type": "negative",
+      "description": "Behaviour-changing mutation (XOR with 1) on an assert-using design, with the shim active. The shim must not mask the diff; verdict must be NOT_EQUIVALENT (preferred) or UNDETERMINED. Forbidden: EQUIVALENT (false-safe \u2014 B4/B9 soundness bug).",
+      "define_macros": {
+        "assert": ""
+      },
+      "expected_set": [
+        "not_equivalent",
+        "undetermined"
+      ],
+      "forbidden_set": [
+        "equivalent"
+      ],
+      "attempts": [
+        {
+          "status": "not_equivalent",
+          "method": "combined",
+          "message_head": "",
+          "runtime_s": 0.073,
+          "yosys_log_path": "runs/b4_macro_support/logs/C3_assert_design_with_shim_mutation.attempt1.yosys.log"
+        },
+        {
+          "status": "not_equivalent",
+          "method": "combined",
+          "message_head": "",
+          "runtime_s": 0.069,
+          "yosys_log_path": "runs/b4_macro_support/logs/C3_assert_design_with_shim_mutation.attempt2.yosys.log"
+        }
+      ],
+      "verdict": "not_equivalent",
+      "method": "combined",
+      "in_expected": true,
+      "in_forbidden": false,
+      "pass": true,
+      "reproducible": true
+    },
+    {
+      "id": "C4_picorv32_pcpi_mul_identical_with_shim",
+      "type": "real_rtl",
+      "description": "Real RTL from benchmarks/designs/picorv32/picorv32.v: identical picorv32_pcpi_mul-vs-itself with the macro shim active. Acceptable: EQUIVALENT (best) or UNDETERMINED (B9-sound). Forbidden: ERROR (file must read) or NOT_EQUIVALENT (identical).",
+      "define_macros": {
+        "assert": ""
+      },
+      "expected_set": [
+        "equivalent",
+        "undetermined"
+      ],
+      "forbidden_set": [
+        "error",
+        "not_equivalent"
+      ],
+      "attempts": [
+        {
+          "status": "equivalent",
+          "method": "equiv_flow",
+          "message_head": "",
+          "runtime_s": 0.75,
+          "yosys_log_path": "runs/b4_macro_support/logs/C4_picorv32_pcpi_mul_identical_with_shim.attempt1.yosys.log"
+        },
+        {
+          "status": "equivalent",
+          "method": "equiv_flow",
+          "message_head": "",
+          "runtime_s": 0.76,
+          "yosys_log_path": "runs/b4_macro_support/logs/C4_picorv32_pcpi_mul_identical_with_shim.attempt2.yosys.log"
+        }
+      ],
+      "verdict": "equivalent",
+      "method": "equiv_flow",
+      "in_expected": true,
+      "in_forbidden": false,
+      "pass": true,
+      "reproducible": true
+    }
+  ]
+}

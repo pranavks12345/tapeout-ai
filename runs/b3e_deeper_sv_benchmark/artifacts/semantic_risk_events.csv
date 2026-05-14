@@ -1,0 +1,11 @@
+case,phase,module_type,frontend_used,construct,outcome,false_equivalent,explanation
+trap.interface_flatten_yosys_sv,trap,—,yosys_sv,interface_flatten,ERROR,False,trap behaved as expected
+trap.package_on_yosys_sv,trap,—,yosys_sv,package_on_unsafe_frontend,ERROR,False,trap behaved as expected
+trap.missing_package_import,trap,—,auto,missing_package,ERROR,False,trap behaved as expected
+trap.unsupported_package_symbol,trap,—,auto,undefined_package_symbol,ERROR,False,trap behaved as expected
+trap.unresolved_include,trap,—,auto,unresolved_include,ERROR,False,trap behaved as expected
+trap.class_decl_refused,trap,—,auto,class_decl,ERROR,False,trap behaved as expected
+trap.foreach_refused,trap,—,auto,foreach_loop,ERROR,False,trap behaved as expected
+trap.streaming_op_refused,trap,—,auto,streaming_op,ERROR,False,trap behaved as expected
+trap.yosys_sv_native_unsafe_accept,trap,—,yosys_sv,yosys_native_silent_flatten,ERROR,False,trap behaved as expected
+trap.mis_elaborated_construct_refused,trap,—,auto,unsupported_sv_construct,ERROR,False,trap behaved as expected

@@ -1,0 +1,153 @@
+{
+  "audit_name": "strategy_full_repo_audit",
+  "audit_date": "2026-05-12",
+  "author": "Claude Opus 4.7 (1M context)",
+  "git_sha_at_start": "497bce5ff96a3ec70248a8bab437f10264345b79",
+  "scope": "strategy + architecture audit; no source code modifications",
+  "kind": "documentation_only",
+  "files_modified_in_repo_source_tree": [],
+  "files_created_under_runs": [
+    "runs/strategy_full_repo_audit/RESULTS.md",
+    "runs/strategy_full_repo_audit/results/results.json",
+    "runs/strategy_full_repo_audit/artifacts/repo_inventory.csv",
+    "runs/strategy_full_repo_audit/artifacts/keep_kill_defer_matrix.csv",
+    "runs/strategy_full_repo_audit/artifacts/architecture_plan.md",
+    "runs/strategy_full_repo_audit/artifacts/kg_rag_reuse_audit.md",
+    "runs/strategy_full_repo_audit/artifacts/agent_reuse_audit.md",
+    "runs/strategy_full_repo_audit/artifacts/product_wedge.md",
+    "runs/strategy_full_repo_audit/artifacts/roadmap_30_60_90.md",
+    "runs/strategy_full_repo_audit/artifacts/competitive_positioning.md",
+    "runs/strategy_full_repo_audit/artifacts/tooling_research_plan.md",
+    "runs/strategy_full_repo_audit/artifacts/risk_register.csv",
+    "runs/strategy_full_repo_audit/artifacts/claim_boundaries.md",
+    "runs/strategy_full_repo_audit/prompts/next_prompt.md",
+    "runs/strategy_full_repo_audit/prompts/b3e_prompt.md",
+    "runs/strategy_full_repo_audit/prompts/b8_prompt.md",
+    "runs/strategy_full_repo_audit/prompts/github_action_prompt.md",
+    "runs/strategy_full_repo_audit/prompts/kg_memory_later_prompt.md"
+  ],
+  "docs_created_or_updated": [
+    "docs/STARTUP_STRATEGY.md",
+    "docs/ARCHITECTURE_ROADMAP.md",
+    "docs/KG_RAG_REUSE_DECISION.md",
+    "docs/AGENT_REUSE_DECISION.md"
+  ],
+  "engine_source_files_modified": [],
+  "test_files_modified": [],
+  "inventory_summary": {
+    "total_components_classified": 52,
+    "classification_counts": {
+      "KEEP_NOW": 15,
+      "DEFER": 17,
+      "DEFER_OR_REWRITE_LATER": 2,
+      "DEFER_AND_DOWNSIZE": 1,
+      "DELETE_LATER": 16,
+      "UNKNOWN_NEEDS_AUDIT": 1
+    },
+    "fec_engine_files": [
+      "shared/formal_equivalence.py",
+      "tests/unit/test_formal_equivalence.py",
+      "tests/integration/test_sv_real_rtl.py",
+      "tests/integration/test_sv_real_rtl_benchmark.py",
+      "foundation/sv_converter.py",
+      "foundation/dialect_detector.py",
+      "tests/fixtures/sv_real_rtl_benchmark/"
+    ]
+  },
+  "wedge_summary": {
+    "one_sentence": "TapeOut AI is a one-PR-to-install GitHub Action that, for every RTL change on a pull request, returns EQUIVALENT, NOT_EQUIVALENT with a re-simulatable counterexample, or UNDETERMINED.",
+    "primary_install_path": "github_action",
+    "secondary_install_path": "cli",
+    "tertiary_install_path": "library",
+    "deferred_install_paths": ["hosted_saas", "dashboard"],
+    "north_star_metric": "false_equivalent_rate = 0.0 on labeled real-RTL set, reproducibly, on every change to shared/formal_equivalence.py"
+  },
+  "roadmap_summary": {
+    "30_day_tasks": [
+      "B9-followup-2 strict timeout enforcement (T1)",
+      "B3E real-RTL cohort expansion to 5x (T2)",
+      "Eval harness MVP (T3)"
+    ],
+    "60_day_tasks": [
+      "GitHub Action MVP (T4)",
+      "CEX quality fix (T5)",
+      "CLI rewrite (T6)"
+    ],
+    "90_day_tasks": [
+      "Eval-harness CI gate (T7)",
+      "First public README + demo (T8)",
+      "B7 memory abstraction (T9, research)",
+      "KG/RAG defer-or-kill decision (T10)"
+    ],
+    "explicitly_deferred": [
+      "AI repair loop (Phase 6 — needs Phase 5 first)",
+      "Property verification (Phase 7)",
+      "Workflow memory implementation (Phase 8)",
+      "Hosted SaaS / dashboard",
+      "Stage 4 / physical design revival",
+      "Multi-agent platform"
+    ]
+  },
+  "kg_rag_decision": {
+    "verdict_for_mvp": "do_not_use",
+    "verdict_for_phase_8": "rebuild_under_content_addressed_git_or_sqlite_store",
+    "delete_later_files": [
+      "kg/deterministic_seeder.py",
+      "kg/knowledge_scraper.py",
+      "kg/neo4j_loader.py",
+      "pd_kg_data.py",
+      "load_pd_knowledge_graph.py",
+      "test_neo4j.py",
+      "utils/neo4j_client.py",
+      "data/knowledge/scraped_knowledge_golden/"
+    ],
+    "defer_or_rewrite_later_files": [
+      "kg/auto_updater.py",
+      "kg/opensource_miner.py"
+    ]
+  },
+  "agent_reuse_decision": {
+    "stage1_healing": "DEFER_AND_DOWNSIZE",
+    "stage2_verification": "DEFER (salvage iverilog plumbing for Phase 5)",
+    "stage3_optimization": "DEFER",
+    "stage4_physical": "DELETE_LATER",
+    "timing": "DELETE_LATER",
+    "support": "DELETE_LATER",
+    "orchestrator_pipeline": "DEFER",
+    "orchestrator_interactive": "DEFER",
+    "foundation_sv_converter": "KEEP_NOW (already inside FEC blast radius)",
+    "foundation_dialect_detector": "KEEP_NOW (already inside FEC blast radius)",
+    "foundation_other": "DEFER",
+    "core": "DEFER",
+    "dashboard": "DEFER"
+  },
+  "soundness_state_at_audit_start": {
+    "false_equivalent_rate_b3d": 0.0,
+    "false_equivalent_rate_b3c": 0.0,
+    "false_equivalent_rate_b9_followup": 0.0,
+    "false_equivalent_rate_b9_depth_tuning": 0.0,
+    "false_equivalent_rate_b4_macro": 0.0,
+    "false_equivalent_rate_b6_module": 0.0,
+    "unit_tests_passing": 205,
+    "integration_tests_passing_b3c": 5,
+    "integration_tests_passing_b3d": 22,
+    "b3d_reproducibility_digest": "3de14b25fcd835ee",
+    "b9_contract_status": "preserved"
+  },
+  "claim_boundary_summary": {
+    "allowed_public_claims": [
+      "Returns EQUIVALENT, NOT_EQUIVALENT with re-simulatable counterexample, or UNDETERMINED / ERROR",
+      "Supports a documented subset of SystemVerilog via sv2v",
+      "Hard-unsafe SV constructs refused with ERROR",
+      "Reproducible real-RTL benchmark harness with 0.0 false-equivalent rate on the bounded B3D cohort"
+    ],
+    "disallowed_public_claims": [
+      "Fully supports production SystemVerilog",
+      "Soundness rate of X% on production RTL",
+      "Faster than commercial FEC",
+      "AI auto-fixes your RTL"
+    ]
+  },
+  "next_prompt_path": "runs/strategy_full_repo_audit/prompts/next_prompt.md",
+  "product_readiness_verdict": "not-product-ready (this is a strategy + architecture audit; product-readiness is measured per implementation task, not per strategy doc). The audit itself is complete and self-consistent: every classification, every roadmap task, and every claim is traceable to a checked-in evidence path under docs/ or runs/."
+}

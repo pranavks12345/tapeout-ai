@@ -1,0 +1,5 @@
+module,mutation_type,verdict,cex_found,cex_cycle,differing_outputs,notes
+picorv32_regs,mutation,not_equivalent,yes,1,"","differing_outputs list empty — parser did not localize, raw SAT trace present"
+picorv32_axi_adapter,refactor,not_equivalent,yes,1,"","differing_outputs list empty — parser did not localize, raw SAT trace present"
+picorv32_axi_adapter,mutation,not_equivalent,yes,1,"","differing_outputs list empty — parser did not localize, raw SAT trace present"
+picorv32_pcpi_div,mutation,not_equivalent,yes,1,"","differing_outputs list empty — parser did not localize, raw SAT trace present"

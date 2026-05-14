@@ -1,0 +1,13 @@
+command,path,purpose,wraps,added_by_this_task
+/new-task,.claude/commands/new-task.md,create task skeleton,scripts/create_task_skeleton.py,yes
+/validate-task,.claude/commands/validate-task.md,structural-validate a run dir,scripts/validate_task_artifacts.py,yes
+/package-task,.claude/commands/package-task.md,zip a run dir to a bundle,scripts/package_task_artifacts.py,yes
+/task-status,.claude/commands/task-status.md,terminal dashboard for one run,scripts/task_status.py,yes
+/soundness-review,.claude/commands/soundness-review.md,review a bundle against B9 + TESTING_RULES gates,(prompt only — uses scripts + skills),yes
+/claim-boundary-check,.claude/commands/claim-boundary-check.md,audit text against docs/CLAIM_BOUNDARY_STANDARD.md,(prompt only),yes
+/next-prompt,.claude/commands/next-prompt.md,render & audit prompts/next_prompt.md,(prompt only),yes
+/forbidden-file-check,.claude/commands/forbidden-file-check.md,changed-vs-allowed file diff,scripts/check_forbidden_files.py,yes
+/bundle-review,.claude/commands/bundle-review.md,unzip + cold-review a bundle,scripts/validate_task_artifacts.py,yes
+/b9-diagnose,.claude/commands/b9-diagnose.md,FEC soundness diagnosis workflow,(existing skill workflow),no
+/fec-fix,.claude/commands/fec-fix.md,minimal-fix workflow for an FEC bug,(existing skill workflow),no
+/build-check-flow,.claude/commands/build-check-flow.md,plan the OSS check flow,(existing planning workflow),no
