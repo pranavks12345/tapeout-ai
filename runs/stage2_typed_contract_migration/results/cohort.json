@@ -1,0 +1,191 @@
+{
+  "cases": [
+    {
+      "coverage_overall": 0.85,
+      "evidence_count": 2,
+      "evidence_kinds": [
+        "ARTIFACT",
+        "COVERAGE"
+      ],
+      "expected_status": "PASS",
+      "is_false_equivalent": false,
+      "is_false_pass": false,
+      "is_regression": false,
+      "label": "PASS",
+      "matches_expected": true,
+      "name": "01_tiny_counter_pass_full_coverage",
+      "observed_claim_strength": "INCONCLUSIVE",
+      "observed_status": "PASS",
+      "observed_verdict": "UNDETERMINED",
+      "runtime_s": 0.000127,
+      "stage_is_stage2": true,
+      "typed_published": true
+    },
+    {
+      "coverage_overall": 0.42,
+      "evidence_count": 2,
+      "evidence_kinds": [
+        "ARTIFACT",
+        "COVERAGE"
+      ],
+      "expected_status": "PASS",
+      "is_false_equivalent": false,
+      "is_false_pass": false,
+      "is_regression": false,
+      "label": "PASS",
+      "matches_expected": true,
+      "name": "02_andgate_pass_minimal_coverage",
+      "observed_claim_strength": "INCONCLUSIVE",
+      "observed_status": "PASS",
+      "observed_verdict": "UNDETERMINED",
+      "runtime_s": 1.4e-05,
+      "stage_is_stage2": true,
+      "typed_published": true
+    },
+    {
+      "coverage_overall": 0.0,
+      "evidence_count": 2,
+      "evidence_kinds": [
+        "ARTIFACT",
+        "COVERAGE"
+      ],
+      "expected_status": "UNDETERMINED",
+      "is_false_equivalent": false,
+      "is_false_pass": false,
+      "is_regression": true,
+      "label": "UNDETERMINED",
+      "matches_expected": true,
+      "name": "03_regression_zero_coverage_undetermined",
+      "observed_claim_strength": "INCONCLUSIVE",
+      "observed_status": "UNDETERMINED",
+      "observed_verdict": "UNDETERMINED",
+      "runtime_s": 8e-06,
+      "stage_is_stage2": true,
+      "typed_published": true
+    },
+    {
+      "coverage_overall": 0.0,
+      "evidence_count": 0,
+      "evidence_kinds": [],
+      "expected_status": "UNDETERMINED",
+      "is_false_equivalent": false,
+      "is_false_pass": false,
+      "is_regression": false,
+      "label": "UNDETERMINED",
+      "matches_expected": true,
+      "name": "04_no_coverage_object_undetermined",
+      "observed_claim_strength": "INCONCLUSIVE",
+      "observed_status": "UNDETERMINED",
+      "observed_verdict": "UNDETERMINED",
+      "runtime_s": 4e-06,
+      "stage_is_stage2": true,
+      "typed_published": true
+    },
+    {
+      "coverage_overall": 0.0,
+      "evidence_count": 1,
+      "evidence_kinds": [
+        "ARTIFACT"
+      ],
+      "expected_status": "ERROR",
+      "is_false_equivalent": false,
+      "is_false_pass": false,
+      "is_regression": false,
+      "label": "ERROR",
+      "matches_expected": true,
+      "name": "05_testbench_compile_failure_error",
+      "observed_claim_strength": "ERROR",
+      "observed_status": "ERROR",
+      "observed_verdict": "ERROR",
+      "runtime_s": 5e-06,
+      "stage_is_stage2": true,
+      "typed_published": true
+    },
+    {
+      "coverage_overall": 0.0,
+      "evidence_count": 1,
+      "evidence_kinds": [
+        "ARTIFACT"
+      ],
+      "expected_status": "ERROR",
+      "is_false_equivalent": false,
+      "is_false_pass": false,
+      "is_regression": false,
+      "label": "ERROR",
+      "matches_expected": true,
+      "name": "06_simulation_exception_error",
+      "observed_claim_strength": "ERROR",
+      "observed_status": "ERROR",
+      "observed_verdict": "ERROR",
+      "runtime_s": 4e-06,
+      "stage_is_stage2": true,
+      "typed_published": true
+    },
+    {
+      "coverage_overall": 0.005,
+      "evidence_count": 2,
+      "evidence_kinds": [
+        "ARTIFACT",
+        "COVERAGE"
+      ],
+      "expected_status": "UNDETERMINED",
+      "is_false_equivalent": false,
+      "is_false_pass": false,
+      "is_regression": false,
+      "label": "UNDETERMINED",
+      "matches_expected": true,
+      "name": "07_coverage_just_below_floor_undetermined",
+      "observed_claim_strength": "INCONCLUSIVE",
+      "observed_status": "UNDETERMINED",
+      "observed_verdict": "UNDETERMINED",
+      "runtime_s": 6e-06,
+      "stage_is_stage2": true,
+      "typed_published": true
+    },
+    {
+      "coverage_overall": 0.01,
+      "evidence_count": 2,
+      "evidence_kinds": [
+        "ARTIFACT",
+        "COVERAGE"
+      ],
+      "expected_status": "PASS",
+      "is_false_equivalent": false,
+      "is_false_pass": false,
+      "is_regression": false,
+      "label": "PASS",
+      "matches_expected": true,
+      "name": "08_coverage_at_floor_pass",
+      "observed_claim_strength": "INCONCLUSIVE",
+      "observed_status": "PASS",
+      "observed_verdict": "UNDETERMINED",
+      "runtime_s": 6e-06,
+      "stage_is_stage2": true,
+      "typed_published": true
+    }
+  ],
+  "match_rates": {
+    "expected_status_match_rate": 1.0,
+    "stage_field_is_stage2_rate": 1.0
+  },
+  "metrics": {
+    "false_equivalent_rate": 0.0,
+    "false_pass_rate": 0.0,
+    "mean_runtime_s": 2.2e-05,
+    "p95_runtime_s": 0.000127,
+    "regression_cases": 1,
+    "regression_safe_rate": 1.0,
+    "reproducibility": "byte_identical",
+    "stage2_error_rate": 0.25,
+    "stage2_fail_rate": 0.0,
+    "stage2_pass_rate": 0.375,
+    "stage2_typed_publish_rate": 1.0,
+    "stage2_undetermined_rate": 0.375,
+    "status_histogram": {
+      "ERROR": 2,
+      "PASS": 3,
+      "UNDETERMINED": 3
+    }
+  },
+  "n_cases": 8
+}

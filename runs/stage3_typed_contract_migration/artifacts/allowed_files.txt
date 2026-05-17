@@ -1,0 +1,5 @@
+agents/stage3_optimization/stage3_orchestrator.py
+orchestrator/pipeline_orchestrator.py
+tests/unit/test_stage3_typed_contract.py
+tests/integration/test_stage3_typed_contract.py
+runs/stage3_typed_contract_migration/**

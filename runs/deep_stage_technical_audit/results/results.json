@@ -1,0 +1,136 @@
+{
+  "schema_version": "1.0",
+  "task": "deep_stage_technical_audit",
+  "task_kind": "planning_audit",
+  "run_id": {
+    "name": "deep_stage_technical_audit",
+    "started_at": "2026-05-13T00:00:00Z",
+    "ended_at": "2026-05-13T00:00:00Z",
+    "commit_sha": "f7f1b73",
+    "branch": "b9-followup-2-strict-timeout",
+    "user": "pranav"
+  },
+  "input": {
+    "kind": "repo_audit",
+    "scope": [
+      "foundation/",
+      "agents/",
+      "orchestrator/",
+      "shared/",
+      "core/",
+      "kg/",
+      "utils/",
+      "cli.py",
+      "dashboard.py",
+      "benchmarks/",
+      "tests/",
+      "golden_tests/",
+      "docs/",
+      "runs/"
+    ],
+    "constraints": [
+      "no_implementation_code_changes",
+      "no_deletes",
+      "no_refactors",
+      "no_product_features",
+      "no_pr_review_centring",
+      "no_narrow_fec_centring",
+      "no_generic_startup_strategy"
+    ]
+  },
+  "pipeline_verdict": "not_product_ready_pipeline_partial_audit_complete",
+  "audit_verdict": "PARTIAL",
+  "first_implementation_task": "pipeline_contract_lock",
+  "alternative_first_task_soundness_first": "s1_fec_gate_against_original",
+  "stages_summary": {
+    "foundation": {"maturity": "WORKING", "evidence": "picorv32 parses in 2.03s; 99/100 FSMs; benchmarks/results/picorv32_20260416_012534.json", "blocker": "no typed UnifiedDatabase schema; ibex SV pre-elab fragile"},
+    "fec_engine": {"maturity": "WORKING", "evidence": "84 unit tests + 3 integration tests; shared/formal_equivalence.py (1936 LOC); B9 sound", "blocker": "not integrated into Stage 1 (the largest soundness hole)"},
+    "stage1_healing": {"maturity": "PARTIAL", "evidence": "6/9 golden tests; mutation cohort 7/15 verified", "blocker": "no FEC gate against original; 4/15 mutation attempts shipped behavior-changing code"},
+    "stage2_verification": {"maturity": "PARTIAL", "evidence": "runs end-to-end on FSM cohort", "blocker": "coverage=0.0 universally in benchmarks/results/fsm_full_pipeline/"},
+    "stage3_optimization": {"maturity": "PARTIAL", "evidence": "FEC gate correctly rejects unsound transforms on picorv32 (FEC FAIL designs differ on [])", "blocker": "module splice produces ~0% gain on picorv32; AI multi-module returns + labelled endmodule"},
+    "timing": {"maturity": "PARTIAL", "evidence": "FSM29 wns_ns=6.32 freq=271.7MHz sensible", "blocker": "FSM88 synth_cells=0 surfaces as wns_ns=0.0 freq=100 PASS"},
+    "stage4_physical": {"maturity": "PARTIAL", "evidence": "Tape-out on tiny FSMs; FSM4/83/88 succeed; FSM29 GDS written", "blocker": "DRC/LVS inferred clean on macOS at stage4_orchestrator.py:310-326 (unconditional True)"},
+    "orchestrator": {"maturity": "PARTIAL", "evidence": "Sequential chain works on FSM cohort + picorv32", "blocker": "no state.json per stage; no resume; no Budget; stringly-typed errors"},
+    "memory_kg_rag": {"maturity": "PARTIAL", "evidence": "7309 nodes / 33712 rels in Neo4j; static prior loaded", "blocker": "Neo4j-only substrate; hardcoded creds in utils/neo4j_client.py:21-25; pipeline-learned ~1 fix"},
+    "dashboard_output": {"maturity": "PARTIAL", "evidence": "Demo end-to-end", "blocker": "module-level mutable state; three live output conventions; no canonical bundle"},
+    "benchmarks_evals": {"maturity": "PARTIAL", "evidence": "fsm_baseline 99/100; picorv32 records; mutation seeder partially recovered", "blocker": "no end-to-end eval harness; mutation seeder 4/15 not_applicable"}
+  },
+  "top_5_broken_or_partial_areas": [
+    "Stage 1 — no FEC gate against original (compile-clean only)",
+    "Stage 3 — module splice bug on picorv32 (~0% gain)",
+    "Stage 4 — DRC/LVS inferred clean on macOS (unconditional True)",
+    "Stage 2 — Verilator coverage = 0.0 universally",
+    "Orchestrator — no typed contracts; no resume; stringly-typed errors"
+  ],
+  "strongest_assets": [
+    "FEC engine (1936 LOC, 84 unit tests, B9-sound)",
+    "Foundation on Verilog-2001 + sv2v",
+    "Stage 3 FEC hard gate (correctly refuses unsound transforms)",
+    "Task lifecycle infrastructure (scripts/ + Makefile + .claude/)",
+    "B3 / B6 / B9 audit run history"
+  ],
+  "prioritized_roadmap_top_15": [
+    {"rank": 1, "task": "pipeline_contract_lock", "difficulty": "MEDIUM", "dependency": "—"},
+    {"rank": 2, "task": "s1_fec_gate_against_original", "difficulty": "MEDIUM", "dependency": "helpful: 1"},
+    {"rank": 3, "task": "s3_module_splice_fix", "difficulty": "MEDIUM", "dependency": "helpful: 1"},
+    {"rank": 4, "task": "foundation_unified_db_typed_schema", "difficulty": "LOW", "dependency": "1"},
+    {"rank": 5, "task": "orchestrator_runstate_persist", "difficulty": "MEDIUM", "dependency": "1"},
+    {"rank": 6, "task": "memory_tier0_jsonl", "difficulty": "LOW", "dependency": "1"},
+    {"rank": 7, "task": "s2_coverage_real_numbers", "difficulty": "MEDIUM", "dependency": "—"},
+    {"rank": 8, "task": "stage4_linux_real_drc_lvs", "difficulty": "MEDIUM_HIGH", "dependency": "1"},
+    {"rank": 9, "task": "s3_cex_replay_loop", "difficulty": "MEDIUM", "dependency": "2 + 3"},
+    {"rank": 10, "task": "mutation_seeder_fix", "difficulty": "MEDIUM", "dependency": "4"},
+    {"rank": 11, "task": "output_canonical_bundle", "difficulty": "MEDIUM", "dependency": "1 + 5"},
+    {"rank": 12, "task": "eval_harness_e2e_v1", "difficulty": "MEDIUM", "dependency": "1 + 7 + 8"},
+    {"rank": 13, "task": "timing_sanity_tiny_designs", "difficulty": "LOW", "dependency": "1"},
+    {"rank": 14, "task": "s1_legacy_duplicate_cleanup", "difficulty": "LOW", "dependency": "—"},
+    {"rank": 15, "task": "memory_credential_rotation", "difficulty": "LOW", "dependency": "—"}
+  ],
+  "evidence": {
+    "false_safe_rate": null,
+    "false_unsafe_rate": null,
+    "undetermined_rate": null,
+    "timeout_rate": null,
+    "cex_extraction_success_rate": null,
+    "mean_runtime_s": null,
+    "p95_runtime_s": null,
+    "reproducibility": "not_measured",
+    "note": "Planning-only task. Per docs/TESTING_RULES.md §3 + §6 the eight FEC/FV/sim/repair metrics are n/a; the audit deliverables themselves are deterministic given the same prompt."
+  },
+  "claim_boundaries": {
+    "what_works": [
+      "15 audit artifacts + 1 CSV + 10 next-step prompts produced under runs/deep_stage_technical_audit/",
+      "Every per-subsystem claim cites a path or benchmark JSON",
+      "Stage 3 FEC hard gate confirmed working (picorv32 benchmark refusal)",
+      "Foundation working on Verilog-2001 + sv2v cohort",
+      "FEC engine sound per B9 contract; 84+ unit tests passing"
+    ],
+    "what_does_not_work": [
+      "Stage 1 not FEC-gated against original",
+      "Stage 3 module splice fails on picorv32",
+      "Stage 4 DRC/LVS clean is inferred on macOS",
+      "Stage 2 coverage = 0.0 universally on FSM cohort",
+      "Orchestrator has no state.json / no resume / no Budget / stringly-typed errors",
+      "Mutation seeder still 4/15 not_applicable on latest run",
+      "Timing reports WNS=0 PASS on sub-cell designs",
+      "Neo4j credentials hardcoded in utils/neo4j_client.py",
+      "No canonical artifact bundle; three live output conventions",
+      "ibex not yet end-to-end through Foundation"
+    ],
+    "what_is_unknown": [
+      "Whether pipeline_contract_lock task lands without behaviour regression",
+      "Whether Stage 1 FEC gate produces false_safe_rate=0.0 on mutation cohort",
+      "Whether splice fix unblocks picorv32 to yield non-zero optimization gain",
+      "Whether Linux real DRC/LVS produces clean verdicts on FSM cohort",
+      "Whether memory Tier 1 retrieval will produce retrieval_assist_rate ≥ 0.3"
+    ]
+  },
+  "cost": {
+    "total_usd": 0.0,
+    "by_stage_usd": {},
+    "by_model": {},
+    "note": "audit performed by a single Claude Code session; not separately metered"
+  },
+  "next_prompt": "runs/deep_stage_technical_audit/prompts/pipeline_contracts_implementation_prompt.md",
+  "next_bundle_to_upload": "pipeline_contract_lock_bundle.zip"
+}

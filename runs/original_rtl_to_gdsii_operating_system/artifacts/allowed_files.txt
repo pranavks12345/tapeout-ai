@@ -1,0 +1,7 @@
+CLAUDE.md
+docs/**
+.claude/skills/**
+.claude/commands/**
+.claude/agents/**
+scripts/** (read-only)
+runs/original_rtl_to_gdsii_operating_system/**

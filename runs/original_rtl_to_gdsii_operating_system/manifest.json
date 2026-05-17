@@ -1,0 +1,131 @@
+{
+  "task": "original_rtl_to_gdsii_operating_system",
+  "file_count": 25,
+  "files": [
+    {
+      "path": "RESULTS.md",
+      "size": 12625,
+      "sha256": "bd7286b50c986b3babc86e2e5de082de7e3fd56e2b693b7900e6230d31979b9a"
+    },
+    {
+      "path": "artifacts/agent_matrix.csv",
+      "size": 7724,
+      "sha256": "47bac0bbb12f380f312e49a3f9cfca5c279122a35ad3572c6371c331d974dcb8"
+    },
+    {
+      "path": "artifacts/agent_system_design.md",
+      "size": 16677,
+      "sha256": "1b04d35d704e76ca91855f20b48b194139b5bf344dd7f49c1ff7091f4dc2b38f"
+    },
+    {
+      "path": "artifacts/allowed_files.txt",
+      "size": 144,
+      "sha256": "fb01565bf2654c13e5dc327291c8a98b05ac026dc03b03567fd66de034f9d07e"
+    },
+    {
+      "path": "artifacts/changed_files.txt",
+      "size": 3552,
+      "sha256": "18a520fe7a4da29d214b259ae50f47f1a55030bfe0238d88fd5d1bc0862d4d2c"
+    },
+    {
+      "path": "artifacts/claim_boundaries.md",
+      "size": 6356,
+      "sha256": "4375e3bfb5b3f5f3ef5ea616e89b3251f159b6297103f4c0a30d08060f8c2f61"
+    },
+    {
+      "path": "artifacts/dashboard_and_output_plan.md",
+      "size": 12053,
+      "sha256": "b4d50a4f3934a960760d060ecaba6342bdc05bcce09d4679017a2fc9d97c7b74"
+    },
+    {
+      "path": "artifacts/execution_roadmap.md",
+      "size": 13712,
+      "sha256": "ac33e7bbcea25f1981794982027fb791fdee935db2f8738f622ac783912fa99b"
+    },
+    {
+      "path": "artifacts/file_inventory.csv",
+      "size": 30182,
+      "sha256": "a8d1bded9f80c4bc87eb5d37c27392c53c74a09d5a5ac762dd570150a67c069c"
+    },
+    {
+      "path": "artifacts/full_repo_tree_summary.md",
+      "size": 14448,
+      "sha256": "d890e7d96a4a8107cf163ee22e3c11553aaea92039c089beb84856252717dff5"
+    },
+    {
+      "path": "artifacts/memory_kg_rag_design.md",
+      "size": 14238,
+      "sha256": "dec83d1e54390b1ee6c588b813dfd1ee4e467e3005a7ca3e283a45841f338f42"
+    },
+    {
+      "path": "artifacts/orchestrator_design.md",
+      "size": 13653,
+      "sha256": "27633ccf1a9addcdd0cf5da7018b3b1a661129c5d46966efc5b46cb164cd2cc3"
+    },
+    {
+      "path": "artifacts/original_project_reconstruction.md",
+      "size": 17908,
+      "sha256": "7572179a8d48e2f2d873188886fa40d46f2dedbf4f7c3de9e0914254f6a29f49"
+    },
+    {
+      "path": "artifacts/rtl_to_gdsii_pipeline.md",
+      "size": 19039,
+      "sha256": "94c5a31f8412176b0274c6915b73213b5ffe1862d30163309cc253a04cff4a97"
+    },
+    {
+      "path": "artifacts/subsystem_audit.md",
+      "size": 21921,
+      "sha256": "373d00518f7bd78e0930a6e8ffa2d53e635f3e58b498835a8ffce7619ae454d1"
+    },
+    {
+      "path": "artifacts/subsystem_matrix.csv",
+      "size": 5901,
+      "sha256": "c512e02758d7579ec3b1811870a97bbff9467d1a84e576efba359e1a1bc138ca"
+    },
+    {
+      "path": "artifacts/toolchain_plan.md",
+      "size": 13296,
+      "sha256": "cc13560a13034389f8868e0e8d6a0465164e7c1afa9bea50ba6fed6a4f571f23"
+    },
+    {
+      "path": "prompts/dashboard_output_prompt.md",
+      "size": 2785,
+      "sha256": "c5c4657d6b1e4784edcf05c42b9150d62be8cc1930e500cf64aab9441c6284e0"
+    },
+    {
+      "path": "prompts/next_prompt.md",
+      "size": 2886,
+      "sha256": "4e26972617360beab8e9c7e45232d69742cc3e7577b7980c0e43abaf93bfb499"
+    },
+    {
+      "path": "prompts/old_code_reuse_prompt.md",
+      "size": 1994,
+      "sha256": "7c6f5e966c7f083a818770d957248318eef0ea907b6e6a806040e76b67039a14"
+    },
+    {
+      "path": "prompts/orchestrator_build_prompt.md",
+      "size": 2181,
+      "sha256": "eb226891589037d802f5d3cb30a59c020ada38a860ae013491d66166663a6629"
+    },
+    {
+      "path": "prompts/stage1_build_prompt.md",
+      "size": 2636,
+      "sha256": "ec5934f65b18a898b7a2710930e1c6d82badf76ee757af622d59ac1d54823d1f"
+    },
+    {
+      "path": "prompts/toolchain_validation_prompt.md",
+      "size": 2276,
+      "sha256": "73a2bf5100443e7fa8fa0325964f34bd362b121356d790f32c55812c6dd98b1f"
+    },
+    {
+      "path": "reproducer.sh",
+      "size": 2546,
+      "sha256": "a395f8e57915fefd373c29104681760eaa7072644308f29a879131d7cfe9ce4a"
+    },
+    {
+      "path": "results/results.json",
+      "size": 9321,
+      "sha256": "b386428ba900c3d7e1ecc0550b58f4301cdcebf2bbd7e82ba90a4d55b2361d12"
+    }
+  ]
+}

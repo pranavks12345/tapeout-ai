@@ -1,0 +1,63 @@
+{
+  "task_name": "test_realism_enforcement",
+  "task_kind": "audit",
+  "created_at": "2026-05-14",
+  "git_sha": null,
+  "engine_version": null,
+  "config": {
+    "scope": "workflow-only; no production code changes",
+    "branch": "test-realism-enforcement"
+  },
+  "metrics": {
+    "false_equivalent_rate": null,
+    "false_not_equivalent_rate": null,
+    "undetermined_rate": null,
+    "cex_extraction_success_rate": null,
+    "timeout_rate": null,
+    "mean_runtime_s": null,
+    "p95_runtime_s": null,
+    "repair_success_rate": null
+  },
+  "smoke_results": {
+    "case_a_toy_synthetic_product_ready_expected_fail": {
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "fail_codes": ["F1", "F2", "F3", "F4"],
+      "warn_codes": ["W1", "W3", "W4"]
+    },
+    "case_b_toy_synthetic_not_product_ready_expected_pass": {
+      "expected_status": "PASS",
+      "actual_status": "PASS",
+      "fail_codes": [],
+      "warn_codes": []
+    },
+    "case_c_real_mutation_negative_repro_expected_pass": {
+      "expected_status": "PASS",
+      "actual_status": "PASS",
+      "fail_codes": [],
+      "warn_codes": []
+    }
+  },
+  "smoke_pass_rate": "3/3",
+  "structural_validator_pass": true,
+  "files_created": [
+    "docs/TEST_REALISM_STANDARD.md",
+    "docs/TEST_REALISM_SUMMARY_TEMPLATE.md",
+    "scripts/validate_test_realism.py",
+    ".claude/commands/test-realism-review.md",
+    ".claude/commands/realism-gate.md",
+    ".claude/commands/validate-realism.md",
+    "runs/test_realism_enforcement/"
+  ],
+  "files_modified": [
+    "scripts/validate_task_artifacts.py",
+    "scripts/create_task_skeleton.py",
+    "docs/PROMPT_PATTERNS.md",
+    "docs/HOOKS_PLAN.md"
+  ],
+  "readiness_verdict": "not product-ready",
+  "verdict_reason": "workflow infrastructure task; no product surface. realism gate exempt by task_kind=audit.",
+  "claim_boundaries_path": "artifacts/claim_boundaries.md",
+  "next_prompt_path": "prompts/next_prompt.md",
+  "test_realism_summary_path": "artifacts/test_realism_summary.json"
+}

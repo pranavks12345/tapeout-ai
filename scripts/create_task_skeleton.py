@@ -11,7 +11,9 @@ Layout produced:
     |-- results/
     |   `-- results.json
     |-- artifacts/
-    |   `-- claim_boundaries.md
+    |   |-- claim_boundaries.md
+    |   |-- test_realism_summary.json
+    |   `-- test_realism_summary.md
     |-- logs/
     `-- prompts/
         `-- next_prompt.md
@@ -208,7 +210,115 @@ RESULTS_JSON_TEMPLATE = {
     "readiness_verdict": "not product-ready",
     "claim_boundaries_path": "artifacts/claim_boundaries.md",
     "next_prompt_path": "prompts/next_prompt.md",
+    "test_realism_summary_path": "artifacts/test_realism_summary.json",
 }
+
+TEST_REALISM_SUMMARY_JSON_TEMPLATE = {
+    "task_name": "",
+    "task_kind": "implementation",
+    "surface": "other",
+    "test_counts_by_category": {
+        "toy_unit": 0,
+        "synthetic": 0,
+        "real_inspired": 0,
+        "real_subset": 0,
+        "real": 0,
+        "negative": 0,
+        "mutation": 0,
+        "regression": 0,
+        "artifact_inspection": 0,
+        "reproducibility": 0,
+    },
+    "real_or_real_subset_count": 0,
+    "mutation_count": 0,
+    "negative_count": 0,
+    "regression_count": 0,
+    "artifact_inspection_count": 0,
+    "reproducibility_runs": 0,
+    "synthetic_count": 0,
+    "toy_unit_count": 0,
+    "behavior_changing_surface": False,
+    "proof_or_fec_surface": False,
+    "real_fixtures_impossible": False,
+    "real_fixtures_impossible_reason": "",
+    "product_ready_claimed": False,
+    "realism_gate_passed": False,
+    "reasons_if_failed": [],
+    "notes": "scaffolded by scripts/create_task_skeleton.py — fill in honestly per docs/TEST_REALISM_STANDARD.md",
+}
+
+TEST_REALISM_SUMMARY_MD_TEMPLATE = """# Test realism summary — {task_name}
+
+Anchored in [docs/TEST_REALISM_STANDARD.md](../../../docs/TEST_REALISM_STANDARD.md)
+and [docs/TEST_REALISM_SUMMARY_TEMPLATE.md](../../../docs/TEST_REALISM_SUMMARY_TEMPLATE.md).
+
+## What this task tested
+
+<two-sentence prose summary>
+
+## Surface and gate
+
+- **Surface.** <fec | fv | sim | repair | optimization | synthesis | verification | physical | cli | gha | docs | dashboard | other>
+- **Task kind.** <implementation | eval | benchmark | audit | docs | planning>
+- **Behavior-changing.** <yes/no — and why>
+- **Proof / FEC surface.** <yes/no>
+
+## Toy unit tests
+
+- <bullet per test, with path>
+
+## Synthetic tests
+
+- <bullet per test, with path; describe the generator>
+
+## Real-inspired tests
+
+- <bullet per test, with path; cite the upstream pattern it mirrors>
+
+## Real / real-subset tests
+
+- <bullet per test, with path; cite the upstream source>
+
+## Negative tests
+
+- <bullet per test, with path; describe the failure mode it asserts>
+
+## Mutation tests
+
+- <bullet per test, with path; describe the mutation and the expected
+  verdict (NOT_EQUIVALENT or UNDETERMINED, never EQUIVALENT)>
+
+## Regression tests
+
+- <bullet per test, with path; cite the original bug>
+
+## Artifact inspection
+
+- <bullet per test, with path; describe which artifact is opened and
+  what is asserted>
+
+## Reproducibility runs
+
+- <count, command, observed delta>
+
+## What was NOT tested
+
+- <explicit list — known gaps>
+
+## Allowed claims after this task
+
+- <list — must match runs/{task_name}/artifacts/claim_boundaries.md>
+
+## Forbidden claims after this task
+
+- <list — phrasings still not licensed by this evidence>
+
+## Realism gate verdict
+
+- **Self-assessed.** <PASS | WARN | FAIL>
+- **Validator output.** <paste relevant lines from
+  scripts/validate_test_realism.py>
+"""
 
 
 def main() -> int:
@@ -270,6 +380,18 @@ def main() -> int:
         claim_md.write_text(CLAIM_BOUNDARIES_TEMPLATE.format(task_name=task_name))
         files_written.append(claim_md)
 
+    realism_json = run_dir / "artifacts" / "test_realism_summary.json"
+    if not realism_json.exists() or args.force:
+        payload = json.loads(json.dumps(TEST_REALISM_SUMMARY_JSON_TEMPLATE))
+        payload["task_name"] = task_name
+        realism_json.write_text(json.dumps(payload, indent=2) + "\n")
+        files_written.append(realism_json)
+
+    realism_md = run_dir / "artifacts" / "test_realism_summary.md"
+    if not realism_md.exists() or args.force:
+        realism_md.write_text(TEST_REALISM_SUMMARY_MD_TEMPLATE.format(task_name=task_name))
+        files_written.append(realism_md)
+
     next_prompt = run_dir / "prompts" / "next_prompt.md"
     if not next_prompt.exists() or args.force:
         next_prompt.write_text(NEXT_PROMPT_TEMPLATE.format(task_name=task_name))
@@ -290,8 +412,12 @@ def main() -> int:
     print(f"  1. fill in runs/{task_name}/RESULTS.md")
     print(f"  2. run your task; write logs to runs/{task_name}/logs/")
     print(f"  3. update runs/{task_name}/results/results.json")
-    print(f"  4. python scripts/validate_task_artifacts.py runs/{task_name}")
-    print(f"  5. python scripts/package_task_artifacts.py runs/{task_name}")
+    print(f"  4. fill in runs/{task_name}/artifacts/test_realism_summary.json")
+    print(f"     and runs/{task_name}/artifacts/test_realism_summary.md")
+    print(f"     per docs/TEST_REALISM_STANDARD.md")
+    print(f"  5. python scripts/validate_test_realism.py runs/{task_name}")
+    print(f"  6. python scripts/validate_task_artifacts.py runs/{task_name}")
+    print(f"  7. python scripts/package_task_artifacts.py runs/{task_name}")
     return 0
 
 

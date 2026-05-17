@@ -1,0 +1,33 @@
+{
+  "task_name": "stage3_typed_contract_migration",
+  "task_kind": "implementation",
+  "surface": "optimization",
+  "test_counts_by_category": {
+    "toy_unit": 11,
+    "synthetic": 0,
+    "real_inspired": 2,
+    "real_subset": 1,
+    "real": 1,
+    "negative": 3,
+    "mutation": 2,
+    "regression": 1,
+    "artifact_inspection": 1,
+    "reproducibility": 2
+  },
+  "real_or_real_subset_count": 2,
+  "mutation_count": 2,
+  "negative_count": 3,
+  "regression_count": 1,
+  "artifact_inspection_count": 1,
+  "reproducibility_runs": 2,
+  "synthetic_count": 0,
+  "toy_unit_count": 11,
+  "behavior_changing_surface": true,
+  "proof_or_fec_surface": true,
+  "real_fixtures_impossible": false,
+  "real_fixtures_impossible_reason": "",
+  "product_ready_claimed": true,
+  "realism_gate_passed": true,
+  "reasons_if_failed": [],
+  "notes": "Stage 3 is an optimization surface that is FEC-gated on every transform — both behaviour-changing AND proof-like. Mutation tests pin: a behaviour-changing optimization (FEC NEQ) MUST surface FAIL+NOT_EQUIVALENT with CounterexampleRef; a buggy legacy claim of fec_passed=True is overridden by the typed surface when FEC ground truth says NEQ. Regression test pins: compile_ok=True + success=True + no FEC verdict + no transform (the prompt's exact regression case) MUST surface UNDETERMINED, never PASS. Real fixtures: tiny_counter + andgate (real_inspired, real Stage 3 + FEC end-to-end) and picorv32_regs (real_subset, real upstream RTL module). The cohort runs 8 cases with byte-identical reproducibility across two runs. false_pass_rate=0.0, false_equivalent_rate=0.0, stage3_typed_publish_rate=1.0. product_ready is False at the task level because Stage 4 / Timing typed surfaces still need to migrate before any end-to-end run can claim product-ready."
+}

@@ -29,11 +29,29 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 logger = logging.getLogger("Pipeline")
 
 from foundation.foundation_orchestrator import build_foundation
-from agents.stage1_healing.stage1_orchestrator import Stage1Orchestrator, Stage1Result
+from agents.stage1_healing.stage1_orchestrator import (
+    Stage1Orchestrator,
+    Stage1Result,
+    apply_fec_gate_against_original,
+)
 from agents.stage2_verification.stage2_orchestrator import Stage2Orchestrator, Stage2Result
 from agents.stage3_optimization.stage3_orchestrator import Stage3Orchestrator, Stage3Result
 from shared.constraints import ConstraintManager
 from shared.context_injection import safe_call_with_context
+# Typed contract surface (shared/types.py is locked; we only consume it).
+# The orchestrator's Stage 1 binding gates entry to Stage 2 on the typed
+# `stage_result.status` produced by `apply_fec_gate_against_original` — NOT
+# on the legacy `Stage1Result.success` field (compile-clean only).
+from shared.types import (
+    ClaimStrength,
+    EvidenceArtifact,
+    EvidenceKind,
+    PipelineRunResult,
+    StageName,
+    StageResult,
+    StageStatus,
+    Verdict,
+)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -75,6 +93,29 @@ class PipelineResult:
     
     # Timing analysis result (from timing agent)
     timing: Optional[Any] = None  # TimingResult from timing agent
+
+    # ── Typed contract surface (orchestrator_s1_typed_binding) ────────────
+    # `stages_typed` mirrors each stage's typed `StageResult` from
+    # `shared/types.py`. Today only Stage 1 publishes here (via the FEC
+    # gate against original); Stage 2/3/4/Timing will join as each migrates.
+    # `pipeline_run_result` is the typed aggregate over those stages —
+    # `product_ready` is the field user-facing surfaces (CLI / dashboard /
+    # GitHub Action) MUST consult; default False until every required gate
+    # explicitly sets it.
+    stages_typed: List[StageResult] = field(default_factory=list)
+    pipeline_run_result: Optional[PipelineRunResult] = None
+    stage1_gate_invoked: bool = False
+    stage1_gate_short_circuited: bool = False
+    # ── Re-heal loop binding (orchestrator_reheal_loop_typed_binding) ─────
+    # `stage1_gate_invocation_count` increments on EVERY Stage 1 FEC gate
+    # invocation in a run — initial Stage 1 entry plus every outer-loop
+    # re-heal. The `_invoked` bool is preserved for legacy callers and
+    # mirrors `count > 0`. `len(stages_typed)` MUST equal this counter
+    # under the re-heal binding (one typed StageResult per gate fire).
+    # `stage1_gate_short_circuit_count` mirrors that counter for non-PASS
+    # outcomes — used by cohort metrics.
+    stage1_gate_invocation_count: int = 0
+    stage1_gate_short_circuit_count: int = 0
     
     @property
     def summary(self) -> str:
@@ -166,7 +207,7 @@ class PipelineOrchestrator:
         result = orch.run("/path/to/project_dir/")
     """
     
-    def __init__(self, 
+    def __init__(self,
                  target_freq_mhz: float = 100.0,
                  max_heal_iterations: int = 5,
                  target_coverage: float = 0.85,
@@ -176,7 +217,10 @@ class PipelineOrchestrator:
                  user_callback=None,
                  sdc_files: Optional[List[Path]] = None,
                  vcd_files: Optional[List[Path]] = None,
-                 user_constraints: Optional[str] = None):
+                 user_constraints: Optional[str] = None,
+                 fec_gate_timeout_seconds: float = 120.0,
+                 fec_runner: Optional[Any] = None,
+                 stage1_fec_gate: Optional[Any] = None):
         self.target_freq_mhz = target_freq_mhz
         self.max_heal_iterations = max_heal_iterations
         self.target_coverage = target_coverage
@@ -187,6 +231,17 @@ class PipelineOrchestrator:
         self.sdc_files = sdc_files or []
         self.vcd_files = vcd_files or []
         self.user_constraints = user_constraints  # NLP constraints from dashboard
+
+        # ── Stage 1 typed FEC gate (orchestrator_s1_typed_binding) ────────
+        # `stage1_fec_gate` is injectable purely for tests; production code
+        # calls `apply_fec_gate_against_original` directly. `fec_runner` is
+        # forwarded to the gate so the FEC engine itself can be stubbed
+        # without touching the orchestrator surface. The legacy
+        # `Stage1Result.success` field is NEVER consulted here — only
+        # `Stage1Result.stage_result.status` from this typed gate.
+        self.fec_gate_timeout_seconds = fec_gate_timeout_seconds
+        self.fec_runner = fec_runner
+        self._stage1_fec_gate = stage1_fec_gate or apply_fec_gate_against_original
 
         # ── Constraint Manager: central system for all user input ──────
         self.cm = ConstraintManager()
@@ -276,16 +331,73 @@ class PipelineOrchestrator:
             _ctx1 = self.cm.get_context_for("healing")
             current_path = self._run_stage1(input_path, unified_db, work_dir, result,
                                              user_context=_ctx1)
+
+            # Capture the user's original top-file RTL ONCE, after the
+            # initial Stage 1 invocation. The FEC gate helper compares
+            # `Stage1Result.original_code ↔ .final_code`; on a re-heal
+            # the legacy `original_code` is the broken Stage 3 output,
+            # which is the wrong soundness statement. We override
+            # `original_code` on every re-heal Stage1Result with this
+            # captured value so the gate always answers the same
+            # question: "is this heal equivalent to what the user gave us?"
+            # See reheal_loop_flow_audit.md §6 E7 for the rationale.
+            user_original_rtl: Optional[str] = (
+                result.stage1.original_code
+                if (result.stage1 is not None
+                    and getattr(result.stage1, "original_code", None))
+                else None
+            )
+
+            # ── STAGE 1 FEC GATE AGAINST ORIGINAL (initial entry) ───────
+            # Soundness gate: a Stage 1 heal that compile-cleanly mutates
+            # RTL must NEVER advance to Stage 2 without a positive FEC
+            # verdict against the user's original RTL. ONLY
+            # `stage_result.status == PASS` admits Stage 2 entry.
+            # `_gate_and_record` is the single point that BOTH initial
+            # Stage 1 AND every outer-loop re-heal invocation flow
+            # through — see reheal_loop_flow_audit.md §9.
+            proceed_s1, stage1_typed = self._gate_and_record(
+                result, label="initial")
+            if not proceed_s1:
+                # Short-circuit: do NOT advance to Stage 2. Surface the
+                # typed verdict to the caller via `pipeline_run_result`.
+                if self.verbose:
+                    st_val = stage1_typed.status.value if stage1_typed else "NONE"
+                    v_val = (stage1_typed.verdict.value
+                             if (stage1_typed and stage1_typed.verdict)
+                             else "NONE")
+                    print(f"\n  ⛔ STAGE 1 FEC GATE: status={st_val}, "
+                          f"verdict={v_val} — orchestrator stopping "
+                          f"(typed-status gate, legacy.success NOT consulted)")
+                result.pipeline_run_result = self._build_pipeline_run_result(
+                    result, product_ready=False)
+                result.total_time_seconds = time.time() - t0
+                result.success = False
+                if self.verbose:
+                    self._footer(result)
+                return result
+
             _s1a = self._checkpoint("healing", result, result.stage1)
             if _s1a == "skip":
                 result.duration_s = time.time() - t0
+                # Populate typed aggregate even on user-skip so callers get
+                # a consistent surface.
+                result.pipeline_run_result = self._build_pipeline_run_result(
+                    result, product_ready=False)
                 return result
             
             # ── OUTER HEALING LOOP ──────────────────────────────────────
             # S2 Verify → S3 Optimize → Re-verify → if broken, re-heal
+            # Each re-heal Stage 1 invocation MUST flow through the same
+            # typed FEC gate as the initial entry — see
+            # reheal_loop_flow_audit.md §3 (B1) for the soundness hole
+            # this binding closes. `reheal_gate_failed` flips True if
+            # any re-heal fails the gate; we exit the loop and return
+            # early with `product_ready=False` after the loop ends.
             best_coverage = 0.0
             best_code = None
-            
+            reheal_gate_failed = False
+
             for outer in range(1, max_outer_loops + 1):
                 if self.verbose and outer > 1:
                     print(f"\n  🔄 HEALING LOOP iteration {outer}/{max_outer_loops}")
@@ -297,6 +409,35 @@ class PipelineOrchestrator:
                 _s2a = self._checkpoint("verification", result, result.stage2)
                 if _s2a == "skip":
                     break
+
+                # ── STAGE 2 TYPED GATE (stage2_typed_contract_migration) ──
+                # An ERROR typed verdict means Stage 2 had an unrecoverable
+                # failure (e.g. testbench compile failure). Per the
+                # soundness contract, ERROR MUST NOT advance to Stage 3.
+                # UNDETERMINED is allowed to advance (the legacy non-FSM
+                # success criterion historically did this — Stage 3
+                # synthesis is independent of Stage 2 coverage), but the
+                # aggregate `product_ready` rollup at end-of-run will
+                # reflect Stage 2's non-PASS verdict.
+                # `getattr` is defensive against legacy Stage 2 stubs
+                # that pre-date the typed surface.
+                s2_typed = (
+                    getattr(result.stage2, "stage_result", None)
+                    if result.stage2 is not None
+                    else None
+                )
+                if s2_typed is not None and s2_typed.status == StageStatus.ERROR:
+                    if self.verbose:
+                        print(f"\n  ⛔ STAGE 2 ERROR (status={s2_typed.status.value}, "
+                              f"verdict={s2_typed.verdict.value if s2_typed.verdict else 'NONE'}) "
+                              f"— orchestrator stopping before Stage 3")
+                    result.pipeline_run_result = self._build_pipeline_run_result(
+                        result, product_ready=False)
+                    result.total_time_seconds = time.time() - t0
+                    result.success = False
+                    if self.verbose:
+                        self._footer(result)
+                    return result
                 
                 # Track best coverage
                 current_coverage = 0.0
@@ -312,7 +453,43 @@ class PipelineOrchestrator:
                 _s3a = self._checkpoint("optimization", result, result.stage3)
                 if _s3a == "skip":
                     break
-                
+
+                # ── STAGE 3 TYPED GATE (stage3_typed_contract_migration) ──
+                # A typed ERROR / FAIL verdict from Stage 3 means
+                # optimization is either broken or behaviour-changing.
+                # Per the soundness contract:
+                #   - ERROR (compile broken / exception) → MUST NOT
+                #     advance to Timing / Stage 4. Stop the pipeline.
+                #   - FAIL  (FEC NOT_EQUIVALENT) → optimization changed
+                #     behaviour; Stage 3 already reverted optimized_code
+                #     to original, but downstream stages MUST NOT treat
+                #     this as a successful optimization. Stop here.
+                # UNDETERMINED is allowed to advance (no proof, but no
+                # disproof either — the aggregate `product_ready` rollup
+                # at end-of-run will reflect Stage 3's non-PASS verdict).
+                # PASS / no-Stage-3 (legacy stub) keep flowing through.
+                s3_typed = (
+                    getattr(result.stage3, "stage_result", None)
+                    if result.stage3 is not None
+                    else None
+                )
+                if (s3_typed is not None
+                        and s3_typed.status in (StageStatus.ERROR,
+                                                StageStatus.FAIL)):
+                    if self.verbose:
+                        v_val = (s3_typed.verdict.value
+                                 if s3_typed.verdict else "NONE")
+                        print(f"\n  ⛔ STAGE 3 {s3_typed.status.value} "
+                              f"(verdict={v_val}) — orchestrator stopping "
+                              f"before Timing / Stage 4")
+                    result.pipeline_run_result = self._build_pipeline_run_result(
+                        result, product_ready=False)
+                    result.total_time_seconds = time.time() - t0
+                    result.success = False
+                    if self.verbose:
+                        self._footer(result)
+                    return result
+
                 # ── RE-VERIFY: did optimization break anything? ─────────
                 if result.stage3 and result.stage3.compile_ok and result.stage3.optimized_code:
                     optimized_code = result.stage3.optimized_code
@@ -343,12 +520,92 @@ class PipelineOrchestrator:
                             f"Optimization broke compile on loop {outer}, re-healing")
                         
                         if outer < max_outer_loops:
-                            # Re-heal the optimized (broken) code
+                            # ── RE-HEAL + FEC GATE (typed binding) ────
+                            # Every re-heal Stage 1 invocation is gated
+                            # by the same typed FEC gate as the initial
+                            # entry. Capture the prior `result.stage1`
+                            # ref so we can detect a silent re-heal
+                            # failure (E1 in reheal_loop_flow_audit.md)
+                            # and the prior `current_path` so a non-PASS
+                            # re-heal can roll back to the last RTL that
+                            # DID close the soundness gate.
+                            prev_stage1_ref = result.stage1
+                            prev_current_path = current_path
+
                             broken_path = self._write_code_to_work(
                                 optimized_code, current_path, work_dir, f"broken_{outer}")
-                            current_path = self._run_stage1(
+                            new_path = self._run_stage1(
                                 broken_path, unified_db, work_dir, result,
                                 user_context=_ctx1)
+
+                            # E1: silent failure → result.stage1 unchanged.
+                            # We synthesize an ERROR typed result here so
+                            # the run record reflects the silent failure
+                            # instead of recycling the prior PASS verdict.
+                            if result.stage1 is prev_stage1_ref:
+                                err_typed = StageResult(
+                                    stage=StageName.STAGE_1,
+                                    status=StageStatus.ERROR,
+                                    verdict=Verdict.ERROR,
+                                    claim_strength=ClaimStrength.ERROR,
+                                    message=(
+                                        f"re-heal #{outer} silent failure: "
+                                        "_run_stage1 returned without "
+                                        "publishing a new Stage1Result"
+                                    ),
+                                    errors=[
+                                        "stage1 raised inside _run_stage1; "
+                                        "no new Stage1Result was assigned"
+                                    ],
+                                )
+                                result.stage1_gate_invocation_count += 1
+                                result.stages_typed.append(err_typed)
+                                result.stage1_gate_short_circuited = True
+                                result.stage1_gate_short_circuit_count += 1
+                                if self.verbose:
+                                    print(f"\n  ⛔ RE-HEAL #{outer} silent "
+                                          f"failure — orchestrator stopping")
+                                # Roll back: keep prior current_path; do
+                                # NOT advance to broken_path / new_path.
+                                current_path = prev_current_path
+                                reheal_gate_failed = True
+                                break
+
+                            # E7: compare re-heal vs USER ORIGINAL RTL,
+                            # not the broken Stage 3 output (which is
+                            # what `result.stage1.original_code` would
+                            # reflect on a re-heal). The gate then
+                            # answers the same soundness question on
+                            # every Stage 1 invocation.
+                            if user_original_rtl is not None:
+                                result.stage1.original_code = user_original_rtl
+
+                            proceed_reheal, reheal_typed = self._gate_and_record(
+                                result, label=f"reheal_iter_{outer}")
+                            if not proceed_reheal:
+                                if self.verbose:
+                                    st_val = (reheal_typed.status.value
+                                              if reheal_typed else "NONE")
+                                    v_val = (reheal_typed.verdict.value
+                                             if (reheal_typed
+                                                 and reheal_typed.verdict)
+                                             else "NONE")
+                                    print(f"\n  ⛔ RE-HEAL #{outer} FEC GATE: "
+                                          f"status={st_val}, verdict={v_val} "
+                                          f"— orchestrator stopping (typed-status "
+                                          f"gate; rollback to prior safe RTL)")
+                                # Roll back: keep prior current_path. The
+                                # gate helper already restored
+                                # `result.stage1.final_code = original`
+                                # on NEQ; we additionally refuse to
+                                # advance `current_path` past the last
+                                # gated-PASS RTL.
+                                current_path = prev_current_path
+                                reheal_gate_failed = True
+                                break
+
+                            # Gate PASSED → safe to advance current_path.
+                            current_path = new_path
                         else:
                             # Max loops — fall back to pre-optimization code
                             if self.verbose:
@@ -356,10 +613,27 @@ class PipelineOrchestrator:
                             result.warnings.append("Fell back to pre-optimization code")
                 else:
                     # No optimization happened or compile failed already
-                    best_code = (result.stage3.optimized_code 
+                    best_code = (result.stage3.optimized_code
                                  if result.stage3 else None)
                     break
-            
+
+            # ── RE-HEAL FEC GATE SHORT-CIRCUIT ─────────────────────────
+            # Any re-heal that failed the gate halted the loop above. We
+            # surface a typed `PipelineRunResult.product_ready=False` and
+            # exit early — downstream stages MUST NOT execute on RTL
+            # that did not close the soundness gate. The short-circuit
+            # path mirrors the initial-Stage-1 gate path; it does not
+            # rely on `result.errors` because a non-PASS gate verdict is
+            # not an orchestrator-error, it is a soundness verdict.
+            if reheal_gate_failed:
+                result.pipeline_run_result = self._build_pipeline_run_result(
+                    result, product_ready=False)
+                result.total_time_seconds = time.time() - t0
+                result.success = False
+                if self.verbose:
+                    self._footer(result)
+                return result
+
             # Use best code we found
             if best_code:
                 result.optimized_code = best_code
@@ -425,10 +699,30 @@ class PipelineOrchestrator:
         
         result.total_time_seconds = time.time() - t0
         result.success = len(result.errors) == 0
-        
+
+        # ── Populate the typed PipelineRunResult on the success path ─────
+        # `product_ready` requires EVERY published stage gate to PASS —
+        # Stage 1 initial + every re-heal AND Stage 2's typed verdict
+        # (stage2_typed_contract_migration). A single non-PASS verdict
+        # anywhere in the run forces `product_ready=False`. Downstream
+        # stages (Stage 3 / Timing / Stage 4) join the aggregate as
+        # each migrates; until then the conservative default holds:
+        # never claim product_ready unless EVERY published gate PASSed
+        # AND the orchestrator hit no errors.
+        if result.pipeline_run_result is None:
+            all_published_passed = bool(
+                result.stages_typed
+                and all(s.status == StageStatus.PASS
+                        for s in result.stages_typed)
+            )
+            result.pipeline_run_result = self._build_pipeline_run_result(
+                result,
+                product_ready=all_published_passed and result.success,
+            )
+
         if self.verbose:
             self._footer(result)
-        
+
         return result
     
     # ───────────────────────────────────────────────────────────────────────
@@ -601,11 +895,11 @@ class PipelineOrchestrator:
     def _run_stage2(self, design_path, unified_db, result, user_context=""):
         if self.verbose:
             print("\n  🔍 STAGE 2: VERIFICATION")
-        
+
         t = time.time()
         try:
             s2 = Stage2Orchestrator(verbose=False)
-            
+
             # Find VCD file for coverage enrichment
             # User-provided VCD takes priority, otherwise use any from prior runs
             vcd_path = None
@@ -614,7 +908,7 @@ class PipelineOrchestrator:
                     if Path(vf).exists():
                         vcd_path = Path(vf)
                         break
-            
+
             s2r = safe_call_with_context(
                 s2.run, design_path,
                 unified_db=unified_db,
@@ -622,22 +916,78 @@ class PipelineOrchestrator:
                 user_context=user_context
             )
             result.stage2 = s2r
-            
+
             if self.verbose:
                 print(f"     ✅ {s2r.summary}")
-            
+
             # Verify constraints
             violations = self.cm.verify_after_stage("verification", s2r)
             if violations and self.verbose:
                 for v in violations:
                     print(f"     ⚠️ Constraint: {v}")
-            
+
         except Exception as e:
             result.warnings.append(f"Stage 2: {e}")
             if self.verbose:
                 print(f"     ⚠️ {e}")
-        
+            # Even on outer exception, synthesize a typed ERROR result so
+            # the aggregate `pipeline_run_result.stages` reflects that
+            # Stage 2 ran (and failed). Mirrors the Stage 1 binding's
+            # silent-failure handling.
+            result.stage2 = result.stage2 or Stage2Result(
+                success=False, errors=[f"Stage 2 outer exception: {e}"])
+            if getattr(result.stage2, "stage_result", None) is None:
+                _now = time.time()
+                result.stage2.stage_result = StageResult(
+                    stage=StageName.STAGE_2,
+                    status=StageStatus.ERROR,
+                    verdict=Verdict.ERROR,
+                    claim_strength=ClaimStrength.ERROR,
+                    message=f"Stage 2 outer exception: {type(e).__name__}: {e}",
+                    runtime_seconds=round(_now - t, 4),
+                    errors=[repr(e)],
+                )
+
+        # ── Typed Stage 2 binding (stage2_typed_contract_migration) ─────
+        # After Stage 2 runs (success, partial, or outer-exception), append
+        # its typed `StageResult` to the run record so the aggregate
+        # `PipelineRunResult.stages` reflects verification work and
+        # `product_ready` can roll up Stage 2's verdict instead of being
+        # conservatively False whenever Stage 2 ran.
+        self._record_stage2_typed(result)
+
         result.stage_times['stage2'] = time.time() - t
+
+    def _record_stage2_typed(self, result):
+        """Append Stage 2's typed `StageResult` to `result.stages_typed`.
+
+        Idempotent per Stage 2 invocation — keyed by object identity so a
+        single Stage 2 result is never double-recorded on the outer
+        re-heal loop. Each subsequent Stage 2 invocation in the outer
+        loop publishes a NEW Stage2Result (the orchestrator overwrites
+        `result.stage2`); that new typed result gets appended.
+        """
+        s2 = result.stage2
+        if s2 is None:
+            return
+        typed = getattr(s2, "stage_result", None)
+        if typed is None:
+            return
+        # Tag with an invocation-index metric so the cohort runner /
+        # dashboard can render "Stage 2 #1", "Stage 2 #2", ... without
+        # re-deriving from list indices.
+        already = sum(
+            1 for st in result.stages_typed
+            if st.stage == StageName.STAGE_2
+        )
+        typed.metrics = dict(typed.metrics or {})
+        typed.metrics.setdefault("stage2_invocation_index", already + 1)
+        # Guard against double-recording (e.g. if `_run_stage2` is called
+        # twice on the same Stage2Result object inside a loop iteration
+        # — currently not the case but cheap defense-in-depth).
+        if any(st is typed for st in result.stages_typed):
+            return
+        result.stages_typed.append(typed)
     
     # ───────────────────────────────────────────────────────────────────────
     # STAGE 3: OPTIMIZATION
@@ -646,7 +996,7 @@ class PipelineOrchestrator:
     def _run_stage3(self, design_path, unified_db, result, user_context=""):
         if self.verbose:
             print("\n  ⚡ STAGE 3: OPTIMIZATION")
-        
+
         t = time.time()
         try:
             s3 = Stage3Orchestrator(verbose=False)
@@ -663,17 +1013,73 @@ class PipelineOrchestrator:
                 )
             result.stage3 = s3r
             result.optimized_code = s3r.optimized_code
-            
+
             if self.verbose:
                 status = "✅" if s3r.compile_ok else "⚠️"
                 print(f"     {status} {s3r.summary}")
-            
+
         except Exception as e:
             result.warnings.append(f"Stage 3: {e}")
             if self.verbose:
                 print(f"     ⚠️ {e}")
-        
+            # Even on outer exception, synthesize a typed ERROR result so
+            # the aggregate `pipeline_run_result.stages` reflects that
+            # Stage 3 ran (and failed). Mirrors the Stage 2 binding's
+            # silent-failure handling.
+            result.stage3 = result.stage3 or Stage3Result(
+                success=False, errors=[f"Stage 3 outer exception: {e}"])
+            if getattr(result.stage3, "stage_result", None) is None:
+                _now = time.time()
+                result.stage3.stage_result = StageResult(
+                    stage=StageName.STAGE_3,
+                    status=StageStatus.ERROR,
+                    verdict=Verdict.ERROR,
+                    claim_strength=ClaimStrength.ERROR,
+                    message=f"Stage 3 outer exception: {type(e).__name__}: {e}",
+                    runtime_seconds=round(_now - t, 4),
+                    errors=[repr(e)],
+                )
+
+        # ── Typed Stage 3 binding (stage3_typed_contract_migration) ─────
+        # After Stage 3 runs (success, partial, or outer-exception), append
+        # its typed `StageResult` to the run record so the aggregate
+        # `PipelineRunResult.stages` reflects optimization work and
+        # `product_ready` can roll up Stage 3's verdict instead of being
+        # conservatively False whenever Stage 3 ran.
+        self._record_stage3_typed(result)
+
         result.stage_times['stage3'] = time.time() - t
+
+    def _record_stage3_typed(self, result):
+        """Append Stage 3's typed `StageResult` to `result.stages_typed`.
+
+        Idempotent per Stage 3 invocation — keyed by object identity so a
+        single Stage 3 result is never double-recorded on the outer
+        re-heal loop. Each subsequent Stage 3 invocation in the outer
+        loop publishes a NEW Stage3Result (the orchestrator overwrites
+        `result.stage3`); that new typed result gets appended.
+        """
+        s3 = result.stage3
+        if s3 is None:
+            return
+        typed = getattr(s3, "stage_result", None)
+        if typed is None:
+            return
+        # Tag with an invocation-index metric so the cohort runner /
+        # dashboard can render "Stage 3 #1", "Stage 3 #2", ... without
+        # re-deriving from list indices.
+        already = sum(
+            1 for st in result.stages_typed
+            if st.stage == StageName.STAGE_3
+        )
+        typed.metrics = dict(typed.metrics or {})
+        typed.metrics.setdefault("stage3_invocation_index", already + 1)
+        # Guard against double-recording (e.g. if `_run_stage3` is called
+        # twice on the same Stage3Result object inside a loop iteration
+        # — currently not the case but cheap defense-in-depth).
+        if any(st is typed for st in result.stages_typed):
+            return
+        result.stages_typed.append(typed)
     
     # ───────────────────────────────────────────────────────────────────────
     # TIMING ANALYSIS (between Stage 3 and Stage 4)
@@ -1164,6 +1570,155 @@ class PipelineOrchestrator:
 
         return "continue"
     
+    # ───────────────────────────────────────────────────────────────────────
+    # STAGE 1 FEC GATE BINDING (orchestrator_s1_typed_binding +
+    # orchestrator_reheal_loop_typed_binding)
+    # ───────────────────────────────────────────────────────────────────────
+
+    def _gate_and_record(self, result, *, label: str = ""):
+        """Run the Stage 1 FEC gate ONCE, append its typed result to the
+        run record, and return `(proceed: bool, typed: Optional[StageResult])`.
+
+        This is the single point that BOTH the initial Stage 1 entry
+        AND every outer-loop re-heal flow through. It guarantees:
+
+          * `result.stage1_gate_invoked` flips True on the first
+            invocation in this run.
+          * `result.stage1_gate_invocation_count` increments by 1 on
+            every invocation. `len(result.stages_typed)` MUST equal
+            this counter after the run.
+          * The typed `StageResult` (PASS / FAIL / UNDETERMINED / ERROR)
+            is appended to `result.stages_typed` regardless of verdict,
+            so the aggregate `PipelineRunResult` reflects every Stage 1
+            invocation in this run, not just the first.
+          * `result.stage1_gate_short_circuited` flips True (and the
+            short-circuit counter increments) on any non-PASS verdict.
+
+        The `label` argument is recorded in `typed.metrics["gate_label"]`
+        so a downstream consumer (cohort runner, dashboard, bundle) can
+        distinguish "initial" from "reheal_iter_N" without re-deriving
+        it from list indices.
+        """
+        prev_count = result.stage1_gate_invocation_count
+        proceed, typed = self._apply_stage1_fec_gate_and_decide(result.stage1)
+        result.stage1_gate_invocation_count = prev_count + 1
+        if prev_count == 0 and result.stage1 is not None:
+            result.stage1_gate_invoked = True
+        if typed is not None:
+            # Annotate the typed result with the call-site label so the
+            # downstream cohort / bundle can render "initial" vs each
+            # re-heal without recomputing.
+            typed.metrics = dict(typed.metrics or {})
+            typed.metrics.setdefault("gate_label", label)
+            typed.metrics.setdefault(
+                "gate_invocation_index", prev_count + 1)
+            result.stages_typed.append(typed)
+        if not proceed:
+            result.stage1_gate_short_circuited = True
+            result.stage1_gate_short_circuit_count += 1
+        return proceed, typed
+
+    def _apply_stage1_fec_gate_and_decide(self, stage1_result):
+        """Run the FEC gate against original and decide whether to advance.
+
+        Returns `(proceed_to_stage2: bool, stage_result: Optional[StageResult])`.
+
+        Reads ONLY the typed `Stage1Result.stage_result.status` for the
+        gating decision — the legacy `Stage1Result.success` field (which
+        merely reflects compile-cleanliness) is NEVER consulted here.
+        That is the soundness contract of this binding: a heal that
+        compiles but is not FEC-EQUIVALENT against the original MUST NOT
+        reach Stage 2.
+
+        On gate exception, returns a synthetic ERROR StageResult and
+        stops — better to surface an honest ERROR than to silently fall
+        through to Stage 2 on a bug.
+        """
+        if stage1_result is None:
+            return False, None
+        try:
+            self._stage1_fec_gate(
+                stage1_result,
+                fec_timeout_seconds=self.fec_gate_timeout_seconds,
+                fec_runner=self.fec_runner,
+            )
+        except Exception as exc:  # noqa: BLE001 — surface any gate fault honestly
+            logger.warning(f"Stage 1 FEC gate raised: {exc!r}")
+            err_result = StageResult(
+                stage=StageName.STAGE_1,
+                status=StageStatus.ERROR,
+                verdict=Verdict.ERROR,
+                claim_strength=ClaimStrength.ERROR,
+                message=f"FEC gate exception: {type(exc).__name__}: {exc}",
+                errors=[repr(exc)],
+            )
+            stage1_result.stage_result = err_result
+            return False, err_result
+
+        typed = stage1_result.stage_result
+        if typed is None:
+            # The helper should always populate `stage_result`; if it did
+            # not, treat as ERROR rather than silently advance.
+            err_result = StageResult(
+                stage=StageName.STAGE_1,
+                status=StageStatus.ERROR,
+                verdict=Verdict.ERROR,
+                claim_strength=ClaimStrength.ERROR,
+                message="FEC gate returned without populating stage_result",
+            )
+            stage1_result.stage_result = err_result
+            return False, err_result
+
+        # ── Defensive STRICT timeout clamp: a timed-out gate MUST NEVER
+        #    surface PASS at the orchestrator boundary, even if the inner
+        #    helper somehow let one through. CLAUDE.md §4. ──
+        if typed.timed_out and typed.status == StageStatus.PASS:
+            typed.status = StageStatus.UNDETERMINED
+            typed.verdict = Verdict.UNDETERMINED
+            typed.claim_strength = ClaimStrength.INCONCLUSIVE
+
+        return (typed.status == StageStatus.PASS), typed
+
+    def _build_pipeline_run_result(self, result, *, product_ready: bool):
+        """Aggregate the per-stage typed results into a `PipelineRunResult`.
+
+        Today only Stage 1 publishes typed results — Stage 2 / 3 / Timing /
+        Stage 4 will join as each migrates. The aggregate's
+        `final_verdict` is the worst (most informative) verdict across
+        published stages; `status` mirrors the worst `StageStatus`.
+        `product_ready` is False unless the caller explicitly set it.
+        """
+        import uuid
+        stages = list(result.stages_typed)
+
+        overall_status = StageStatus.UNDETERMINED
+        final_verdict: Optional[Verdict] = None
+        if stages:
+            # Priority: FAIL / ERROR > UNDETERMINED > PASS
+            worst = stages[0]
+            for s in stages:
+                if s.status in (StageStatus.FAIL, StageStatus.ERROR):
+                    worst = s
+                    break
+                if (s.status == StageStatus.UNDETERMINED
+                        and worst.status == StageStatus.PASS):
+                    worst = s
+            overall_status = worst.status
+            final_verdict = worst.verdict
+            if overall_status == StageStatus.PASS and final_verdict is None:
+                # No verdict on a PASS stage is unusual but not fatal —
+                # leave final_verdict None rather than guess.
+                pass
+
+        run_id = f"pipeline_{int(time.time() * 1000)}_{uuid.uuid4().hex[:8]}"
+        return PipelineRunResult(
+            run_id=run_id,
+            status=overall_status,
+            stages=stages,
+            final_verdict=final_verdict,
+            product_ready=product_ready,
+        )
+
     def _footer(self, result):
         print()
         print("  ══════════════════════════════════════════════════════════")

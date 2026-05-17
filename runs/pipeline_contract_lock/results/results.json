@@ -1,0 +1,109 @@
+{
+  "task_name": "pipeline_contract_lock",
+  "task_kind": "types-only contract lock (no behaviour change)",
+  "created_at": "2026-05-14T00:00:00+00:00",
+  "git_sha_start": "f7f1b73b517db96b7f74c51c8bf1bf21d4c59a2e",
+  "branch": "b9-followup-2-strict-timeout",
+  "engine_version": null,
+  "config": {
+    "scope": "shared/types.py + tests + docs + runs/pipeline_contract_lock/",
+    "behaviour_change": false,
+    "forbidden_file_check": "passed by construction (no edits outside allowed_files.txt)"
+  },
+  "models_created": {
+    "enums": [
+      "Verdict",
+      "StageStatus",
+      "StageName",
+      "EvidenceKind",
+      "RiskLevel",
+      "ClaimStrength",
+      "TimeoutPolicy"
+    ],
+    "dataclasses": [
+      "EvidenceArtifact",
+      "CounterexampleRef",
+      "StageInput",
+      "StageResult",
+      "FECGateResult",
+      "ClaimBoundary",
+      "Budget",
+      "ResumeState",
+      "PipelineRunResult",
+      "ValidationIssue"
+    ],
+    "helpers": [
+      "to_json_dict",
+      "write_json",
+      "read_json",
+      "file_sha256",
+      "validate_stage_result"
+    ]
+  },
+  "tests": {
+    "contracts": {
+      "command": "python -m pytest tests/unit/test_pipeline_contracts.py -q",
+      "passed": 36,
+      "failed": 0,
+      "skipped": 0,
+      "runtime_s": 0.04
+    },
+    "fec_plus_contracts_plus_healer_window": {
+      "command": "python -m pytest tests/unit/test_formal_equivalence.py tests/unit/test_healer_window.py tests/unit/test_pipeline_contracts.py -q",
+      "passed": 222,
+      "failed": 0,
+      "skipped": 1,
+      "runtime_s": 14.96,
+      "note": "1 skipped test is a pre-existing SV fixture; unrelated to this task"
+    },
+    "preexisting_collection_errors": [
+      "tests/unit/test_cdc.py (module not found: cdc_agent)",
+      "tests/unit/test_simulation.py (module not found: simulation_agent)",
+      "tests/unit/test_testbench.py (module not found: testbench_agent)"
+    ],
+    "preexisting_collection_errors_verified_unchanged_on_main": true
+  },
+  "changed_files": [
+    "shared/types.py",
+    "tests/unit/test_pipeline_contracts.py",
+    "docs/PIPELINE_CONTRACTS.md",
+    "runs/pipeline_contract_lock/RESULTS.md",
+    "runs/pipeline_contract_lock/results/results.json",
+    "runs/pipeline_contract_lock/artifacts/claim_boundaries.md",
+    "runs/pipeline_contract_lock/artifacts/current_contract_inventory.md",
+    "runs/pipeline_contract_lock/artifacts/contract_schema_summary.md",
+    "runs/pipeline_contract_lock/artifacts/migration_plan.md",
+    "runs/pipeline_contract_lock/artifacts/changed_files.txt",
+    "runs/pipeline_contract_lock/artifacts/allowed_files.txt",
+    "runs/pipeline_contract_lock/logs/pytest_contracts.log",
+    "runs/pipeline_contract_lock/logs/validation.log",
+    "runs/pipeline_contract_lock/prompts/next_prompt.md"
+  ],
+  "old_pipeline_behaviour_changed": false,
+  "metrics": {
+    "false_equivalent_rate": "n/a",
+    "false_not_equivalent_rate": "n/a",
+    "undetermined_rate": "n/a",
+    "timeout_rate": "n/a",
+    "cex_extraction_success_rate": "n/a",
+    "mean_runtime_s": "n/a",
+    "p95_runtime_s": "n/a",
+    "reproducibility": "byte_identical",
+    "metrics_justification": "Types-only task. No FEC verdict is produced; per TESTING_RULES.md §6, the eight FEC metrics are n/a for non-verdict tasks. The new contract layer is verified by 36 unit tests and a JSON round-trip property."
+  },
+  "verdict": "PASS",
+  "readiness_verdict": "product-ready (for a types-only contract-lock task)",
+  "readiness_justification": "Per TESTING_RULES.md §6 a non-verdict task is product-ready iff it (1) meets its planning/types goal, (2) is fully evidence-cited, and (3) changes no existing behaviour. This task meets all three: 36 contract tests pass, the FEC + healer-window suites still pass, and zero edits land outside shared/types.py + tests/unit/test_pipeline_contracts.py + docs/PIPELINE_CONTRACTS.md + runs/pipeline_contract_lock/.",
+  "what_this_unlocks": [
+    "s1_fec_gate_against_original — Stage 1 can now report a typed FECGateResult",
+    "s2_coverage_truth — Stage 2 can attach EvidenceKind.COVERAGE artifacts",
+    "s3_module_splice_fix — per-module FEC verdicts in StageResult.metrics",
+    "s4_truth_policy — required DRC/LVS artifacts are representable",
+    "orchestrator_budget_resume — Budget + ResumeState exist as types",
+    "canonical_pipeline_bundle — PipelineRunResult is a JSON-stable manifest",
+    "kg_rag_memory_tier_0 — per-run JSON memory has a defined shape"
+  ],
+  "claim_boundaries_path": "artifacts/claim_boundaries.md",
+  "next_prompt_path": "prompts/next_prompt.md",
+  "next_task": "s1_fec_gate_against_original"
+}

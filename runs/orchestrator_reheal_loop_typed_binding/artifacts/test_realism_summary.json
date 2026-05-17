@@ -1,0 +1,33 @@
+{
+  "task_name": "orchestrator_reheal_loop_typed_binding",
+  "task_kind": "implementation",
+  "surface": "fec",
+  "test_counts_by_category": {
+    "toy_unit": 8,
+    "synthetic": 0,
+    "real_inspired": 5,
+    "real_subset": 1,
+    "real": 0,
+    "negative": 4,
+    "mutation": 5,
+    "regression": 1,
+    "artifact_inspection": 3,
+    "reproducibility": 2
+  },
+  "real_or_real_subset_count": 1,
+  "mutation_count": 5,
+  "negative_count": 4,
+  "regression_count": 1,
+  "artifact_inspection_count": 3,
+  "reproducibility_runs": 2,
+  "synthetic_count": 0,
+  "toy_unit_count": 8,
+  "behavior_changing_surface": true,
+  "proof_or_fec_surface": true,
+  "real_fixtures_impossible": false,
+  "real_fixtures_impossible_reason": "",
+  "product_ready_claimed": true,
+  "realism_gate_passed": true,
+  "reasons_if_failed": [],
+  "notes": "Surface: orchestrator-side typed FEC-gate binding for the outer healing loop. The behaviour under test is a binding/wiring contract (which function is called when, with what arguments, and how the verdict propagates) on an FEC/proof surface. Categories: (a) toy_unit covers the orchestrator's branching logic with stubbed Stage 1/2/3 + monkey-patched _quick_verify (8 cases under tests/unit/test_orchestrator_reheal_loop_binding.py — count_eq_stages_typed_len, max_outer_loops=1 fires gate once, legacy success not consulted, silent reheal failure ERROR, reheal compares-against-user-RTL, initial PASS no-reheal, initial NEQ short-circuit, artifact survival across retries). (b) real_inspired uses hand-authored FSM and combinational fixtures (tiny_counter, andgate, mux2) shaped to mirror real designs (5 cohort cases drive these through the REAL Yosys engine via runs/orchestrator_reheal_loop_typed_binding/scripts/run_cohort.py). (c) real_subset is the tiny_counter end-to-end integration test in tests/integration/test_orchestrator_reheal_loop_binding.py running the orchestrator with the REAL apply_fec_gate_against_original and REAL Yosys; this is the same fixture used by the prior task's real-Yosys integration suite (runs/orchestrator_s1_typed_binding/) and by tests/integration/test_s1_fec_gate.py — the tiny_counter design is a single-module subset of the larger picorv32 / ibex coverage that downstream tasks will add. (d) negative cases: NOT_EQUIVALENT-on-reheal (test_reheal_neq_halts_outer_loop), UNDETERMINED-on-reheal (test_reheal_undetermined_fails_closed), timeout-on-reheal (test_reheal_timeout_propagates), silent re-heal failure where Stage 1 raises (test_silent_reheal_failure_is_treated_as_error + cohort case 09). (e) mutation cases: cohort cases 02 (`q+1`→`q-1`), 04 (same on re-heal), 06 (`a&b`→`a|b` on re-heal), 08 (initial NEQ on andgate), plus the integration test test_real_yosys_catches_reheal_mutation_and_halts. All five drive a behaviour-changing edit through the real Yosys engine; ZERO surfaced EQUIVALENT (false_equivalent_rate=0.0). (f) regression case test_regression_unsafe_bypass_path_is_closed pins the previously-open soundness gap documented in runs/orchestrator_s1_typed_binding/artifacts/claim_boundaries.md: a re-heal that returns NEQ MUST NOT advance to Stage 2. (g) artifact_inspection: test_artifact_log_propagation_survives_retries opens the evidence list of each typed StageResult and asserts FEC artifact paths; cohort.json is opened and validated by the runner; integration test asserts EvidenceKind.FEC artifact exists on the typed StageResult. (h) reproducibility_runs=2 — the cohort runner's --repro flag runs the cohort twice and verifies the (name, verdict-sequence, stage2-invocation-count) signature is byte-identical (observed: byte_identical). retry_safety_rate=1.0 (2/2 NEQ-on-reheal cases blocked Stage 2 re-entry). Product-ready is claimed only for the SCOPED surface declared in the prompt ('orchestrator-side re-heal loop binding'). Whole-pipeline product-readiness is NOT claimed (Stage 2/3/4/Timing not yet on typed contract; documented in artifacts/claim_boundaries.md and inherited from the prior task)."
+}

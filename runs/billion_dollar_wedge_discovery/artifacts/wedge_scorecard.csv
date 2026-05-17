@@ -1,0 +1,24 @@
+wedge_id,wedge_name,urgency_of_pain,frequency_of_pain,reachable_first_users,buyer_clarity,willingness_to_pay,competition_density,differentiation,code_repo_fit,founder_fit,speed_to_mvp,speed_to_first_user,expansion_potential,enterprise_budget_potential,defensibility,data_network_effect,old_kg_rag_agent_reuse,risk_of_being_a_feature,risk_of_being_copied,reachable_without_enterprise_sales,platform_potential,billion_dollar_plausibility,total_avg
+A,Proof-backed RTL PR review (current wedge),8,7,9,8,5,4,9,10,9,9,9,8,8,8,7,3,5,5,9,8,8,7.45
+B,Independent verification firewall (tool-output verdict),8,8,6,7,7,5,8,10,9,7,6,9,9,8,9,3,7,5,7,9,9,7.43
+C,Open-source RTL CI platform (Vercel for chips),6,7,8,5,3,6,5,8,8,8,8,6,5,4,4,3,8,6,8,5,4,5.86
+D,SystemVerilog semantic-risk lowering layer,5,5,4,4,3,5,6,9,7,7,5,5,3,5,4,2,5,6,3,4,3,4.71
+E,Counterexample explanation + debug intelligence,5,6,7,5,4,5,5,9,7,9,8,6,4,4,4,3,8,7,7,5,3,5.71
+F,Workflow memory / proof KG (Phase 8),5,6,4,5,6,3,7,7,7,3,3,8,8,8,7,7,4,5,6,8,7,5.83
+G,Verified AI repair loop for RTL (Phase 6),7,7,7,6,5,5,8,9,8,5,5,8,7,8,7,6,5,5,8,7,8,6.71
+H,AI-RTL trust leaderboard / benchmark platform,6,7,7,7,5,2,9,9,8,7,7,9,8,9,8,4,5,3,9,9,9,7.05
+I,Post-silicon debug intelligence,7,7,4,5,7,4,6,2,3,3,3,6,8,5,4,3,2,4,5,6,4,4.71
+J,FPGA / embedded hardware CI (small teams),5,5,7,4,3,5,5,7,7,8,7,5,4,3,4,3,7,5,8,5,4,5.29
+K,Verification oracle MCP for AI agents,8,9,8,7,6,2,9,10,9,9,8,9,8,8,9,5,7,4,9,10,9,7.81
+L,Enterprise audit / attestation layer,7,6,3,9,9,3,8,7,5,2,2,8,10,8,9,3,2,7,3,8,9,6.05
+M,Hardware security verification for AI-edited RTL,6,5,4,5,7,5,7,5,4,4,4,5,7,6,7,3,5,5,4,5,5,5.10
+N,DFT / test-pattern intelligence,5,5,3,5,7,3,4,2,2,2,2,5,8,3,3,2,2,4,4,4,3,3.62
+O,Analog / mixed-signal verification,5,5,3,5,7,2,4,1,1,2,2,5,8,3,3,1,1,4,4,4,3,3.43
+P,Spec-to-proof traceability,6,5,3,5,7,3,6,4,4,2,2,5,7,4,5,3,3,5,4,5,4,4.38
+Q,AI safety layer for chip flows,6,6,5,4,5,4,5,5,5,4,4,5,5,5,5,3,5,5,5,5,5,4.81
+R,Sim + formal unified evidence lake,5,6,5,4,5,3,5,5,5,3,3,6,5,5,5,5,3,5,5,5,5,4.67
+S,Vercel for chips (broader),6,7,8,4,3,5,4,7,7,7,7,6,5,4,4,3,7,6,8,6,4,5.62
+T,AI-generated hardware certification platform,6,5,4,7,8,3,8,7,7,5,3,7,9,9,9,5,3,5,5,9,8,6.29
+U,Frontend semantic equivalence (sv2v audit),5,5,3,4,3,4,6,9,7,7,5,4,3,3,4,2,5,6,4,3,3,4.48
+V,Regression triage / failure clustering,6,6,4,5,6,5,5,4,4,5,4,5,5,5,4,4,4,6,5,5,4,4.81
+W,Enterprise trust ledger (same as L),7,6,3,9,9,3,8,7,5,2,2,8,10,8,9,3,2,7,3,8,9,6.05

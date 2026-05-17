@@ -3,6 +3,7 @@ Stage 2 Orchestrator — TapeOut AI. Perfected.
 Pipeline: Foundation → CDC → Testbench → Simulation → Coverage → Iteration
 """
 
+import datetime as _dt
 from typing import Optional, List
 from pathlib import Path
 from dataclasses import dataclass, field
@@ -10,6 +11,21 @@ import time, sys, os, tempfile, re, logging
 
 from shared.validation import compile_check
 from shared.temp_manager import TempFileManager
+# Typed contract surface (stage2_typed_contract_migration).
+# Stage 2 now publishes an additive `StageResult` alongside its legacy
+# `Stage2Result` so the orchestrator and downstream callers can roll
+# `pipeline_run_result.product_ready` up over Stage 1 AND Stage 2.
+# IMPORTANT: this surface is additive — legacy callers that read
+# `Stage2Result.success` / `.coverage` are unchanged.
+from shared.types import (
+    ClaimStrength,
+    EvidenceArtifact,
+    EvidenceKind,
+    StageName,
+    StageResult,
+    StageStatus,
+    Verdict,
+)
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(_PROJECT_ROOT) not in sys.path:
@@ -49,6 +65,15 @@ class Stage2Result:
     iterations: int = 0
     iteration_log: List[IterationLog] = field(default_factory=list)
     errors: list = field(default_factory=list)
+    # ── Typed contract surface (stage2_typed_contract_migration) ─────────
+    # Additive: legacy callers that read `success` / `coverage` are
+    # unaffected. `stage_result` is populated by `Stage2Orchestrator.run()`
+    # via `_build_stage_result()` and reflects sound verification
+    # evidence (compile-clean is NOT enough — see Rule R8 in
+    # docs/TEST_REALISM_STANDARD.md). The orchestrator binding consumes
+    # this field to aggregate `pipeline_run_result.product_ready` over
+    # Stage 1 AND Stage 2.
+    stage_result: Optional[StageResult] = None
 
     @property
     def summary(self):
@@ -98,6 +123,15 @@ class Stage2Orchestrator:
     # success criterion and don't iterate further.
     DEFAULT_MAX_ITERATIONS = 5
 
+    # Minimum coverage that the typed contract treats as "evidence of
+    # real verification effort". Anything strictly below this floor
+    # surfaces UNDETERMINED rather than PASS — compile-clean + sim-ran
+    # is NOT proof of verification (Rule R8 in
+    # docs/TEST_REALISM_STANDARD.md, and the regression this task
+    # explicitly closes: Stage 2 used to report `success=True` even
+    # when `coverage_data.overall == 0.0`).
+    TYPED_PASS_COVERAGE_FLOOR = 0.01
+
     def run(self, design_path: Path, verilog_code: Optional[str] = None,
             testbench_path: Optional[Path] = None, unified_db=None,
             target_coverage: float = 0.85, max_iterations: int = None,
@@ -119,7 +153,14 @@ class Stage2Orchestrator:
         if design_path.is_dir():
             all_vfiles = sorted(design_path.glob("*.v"))
             if not all_vfiles:
-                return Stage2Result(success=False, errors=["No .v files in directory"])
+                # Early-return path still publishes the typed surface so
+                # the orchestrator aggregate always sees a Stage 2 entry.
+                _empty_r = Stage2Result(success=False, errors=["No .v files in directory"])
+                _now = time.time()
+                _empty_r.stage_result = self._build_stage_result(
+                    _empty_r, started_at=t0, finished_at=_now,
+                )
+                return _empty_r
             foundation_path = design_path
             top_file = next((f for f in all_vfiles if f.stem == "top"), None)
             others = [f for f in all_vfiles if f != top_file] if top_file else all_vfiles[:-1]
@@ -297,6 +338,18 @@ class Stage2Orchestrator:
         result.total_time_seconds = time.time() - t0
         result.success = len(result.errors) == 0
 
+        # ── Typed StageResult publication ──────────────────────────────
+        # Every Stage 2 invocation publishes a typed `StageResult` —
+        # success or failure, complete or partial. The orchestrator
+        # binding aggregates these into `pipeline_run_result.stages`.
+        # `compile-clean + 0% coverage` MUST surface UNDETERMINED (Rule
+        # R8) — never PASS.
+        result.stage_result = self._build_stage_result(
+            result,
+            started_at=t0,
+            finished_at=time.time(),
+        )
+
         if self.verbose:
             print(f"\n   ── Stage 2 Complete ({result.total_time_seconds:.1f}s, "
                   f"{result.iterations} iter) ──")
@@ -307,6 +360,202 @@ class Stage2Orchestrator:
 
         self.cleanup()
         return result
+
+    # ───────────────────────────────────────────────────────────────────
+    # Typed StageResult builder (stage2_typed_contract_migration)
+    # ───────────────────────────────────────────────────────────────────
+
+    def _build_stage_result(
+        self,
+        result: "Stage2Result",
+        *,
+        started_at: float,
+        finished_at: float,
+    ) -> StageResult:
+        """Map Stage 2's legacy outputs to a typed `StageResult`.
+
+        Status rules (sound-by-construction, never PASS without evidence):
+
+          1. Any entry in `result.errors` (CDC / testbench / sim /
+             coverage exception, or testbench compile failure) ⇒
+             `StageStatus.ERROR`. Orchestrator MUST NOT advance to
+             Stage 3 on ERROR.
+          2. No coverage object at all (we never reached the coverage
+             step) ⇒ `StageStatus.UNDETERMINED`. Compile/sim could
+             have run but we have no verification evidence to back a
+             PASS claim.
+          3. `coverage_data.overall < TYPED_PASS_COVERAGE_FLOOR` (i.e.
+             ~0% coverage) ⇒ `StageStatus.UNDETERMINED`. This is the
+             core anti-false-PASS guard: the regression test pins
+             "compile_ok=True + 0% coverage MUST NOT surface PASS".
+          4. `coverage_data.overall >= floor` AND no errors ⇒
+             `StageStatus.PASS`. The claim is bounded: "Stage 2 ran
+             cleanly, simulation produced toggle/coverage evidence,
+             and the testbench under iteration converged" — NOT a
+             functional-correctness proof.
+
+        Verdict semantics:
+          - `Verdict.UNDETERMINED` is the default — Stage 2 is a sim /
+            coverage stage, not a formal proof. Even a PASS here is
+            UNDETERMINED at the proof-verdict level.
+          - `Verdict.ERROR` is the only verdict where the typed status
+            is ERROR.
+
+        Evidence: the typed result carries pointers to the testbench
+        code (if any), the VCD file (if any), the coverage summary,
+        and any CDC findings. Required-marked evidence backs PASS.
+        """
+        evidence: List[EvidenceArtifact] = []
+        metrics_dict = {}
+
+        # Testbench evidence
+        tb_code_len = len(result.testbench_code) if result.testbench_code else 0
+        metrics_dict["testbench_code_chars"] = tb_code_len
+        if result.testbench_code:
+            evidence.append(EvidenceArtifact(
+                kind=EvidenceKind.ARTIFACT,
+                path="stage2/testbench.v",
+                description=(
+                    f"AI-generated testbench ({tb_code_len} chars) "
+                    f"used to drive simulation"
+                ),
+                exists=True,
+                metadata={"chars": tb_code_len},
+            ))
+
+        # Simulation evidence
+        sim = result.simulation
+        if sim is not None:
+            metrics_dict["sim_compile_ok"] = bool(getattr(sim, "compile_ok", False))
+            metrics_dict["sim_runtime_seconds"] = float(
+                getattr(sim, "runtime_seconds", 0.0))
+            metrics_dict["sim_tests_passed"] = int(getattr(sim, "tests_passed", 0))
+            metrics_dict["sim_tests_failed"] = int(getattr(sim, "tests_failed", 0))
+            vcd_path = getattr(sim, "vcd_file", None)
+            if vcd_path is not None:
+                evidence.append(EvidenceArtifact(
+                    kind=EvidenceKind.SIMULATION,
+                    path=str(vcd_path),
+                    description="iverilog VCD waveform — signal toggle evidence",
+                    exists=Path(str(vcd_path)).exists()
+                    if vcd_path else False,
+                ))
+
+        # Coverage evidence + the key signal that gates PASS
+        cov = result.coverage
+        cd = getattr(cov, "coverage_data", None) if cov is not None else None
+        overall = float(getattr(cd, "overall", 0.0)) if cd is not None else 0.0
+        metrics_dict["coverage_overall"] = overall
+        metrics_dict["coverage_present"] = cd is not None
+        if cd is not None:
+            metrics_dict["signal_toggle"] = float(getattr(cd, "signal_toggle", 0.0))
+            metrics_dict["line_coverage"] = float(getattr(cd, "line_coverage", 0.0))
+            fsm_cov = getattr(cd, "fsm_state_coverage", None)
+            metrics_dict["fsm_state_coverage"] = (
+                float(fsm_cov) if fsm_cov is not None else None)
+            evidence.append(EvidenceArtifact(
+                kind=EvidenceKind.COVERAGE,
+                path="stage2/coverage_summary.json",
+                description=(
+                    f"Stage 2 coverage summary: overall={overall:.3f}, "
+                    f"signals={getattr(cd, 'signals_toggled', 0)}/"
+                    f"{getattr(cd, 'signals_total', 0)}"
+                ),
+                metadata={
+                    "overall": overall,
+                    "signals_total": int(getattr(cd, "signals_total", 0)),
+                    "signals_toggled": int(getattr(cd, "signals_toggled", 0)),
+                },
+            ))
+
+        # CDC evidence (advisory — doesn't gate PASS in this contract)
+        if result.cdc is not None:
+            n_cross = len(getattr(result.cdc, "crossings", []) or [])
+            n_fixed = int(getattr(result.cdc, "fixes_generated", 0) or 0)
+            metrics_dict["cdc_crossings"] = n_cross
+            metrics_dict["cdc_fixes_generated"] = n_fixed
+
+        metrics_dict["errors"] = list(result.errors)
+        metrics_dict["iterations"] = int(result.iterations)
+        metrics_dict["coverage_floor"] = self.TYPED_PASS_COVERAGE_FLOOR
+
+        # ── Status / verdict / claim strength ───────────────────────────
+        if result.errors:
+            status = StageStatus.ERROR
+            verdict = Verdict.ERROR
+            claim_strength = ClaimStrength.ERROR
+            message = "; ".join(result.errors)[:240]
+            next_action = "investigate Stage 2 errors before re-running"
+        elif cd is None:
+            # No coverage object → no verification evidence at all.
+            status = StageStatus.UNDETERMINED
+            verdict = Verdict.UNDETERMINED
+            claim_strength = ClaimStrength.INCONCLUSIVE
+            message = (
+                "Stage 2 produced no coverage data — UNDETERMINED. "
+                "compile-clean is NOT sufficient evidence of verification."
+            )
+            next_action = (
+                "regenerate testbench, ensure simulation produces VCD, "
+                "and re-run coverage analysis"
+            )
+        elif overall < self.TYPED_PASS_COVERAGE_FLOOR:
+            # The core anti-false-PASS guard. compile-clean + 0% coverage
+            # used to surface `success=True` on the legacy field; the
+            # typed surface refuses that claim.
+            status = StageStatus.UNDETERMINED
+            verdict = Verdict.UNDETERMINED
+            claim_strength = ClaimStrength.INCONCLUSIVE
+            message = (
+                f"Coverage {overall:.3f} below floor "
+                f"{self.TYPED_PASS_COVERAGE_FLOOR:.2f} — UNDETERMINED. "
+                "Sim ran but did not exercise the design."
+            )
+            next_action = (
+                "improve testbench stimulus or extend simulation runtime "
+                "before claiming verification PASS"
+            )
+            # Mark coverage evidence as required-and-not-met so the
+            # orchestrator / dashboard can surface the gap.
+            for ev in evidence:
+                if ev.kind == EvidenceKind.COVERAGE:
+                    ev.required = True
+                    ev.exists = False
+        else:
+            status = StageStatus.PASS
+            # Stage 2 is sim/coverage, not formal — the proof-level
+            # verdict stays UNDETERMINED even on PASS. The FEC engine
+            # in Stage 1 is the only stage that can claim EQUIVALENT.
+            verdict = Verdict.UNDETERMINED
+            claim_strength = ClaimStrength.INCONCLUSIVE
+            message = (
+                f"Stage 2 PASS: coverage {overall:.3f} ≥ floor "
+                f"{self.TYPED_PASS_COVERAGE_FLOOR:.2f}, "
+                f"{int(result.iterations)} iter, "
+                f"no errors. Verification PASS — not a formal proof."
+            )
+            next_action = "advance to Stage 3"
+            # Mark coverage evidence as required-and-met (it backs the PASS).
+            for ev in evidence:
+                if ev.kind == EvidenceKind.COVERAGE:
+                    ev.required = True
+                    ev.exists = True
+
+        return StageResult(
+            stage=StageName.STAGE_2,
+            status=status,
+            verdict=verdict,
+            claim_strength=claim_strength,
+            message=message,
+            started_at=_dt.datetime.fromtimestamp(started_at, tz=_dt.timezone.utc).isoformat(),
+            finished_at=_dt.datetime.fromtimestamp(finished_at, tz=_dt.timezone.utc).isoformat(),
+            runtime_seconds=round(finished_at - started_at, 4),
+            timed_out=False,
+            evidence=evidence,
+            counterexample=None,
+            metrics=metrics_dict,
+            next_recommended_action=next_action,
+        )
 
     def _format_uncovered_transitions(self, coverage_result) -> str:
         """

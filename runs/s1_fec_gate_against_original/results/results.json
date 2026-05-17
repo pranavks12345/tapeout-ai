@@ -1,0 +1,73 @@
+{
+  "task_name": "s1_fec_gate_against_original",
+  "created_at": "2026-05-14T19:10:06.669760+00:00",
+  "completed_at": "2026-05-14",
+  "git_sha": "f7f1b73b517db96b7f74c51c8bf1bf21d4c59a2e",
+  "branch": "b9-followup-2-strict-timeout",
+  "engine_version": "stage1_fec_gate.v1 (apply_fec_gate_against_original)",
+  "config": {
+    "fec_engine": "shared.formal_equivalence.formal_equivalence_check",
+    "timeout_policy": "STRICT",
+    "default_fec_timeout_seconds": 120.0,
+    "default_bmc_depth": 50,
+    "cohort_path": "runs/s1_fec_gate_against_original/results/cohort.json",
+    "cohort_source": "golden_tests/test_*/fixed.v + inline FSM fixture",
+    "cohort_n_cases": 25
+  },
+  "metrics": {
+    "false_equivalent_rate": 0.0,
+    "false_not_equivalent_rate": 0.0,
+    "undetermined_rate": 0.0,
+    "cex_extraction_success_rate": 1.0,
+    "timeout_rate": 0.0,
+    "mean_runtime_s": 0.0667,
+    "p95_runtime_s": 0.1821,
+    "reproducibility": "byte_identical",
+    "repair_success_rate": null
+  },
+  "cohort_summary": {
+    "n_cases": 25,
+    "labels": {"EQUIVALENT": 19, "NOT_EQUIVALENT": 6},
+    "verdicts": {"EQUIVALENT": 18, "NOT_EQUIVALENT": 6, "UNDETERMINED": 0, "ERROR": 1},
+    "n_false_equivalent": 0,
+    "n_false_not_equivalent": 0,
+    "error_case": "test_07_port_mismatch__self",
+    "error_reason": "two-module file (top instantiates fifo); naive module-name extractor selected the first module — measurement limitation, not a soundness bug. Excluded from soundness counts."
+  },
+  "tests": {
+    "unit": {
+      "command": "python -m pytest tests/unit/test_formal_equivalence.py tests/unit/test_healer_window.py tests/unit/test_pipeline_contracts.py -q",
+      "passed": 228,
+      "skipped": 1,
+      "failed": 0,
+      "delta_vs_pipeline_contract_lock": "+6 new S1 tests; baseline was 222 passed / 1 skipped",
+      "log": "logs/pytest_unit.log"
+    },
+    "integration": {
+      "command": "python -m pytest tests/integration/test_s1_fec_gate.py -v",
+      "passed": 3,
+      "skipped": 0,
+      "failed": 0,
+      "log": "logs/pytest_integration.log"
+    },
+    "five_required_tests": {
+      "1_unchanged_rtl_is_undetermined": "test_s1_fec_gate_unchanged_rtl_is_undetermined_not_pass — PASS",
+      "2_semantic_mutation_not_equivalent_rollback": "test_s1_fec_gate_semantic_mutation_is_not_equivalent_and_rolls_back — PASS",
+      "3_equivalent_carries_fec_evidence": "test_s1_fec_gate_equivalent_carries_fec_evidence — PASS",
+      "4_integration_smoke_validate_stage_result_zero_issues": "test_s1_fec_gate_end_to_end_equivalent_smoke — PASS (zero issues from validate_stage_result)",
+      "5_timeout_is_undetermined_never_pass": "test_s1_fec_gate_timeout_is_undetermined_never_pass — PASS"
+    }
+  },
+  "claim_boundaries_path": "artifacts/claim_boundaries.md",
+  "next_prompt_path": "prompts/next_prompt.md",
+  "readiness_verdict": "product-ready",
+  "readiness_verdict_rationale": [
+    "false_equivalent_rate = 0.0 on a 25-case labeled cohort (the soundness gate from the prompt)",
+    "All 5 required tests pass.",
+    "Full unit suite passes (228 passed / 1 skipped / 0 failed) — +6 over the 222-baseline locked by pipeline_contract_lock.",
+    "Stage 1 returns BOTH the legacy Stage1Result AND the typed StageResult (additive).",
+    "Strict timeout policy: a timed-out FEC NEVER surfaces EQUIVALENT or PASS.",
+    "Rollback verified: NOT_EQUIVALENT heals are reverted to original_code before downstream stages see them.",
+    "Reproducibility: byte-identical verdicts across two cohort runs."
+  ]
+}

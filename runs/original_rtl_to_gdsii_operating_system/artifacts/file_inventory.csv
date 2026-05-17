@@ -1,0 +1,207 @@
+path,subsystem,description,main_symbols,deps,maturity,role_in_original_pipeline,useful_for_future,decision,reason
+cli.py,intake,Top-level CLI entry; argparse + PipelineOrchestrator wiring,main; run_pipeline; print_result_summary,orchestrator.pipeline_orchestrator; argparse; pathlib,WORKING,User-facing entry point — file or project dir + flags,yes,KEEP_NOW,Used today; needs flag cleanup (output bundle path) but core flow correct
+main.py,intake,Legacy small entry,main,core.ProjectManager (NONEXISTENT PerfectOrchestrator),STALE,Pre-pipeline scratch — imports PerfectOrchestrator that does not exist,no,DELETE_LATER,Dead import; superseded by cli.py
+verify_pipeline.py,intake,Legacy verification harness,—,—,STALE,Pre-orchestrator pipeline runner,no,DELETE_LATER,Superseded by orchestrator.pipeline_orchestrator
+dashboard.py,output,Single-process HTTP demo dashboard,UploadHandler; state dict,http.server; threading; anthropic,PARTIAL,Demo UX for human-in-the-loop checkpoints,yes (needs rewrite),REWRITE,Single-threaded; module-level mutable state; not multi-user
+dashboard_preview.html,output,Static HTML+JS dashboard UI,—,—,WORKING,Demo UX,yes (needs rewrite),REWRITE,Embedded UI works but coupled to dashboard.py
+report_generator.py,output,HTML report writer,generate_report,jinja-free string templating,PARTIAL,Per-run HTML summary,partial,REWRITE,To be replaced by canonical artifact bundle
+run_tests.py,test,Legacy test runner,—,—,STALE,Pre-pytest,no,DELETE_LATER,Superseded by pytest
+load_pd_knowledge_graph.py,kg,Orphan PD KG loader,—,—,STALE,Pre-pipeline KG seed,no,DELETE_LATER,Orphan
+pd_kg_data.py,kg,Orphan PD KG static data (43 KB),—,—,STALE,Pre-pipeline KG seed,no,DELETE_LATER,Orphan
+test_neo4j.py,kg,Neo4j smoke test,—,neo4j,STALE,Pre-pipeline connectivity test,no,DELETE_LATER,Orphan
+parser.out,infra,Pyverilog PLY artifact (2.2 MB),—,—,STALE,Build artifact leak,no,DELETE_LATER,Should be gitignored
+parsetab.py,infra,PLY parser table (217 KB),—,—,STALE,Build artifact leak,no,DELETE_LATER,Should be gitignored
+temp.vvp,infra,iverilog scratch binary,—,—,STALE,Build artifact leak,no,DELETE_LATER,Should be gitignored
+_762_:,infra,Zero-byte sentinel,—,—,STALE,Unknown shell artifact,no,DELETE_LATER,—
+_771_:,infra,Zero-byte sentinel,—,—,STALE,Unknown shell artifact,no,DELETE_LATER,—
+_812_:,infra,Zero-byte sentinel,—,—,STALE,Unknown shell artifact,no,DELETE_LATER,—
+_816_:,infra,Zero-byte sentinel,—,—,STALE,Unknown shell artifact,no,DELETE_LATER,—
+foundation/foundation_orchestrator.py,foundation,Stage 0 entry point — build_foundation(path) → UnifiedDatabase,build_foundation; FoundationOrchestrator,foundation.design_database; sv_converter; dialect_detector; sdc_parser; vcd_parser; fsm_extractor; design_enricher; design_metrics,WORKING,Stage 0 entry,yes,KEEP_NOW,Load-bearing; hardening tasks queued
+foundation/design_database.py,foundation,AST + dataflow + control-flow extraction,UnifiedDatabase; Module; Signal; Port; ClockDomain,pyverilog; regex,WORKING,Stage 0 core,yes,KEEP_NOW,Has known fallback-parser fixes; needs contract tests
+foundation/design_enricher.py,foundation,Multi-modal fusion (signals × clocks × FSMs × VCD),DesignEnricher,foundation.design_database; vcd_parser,WORKING,Stage 0 enrichment,yes,KEEP_NOW,Some metrics inconsistent across enricher/metrics — fix queued
+foundation/design_metrics.py,foundation,Derived metrics (gate estimates; FSM counts),DesignMetrics,foundation.design_database,WORKING,Stage 0 metrics,yes,KEEP_NOW,Cross-check with enricher
+foundation/fsm_extractor.py,foundation,1-process / 2-process / anonymous-state FSMs,FSMExtractor,pyverilog; regex,PARTIAL,Stage 0 FSM detection,yes,KEEP_NOW,Anonymous-state naming inconsistent
+foundation/dialect_detector.py,foundation,Classifies Verilog-2001 vs SystemVerilog,DialectDetector,regex,WORKING,Stage 0 routing,yes,KEEP_NOW,Inside FEC blast radius too (used by formal_equivalence)
+foundation/sv_converter.py,foundation,Wraps sv2v for SV → V2001,SVConverter,subprocess; sv2v,WORKING,Stage 0 SV handling,yes,KEEP_NOW,Fragile pre-elab; hardening queued
+foundation/sdc_parser.py,foundation,SDC parsing — clocks; I/O delay; constraints,SDCParser,regex,WORKING,Stage 0 constraint ingest,yes,KEEP_NOW,Real coverage on common SDC directives
+foundation/vcd_parser.py,foundation,VCD switching activity / toggle rates,VCDParser,—,WORKING,Stage 0 activity ingest,yes,KEEP_NOW,Works on standard VCD
+foundation/project_bundle.py,foundation,Multi-file project packaging,ProjectBundle,—,PARTIAL,Stage 0 packaging,yes,KEEP_NOW,Used for multi-file projects
+foundation/constraint_validator.py,foundation,User-supplied constraint sanity check,ConstraintValidator,—,PARTIAL,Stage 0 validation,yes,KEEP_NOW,—
+foundation/query_interface.py,foundation,Single API used by all downstream stages,UnifiedQuery,foundation.design_database,WORKING,Stage 0 query API,yes,KEEP_NOW,—
+foundation/tool_integration.py,foundation,iverilog / Verilator / Yosys wrappers,run_iverilog; run_verilator; run_yosys,subprocess,WORKING,Stage 0 tool plumbing,yes,KEEP_NOW,Shared by S1/S2/S3 indirectly
+agents/stage1_healing/stage1_orchestrator.py,stage1,Healing loop driver + user-gate UX,Stage1Orchestrator; Stage1Result,agents.stage1_healing.ultimate_*; shared.validation,WORKING,Stage 1 driver,yes,KEEP_NOW,FEC gating against original is queued
+agents/stage1_healing/ultimate_designer_agent.py,stage1,Infers original design intent,UltimateDesignerAgent,shared.config; anthropic,WORKING,Stage 1 intent inference,yes,KEEP_NOW,—
+agents/stage1_healing/ultimate_verifier_agent.py,stage1,Runs iverilog / Verilator / Yosys lint,UltimateVerifierAgent,subprocess; foundation.tool_integration,WORKING,Stage 1 verify,yes,KEEP_NOW,Verilator-lint-as-error miscount fix queued
+agents/stage1_healing/ultimate_reasoner_agent.py,stage1,Maps errors → signals → root cause,UltimateReasonerAgent,shared.config,WORKING,Stage 1 root-cause,yes,KEEP_NOW,—
+agents/stage1_healing/ultimate_healer_agent.py,stage1,5-strategy fix generation,UltimateHealerAgent; PREVIOUS_ATTEMPTS_WINDOW,shared.config; kg.auto_updater; utils.neo4j_client,WORKING,Stage 1 transform,yes,KEEP_NOW,Healing strategies real; CEX feedback not wired
+agents/stage1_healing/designer_agent.py,stage1,Legacy duplicate of ultimate_designer,—,—,STALE,Pre-collapse duplicate,no,DELETE_LATER,Not imported
+agents/stage1_healing/verifier_agent.py,stage1,Legacy duplicate of ultimate_verifier,—,—,STALE,Pre-collapse duplicate,no,DELETE_LATER,Not imported
+agents/stage1_healing/reasoner_agent.py,stage1,Legacy duplicate of ultimate_reasoner,—,—,STALE,Pre-collapse duplicate,no,DELETE_LATER,Not imported
+agents/stage1_healing/healer_agent.py,stage1,Legacy duplicate of ultimate_healer,—,—,STALE,Pre-collapse duplicate,no,DELETE_LATER,Not imported
+agents/stage2_verification/stage2_orchestrator.py,stage2,CDC → testbench → sim → coverage,Stage2Orchestrator; Stage2Result,agents.stage2_verification.*; shared.validation,WORKING,Stage 2 driver,yes,KEEP_NOW,Coverage gap-target needs real numbers
+agents/stage2_verification/cdc_agent.py,stage2,Detects unsynchronized crossings + inserts 2-FF sync,CDCAgent,foundation.query_interface,PARTIAL,Stage 2 CDC,yes,KEEP_NOW,Auto-fix not demonstrated on multi-clock real design
+agents/stage2_verification/testbench_agent.py,stage2,AI-generated testbench from design intent,TestbenchAgent,shared.config; anthropic,WORKING,Stage 2 testbench,yes,KEEP_NOW,—
+agents/stage2_verification/simulation_agent.py,stage2,iverilog runner with assertion checks,SimulationAgent,subprocess,WORKING,Stage 2 sim,yes,KEEP_NOW,—
+agents/stage2_verification/coverage_agent.py,stage2,Verilator coverage analysis + targeted re-gen,CoverageAgent,subprocess; verilator_coverage,PARTIAL,Stage 2 coverage,yes,KEEP_NOW,Reports 0.0 — needs real coverage
+agents/stage2_verification/verilator_coverage.py,stage2,verilator --coverage wrapper,run_verilator_coverage,subprocess,PARTIAL,Stage 2 coverage primitive,yes,KEEP_NOW,Returns no data on benchmark runs
+agents/stage2_verification/utils.py,stage2,Shared utilities,—,—,WORKING,Stage 2 misc,yes,KEEP_NOW,—
+agents/stage3_optimization/stage3_orchestrator.py,stage3,Power → area → FEC gate → final validate,Stage3Orchestrator; Stage3Result,agents.stage3_optimization.*; shared.formal_equivalence,WORKING,Stage 3 driver,yes,KEEP_NOW,Module splice off-by-one in _split_modules queued
+agents/stage3_optimization/power_optimizer.py,stage3,5 power techniques + targeted AI rewrites,PowerOptimizer,shared.config; anthropic; ast_analyzer; utils.neo4j_client,WORKING,Stage 3 power,yes,KEEP_NOW,Per-module mode landed
+agents/stage3_optimization/area_optimizer.py,stage3,6 area techniques + targeted AI rewrites,AreaOptimizer,shared.config; anthropic; ast_analyzer,WORKING,Stage 3 area,yes,KEEP_NOW,Validation renamed from _validate_equivalence to _validate_structural_sanity (FEC is real gate)
+agents/stage3_optimization/ast_analyzer.py,stage3,CSE / shareable resource detection,ASTAnalyzer,pyverilog,WORKING,Stage 3 analysis,yes,KEEP_NOW,—
+agents/stage3_optimization/tech_library.py,stage3,45 nm cell library (FreePDK45-based),TechLibrary,—,WORKING,Stage 3 cell library,yes,KEEP_NOW,—
+agents/stage3_optimization/synthesis.py,stage3,Yosys synthesis wrapper,run_synthesis,subprocess; yosys,WORKING,Stage 3 synth,yes,KEEP_NOW,—
+agents/timing/timing_agent.py,timing,Yosys synth + OpenSTA inside Docker,TimingAgent; TimingResult,subprocess; docker,PARTIAL,Timing checkpoint between S3 and S4,yes,KEEP_NOW,WNS-always-zero on small designs — fix queued
+agents/stage4_physical/stage4_orchestrator.py,stage4,Full P&R flow with healing loop,Stage4Orchestrator; Stage4Result,agents.stage4_physical.*; core.pdk_config,WORKING,Stage 4 driver,yes,KEEP_NOW,Demonstrated on tiny FSMs; ibex/picorv32 end-to-end queued
+agents/stage4_physical/openroad_client.py,stage4,Docker wrapper: yosys; openroad; magic,OpenROADClient,subprocess; docker; core.pdk_config,WORKING,Stage 4 tool driver,yes,KEEP_NOW,Rewired to PDK config — 5 PDKs configured 1 installed
+agents/stage4_physical/physical_reasoner_agent.py,stage4,Analyses synthesis/timing/DRC failures,PhysicalReasonerAgent,shared.config; anthropic,WORKING,Stage 4 root-cause,yes,KEEP_NOW,—
+agents/stage4_physical/physical_healer_agent.py,stage4,Proposes constraint or RTL fixes,PhysicalHealerAgent,shared.config; anthropic,WORKING,Stage 4 transform,yes,KEEP_NOW,—
+agents/stage4_physical/drc_agent.py,stage4,Magic DRC runner,DRCAgent,subprocess; docker,PARTIAL,Stage 4 DRC,yes,KEEP_NOW,Skipped on macOS — Linux-real-DRC task queued
+agents/stage4_physical/lvs_agent.py,stage4,netgen LVS runner,LVSAgent,subprocess; docker,PARTIAL,Stage 4 LVS,yes,KEEP_NOW,Skipped on macOS — Linux-real-LVS task queued
+agents/stage4_physical/pd_knowledge_graph,stage4,Neo4j patterns from OpenROAD logs,—,neo4j,PARTIAL,Stage 4 KG advisor,partial,REFERENCE_ONLY,Same substrate questions as kg/
+agents/support/__init__.py,stage_misc,Empty placeholder,—,—,SCAFFOLD,—,no,DELETE_LATER,Empty
+agents/__init__.py,stage_misc,Agent package init,—,—,WORKING,Package init,yes,KEEP_NOW,—
+orchestrator/pipeline_orchestrator.py,orchestrator,Cross-stage driver: Foundation → S1 → S2 → S3 → Timing → S4,PipelineOrchestrator; PipelineResult; run_pipeline,foundation.*; agents.*; shared.*,WORKING,Top-level driver,yes,KEEP_NOW,Needs retry/rollback/resume spec — see ORCHESTRATOR_DESIGN.md
+orchestrator/interactive_controller.py,orchestrator,Human-in-the-loop checkpoint wizard wired to dashboard,InteractiveController,—,PARTIAL,Stage-boundary UX,yes,KEEP_NOW,Single-process; refactor when dashboard rewritten
+shared/formal_equivalence.py,shared,FEC: Yosys equiv flow + miter+SAT,FECEngine; FECResult; FECVerdict,subprocess; yosys; foundation.sv_converter; foundation.dialect_detector,WORKING,Cross-cutting FEC gate,yes,KEEP_NOW,Strongest single asset — B9 contract holds
+shared/validation.py,shared,Compile-check; SV detection; sanitization,validate; sanitize,subprocess,WORKING,Cross-cutting validation,yes,KEEP_NOW,—
+shared/config.py,shared,Anthropic client singleton; model + token defaults,get_anthropic_client; MODEL; MAX_TOKENS,anthropic; dotenv,WORKING,LLM config,yes,KEEP_NOW,—
+shared/constraints.py,shared,ConstraintManager — central user-input system,ConstraintManager,foundation.sdc_parser; vcd_parser,WORKING,Cross-cutting user-intent,yes,KEEP_NOW,Carry through every stage
+shared/context_injection.py,shared,Injects user constraints into stage calls,safe_call_with_context,—,WORKING,Cross-cutting context,yes,KEEP_NOW,—
+shared/cost_tracker.py,shared,Per-stage token + USD accounting,CostTracker,—,WORKING,Cross-cutting cost,yes,KEEP_NOW,—
+shared/temp_manager.py,shared,Temp-directory lifecycle helper,TempManager,tempfile,WORKING,Cross-cutting temp,yes,KEEP_NOW,—
+core/project_context.py,core,User goals; NLP constraints,ProjectContext,—,WORKING,Cross-stage state seed,yes,KEEP_NOW,—
+core/project_manager.py,core,File/project lifecycle,ProjectManager,—,WORKING,Cross-stage project IO,yes,KEEP_NOW,—
+core/design_state.py,core,Cross-stage state object,DesignState,—,PARTIAL,Cross-stage state intent,yes,REWRITE,Not yet the canonical state — orchestrator passes UnifiedDatabase+PipelineResult instead
+core/metrics.py,core,QoR rollup,Metrics,—,WORKING,Cross-stage QoR,yes,KEEP_NOW,—
+core/pdk_config.py,core,5 PDK configs (sky130hd; gf180mcu; asap7; ihp_sg13g2; freepdk45),PDKConfig; get_pdk_config,—,WORKING,PDK abstraction,yes,KEEP_NOW,1 of 5 installed
+kg/auto_updater.py,kg,Writes pipeline-verified fixes back to KG,KGAutoUpdater; shutdown_auto_updater,neo4j,PARTIAL,KG closed loop,partial,REWRITE,Substrate change: tiered memory (JSON → SQLite → optional Neo4j)
+kg/opensource_miner.py,kg,Mines git history of 19 RTL repos,OpenSourceMiner,git; subprocess; iverilog; verilator,WORKING,KG corpus,yes,KEEP_NOW,Shape salvageable; substrate to be decoupled
+kg/deterministic_seeder.py,kg,40 hand-coded before/after Verilog patterns from IEEE,DeterministicSeeder,neo4j,WORKING,KG seed corpus,yes,KEEP_NOW,Shape salvageable; substrate decoupled
+kg/knowledge_scraper.py,kg,Legacy scraper (StackOverflow / GitHub),Scraper,requests; bs4,PARTIAL,KG external corpus,partial,REFERENCE_ONLY,Unverifiable corpus; substrate decoupled
+kg/neo4j_loader.py,kg,Bulk loader for scraped data,Loader,neo4j,WORKING,KG bulk load,partial,REWRITE,Substrate-coupled
+utils/neo4j_client.py,kg,Query API used by Stage 1 healer,find_similar_errors; get_comprehensive_fix_context,neo4j,PARTIAL,KG client,yes,REWRITE,Hardcoded creds — externalize; abstract to memory client
+src/yosys_parser.py,src,Yosys output parser,—,—,WORKING,Tool report parsing,yes,KEEP_NOW,Only referenced legacy parser
+src/verilog_parser.py,src,Legacy Verilog parser,—,—,STALE,Pre-pyverilog scratch,no,REFERENCE_ONLY,Not imported
+src/lint_parser.py,src,Legacy lint output parser,—,—,STALE,Pre-pyverilog scratch,no,REFERENCE_ONLY,Not imported
+src/error_parser.py,src,Legacy error parser,—,—,STALE,Pre-pyverilog scratch,no,REFERENCE_ONLY,Not imported
+benchmarks/run_benchmark.py,benchmark,Generic runner for any subset of stages,run_benchmark,orchestrator.pipeline_orchestrator,WORKING,Benchmark harness,yes,KEEP_NOW,—
+benchmarks/run_10_fsms_full.py,benchmark,Curated 10-FSM full-pipeline driver,—,—,WORKING,FSM benchmark,yes,KEEP_NOW,—
+benchmarks/fsm_baseline.py,benchmark,Foundation-only on 100 FSMs,—,foundation.foundation_orchestrator,WORKING,FSM parse benchmark,yes,KEEP_NOW,—
+benchmarks/fsm_mutation_seeder.py,benchmark,9 deterministic mutators × 100 FSMs,—,—,PARTIAL,Mutation benchmark,yes,REWRITE,All mutations report not_applicable — bug
+benchmarks/designs/fsms/,benchmark,NYU GUIDE / Karri–Bhandari 100 FSMs,—,—,WORKING,FSM fixture,yes,KEEP_NOW,—
+benchmarks/designs/ibex/,benchmark,lowRISC ibex CPU (submodule),—,—,WORKING,Real CPU SV benchmark,yes,KEEP_NOW,Not yet end-to-end
+benchmarks/designs/picorv32/,benchmark,YosysHQ picorv32 CPU (submodule),—,—,WORKING,Real CPU Verilog benchmark,yes,KEEP_NOW,Foundation/synth pass; opt blocked by splice bug
+golden_tests/test_01..18,test,18 buggy/fixed Verilog pairs with metadata,—,—,WORKING,Stage 1 regression cohort,yes,KEEP_NOW,6/9 pass; 12 timing/structural not yet measured
+tests/unit/test_formal_equivalence.py,test,84 FEC unit tests,—,shared.formal_equivalence,WORKING,FEC regression,yes,KEEP_NOW,B9 contract regression — keep green
+tests/unit/test_cdc.py,test,CDC agent tests,—,agents.stage2_verification.cdc_agent,PARTIAL,Stage 2 unit,yes,KEEP_NOW,Small suite
+tests/unit/test_simulation.py,test,Sim agent tests,—,agents.stage2_verification.simulation_agent,PARTIAL,Stage 2 unit,yes,KEEP_NOW,Small suite
+tests/unit/test_testbench.py,test,Testbench agent tests,—,agents.stage2_verification.testbench_agent,PARTIAL,Stage 2 unit,yes,KEEP_NOW,Small suite
+tests/unit/test_healer_window.py,test,Prompt-window bounded-size test,—,agents.stage1_healing.ultimate_healer_agent,WORKING,Stage 1 unit,yes,KEEP_NOW,—
+tests/integration/,test,Empty,—,—,SCAFFOLD,Integration suite intent,yes,REWRITE,Build per-stage and end-to-end integration tests
+tests/fixtures/golden_tests/,test,Mirrored golden tests,—,—,WORKING,Shared fixtures,yes,KEEP_NOW,—
+tests/fixtures/sv_real_rtl_benchmark/,test,5 SV fixtures (FSM/FIFO/regfile/UART/arbiter),—,—,WORKING,SV fixtures (introduced by B3D),yes,KEEP_NOW,Reuse for SV path tests
+tests/fixtures 2/,test,macOS Finder duplicate,—,—,STALE,—,no,DELETE_LATER,Finder dup
+tests/results/test_results/,test,Saved historical run output,—,—,WORKING,Test evidence,yes,KEEP_NOW,Keep as evidence
+test_suite/,test,Pre-pipeline test scratch,—,—,UNKNOWN,Pre-pipeline,no,REFERENCE_ONLY,Inspect for any salvageable fixtures then deprecate
+test_output/demo_motor_ctrl/,output,Old dashboard demo output,—,—,STALE,—,no,DELETE_LATER,—
+output/,output,Default pipeline output dir with dup files,—,—,WORKING,Pipeline output,partial,REWRITE,Consolidate into canonical per-run bundle
+outputs/,output,Alt output dir — single counter.gds,—,—,STALE,Alt pipeline output,no,DELETE_LATER,Folded into canonical bundle
+backups/stage1_originals/,backup,Stage 1 original-file backups,—,—,STALE,Pre-pipeline backup,no,DELETE_LATER,Move into per-run logs if needed
+Extra/test_all_comprehensive.py,extra,Pre-pipeline god-tier test scratch,—,—,STALE,Pre-pipeline,no,REFERENCE_ONLY,—
+Extra/test_foundation_god_tier.py,extra,Pre-pipeline foundation test,—,—,STALE,Pre-pipeline,no,REFERENCE_ONLY,—
+Extra/test_results.json,extra,Pre-pipeline test results,—,—,STALE,Pre-pipeline,no,REFERENCE_ONLY,—
+docs/PROJECT.md,docs,(see PROJECT.md at root),—,—,WORKING,Repo map,yes,KEEP_NOW,Canonical reference
+PROJECT.md,docs,File-by-file repo map,—,—,WORKING,Repo map,yes,KEEP_NOW,Most-accurate file map
+AUDIT.md,docs,Older repo audit (48 KB),—,—,WORKING,Audit history,partial,REFERENCE_ONLY,Mine for facts
+README.md,docs,Empty (0 bytes),—,—,STALE,Public README placeholder,yes,REWRITE,Write when Phase 3+ public surface ships
+docs/TESTING_RULES.md,docs,Testing discipline doc,—,—,WORKING,Lifecycle binding,yes,KEEP_NOW,Stays binding in the reset
+docs/TASK_LIFECYCLE.md,docs,Task lifecycle binding doc,—,—,WORKING,Lifecycle binding,yes,KEEP_NOW,Stays binding
+docs/CLAIM_BOUNDARY_STANDARD.md,docs,Claim boundary discipline doc,—,—,WORKING,Lifecycle binding,yes,KEEP_NOW,Stays binding
+docs/PROMPT_PATTERNS.md,docs,Prompt patterns doc,—,—,WORKING,Lifecycle binding,yes,KEEP_NOW,Stays binding
+docs/PARALLEL_WORKFLOW.md,docs,Worktree + parallel session rules,—,—,WORKING,Lifecycle binding,yes,KEEP_NOW,Stays binding
+docs/CLAUDE_WORKFLOW_AUTOMATION.md,docs,Claude Code workflow doc,—,—,WORKING,Lifecycle reference,yes,KEEP_NOW,—
+docs/WORKTREE_PLAYBOOK.md,docs,Worktree playbook,—,—,WORKING,Lifecycle reference,yes,KEEP_NOW,—
+docs/HOOKS_PLAN.md,docs,Hooks plan,—,—,PARTIAL,Lifecycle reference,partial,REFERENCE_ONLY,—
+docs/DEFERRED_WORK.md,docs,Explicit non-goals (pivot framing),—,—,WORKING,Superseded,partial,REFERENCE_ONLY,Reset removes Stage4/KG/dashboard from deferred list
+docs/EXECUTION_ROADMAP.md,docs,Phase plan (pivot framing),—,—,WORKING,Superseded,partial,REFERENCE_ONLY,Superseded by docs/ORIGINAL_PIPELINE_EXECUTION_ROADMAP.md
+docs/ARCHITECTURE_ROADMAP.md,docs,Layered architecture (pivot framing),—,—,WORKING,Superseded,partial,REFERENCE_ONLY,—
+docs/AGENT_REUSE_DECISION.md,docs,Agent classification under pivot,—,—,WORKING,Superseded,partial,REFERENCE_ONLY,Reclassified in subsystem_audit.md
+docs/KG_RAG_REUSE_DECISION.md,docs,KG/RAG classification under pivot,—,—,WORKING,Superseded,partial,REFERENCE_ONLY,Reclassified in memory_kg_rag_design.md
+docs/REPO_REUSE_STRATEGY.md,docs,Reuse matrix under pivot,—,—,WORKING,Superseded,partial,REFERENCE_ONLY,Reclassified in subsystem_audit.md
+docs/PIVOT_DECISION.md,docs,Pivot scope diff,—,—,WORKING,Superseded,partial,REFERENCE_ONLY,Reset reverses
+docs/BILLION_DOLLAR_WEDGE_DISCOVERY.md,docs,Wedge strategy,—,—,WORKING,Superseded,partial,REFERENCE_ONLY,—
+docs/CATEGORY_CREATION_STRATEGY.md,docs,Category strategy,—,—,WORKING,Superseded,partial,REFERENCE_ONLY,—
+docs/COMPETITIVE_POSITIONING.md,docs,Competitive positioning,—,—,WORKING,Superseded,partial,REFERENCE_ONLY,—
+docs/STARTUP_STRATEGY.md,docs,Company strategy,—,—,WORKING,Superseded,partial,REFERENCE_ONLY,—
+docs/CONTRIBUTOR_OPERATING_MODEL.md,docs,Contributor playbook (pivot framing),—,—,WORKING,Superseded,partial,REFERENCE_ONLY,—
+docs/SCALING_OPERATING_MODEL.md,docs,Scaling playbook (pivot framing),—,—,WORKING,Superseded,partial,REFERENCE_ONLY,—
+docs/OSS_RELEASE_GATES.md,docs,OSS release gates,—,—,WORKING,Superseded,partial,REFERENCE_ONLY,—
+docs/B3_IMPLEMENTATION_PLAN.md,docs,B3 SV plan,—,—,WORKING,Audit evidence,yes,KEEP_NOW,SV work was part of FEC; useful for foundation hardening too
+docs/B3_SYSTEMVERILOG_AUDIT.md,docs,B3 SV audit,—,—,WORKING,Audit evidence,yes,KEEP_NOW,—
+docs/B9_FEC_SOUNDNESS_AUDIT.md,docs,B9 FEC soundness audit,—,—,WORKING,Audit evidence,yes,KEEP_NOW,B9 contract reference
+docs/FEC_FEASIBILITY_AUDIT.md,docs,FEC feasibility bounds,—,—,WORKING,Audit evidence,yes,KEEP_NOW,—
+docs/SYSTEM_STATE.md,docs,System state snapshot,—,—,WORKING,Most-accurate working/partial map (April 2026),yes,KEEP_NOW,Truth source for current state
+docs/SYSTEMVERILOG_SUPPORT.md,docs,SV support notes,—,—,WORKING,SV reference,yes,KEEP_NOW,—
+docs/TapeOutAI_ONE_PAGER.md,docs,External pitch,—,—,WORKING,External reference,partial,REFERENCE_ONLY,Some claims unsupported — to be rewritten when public surface ships
+.claude/skills/fec-soundness/SKILL.md,claude,FEC soundness skill,—,—,WORKING,Skill binding,yes,KEEP_NOW,Useful inside pipeline too
+.claude/skills/formal-review/SKILL.md,claude,Proof-backed review skill (legacy framing),—,—,WORKING,Skill reference,yes,KEEP_NOW,Still useful for output design
+.claude/skills/eval-harness/SKILL.md,claude,Eval harness metrics schema,—,—,WORKING,Skill binding,yes,KEEP_NOW,Reused by pipeline-testing
+.claude/skills/github-native-distribution/SKILL.md,claude,Distribution skill (pivot framing),—,—,WORKING,Skill reference,partial,REFERENCE_ONLY,Surfaces are still useful but not the product
+.claude/commands/b9-diagnose.md,claude,FEC soundness diagnosis,—,—,WORKING,Command binding,yes,KEEP_NOW,—
+.claude/commands/fec-fix.md,claude,FEC minimal-fix workflow,—,—,WORKING,Command binding,yes,KEEP_NOW,—
+.claude/commands/build-check-flow.md,claude,OSS check-flow planning,—,—,WORKING,Command reference,partial,REFERENCE_ONLY,Plan-only — useful for partial-pipeline GHA option
+.claude/commands/new-task.md,claude,Scaffold runs/<task>/,—,—,WORKING,Lifecycle binding,yes,KEEP_NOW,—
+.claude/commands/validate-task.md,claude,Validate runs/<task>/,—,—,WORKING,Lifecycle binding,yes,KEEP_NOW,—
+.claude/commands/package-task.md,claude,Package runs/<task>/ to zip,—,—,WORKING,Lifecycle binding,yes,KEEP_NOW,—
+.claude/commands/task-status.md,claude,Terminal dashboard for a run,—,—,WORKING,Lifecycle binding,yes,KEEP_NOW,—
+.claude/commands/forbidden-file-check.md,claude,Blast-radius check,—,—,WORKING,Lifecycle binding,yes,KEEP_NOW,—
+.claude/commands/next-prompt.md,claude,Render next-prompt,—,—,WORKING,Lifecycle binding,yes,KEEP_NOW,—
+.claude/commands/soundness-review.md,claude,Review runs/ for soundness,—,—,WORKING,Lifecycle binding,yes,KEEP_NOW,—
+.claude/commands/bundle-review.md,claude,Validate a bundle zip,—,—,WORKING,Lifecycle binding,yes,KEEP_NOW,—
+.claude/commands/claim-boundary-check.md,claude,Audit doc claims,—,—,WORKING,Lifecycle binding,yes,KEEP_NOW,—
+scripts/create_task_skeleton.py,scripts,Scaffold runs/<task>/ skeleton,—,—,WORKING,Lifecycle helper,yes,KEEP_NOW,—
+scripts/validate_task_artifacts.py,scripts,Structural validation,—,—,WORKING,Lifecycle helper,yes,KEEP_NOW,—
+scripts/package_task_artifacts.py,scripts,Zip a runs/<task>/ bundle,—,—,WORKING,Lifecycle helper,yes,KEEP_NOW,—
+scripts/extract_changed_files.py,scripts,Extract changed files since base,—,—,WORKING,Lifecycle helper,yes,KEEP_NOW,—
+scripts/check_forbidden_files.py,scripts,Allowed-vs-changed file check,—,—,WORKING,Lifecycle helper,yes,KEEP_NOW,—
+scripts/task_status.py,scripts,Terminal dashboard for a run,—,—,WORKING,Lifecycle helper,yes,KEEP_NOW,—
+scripts/bootstrap_worktree.sh,scripts,Worktree bootstrap,—,—,WORKING,Lifecycle helper,yes,KEEP_NOW,—
+Makefile,scripts,Lifecycle make wrappers,—,—,WORKING,Lifecycle entry,yes,KEEP_NOW,—
+Pipfile,deps,Python env definition,—,—,WORKING,Env,yes,KEEP_NOW,—
+requirements.txt,deps,Python deps,—,—,WORKING,Env,yes,KEEP_NOW,Add overlay pyproject.toml later
+.env,deps,Secrets,—,—,WORKING,Secrets,yes,KEEP_NOW,Rotate; remove hardcoded creds in utils/neo4j_client.py
+.gitmodules,vcs,Submodules (ibex; picorv32),—,—,WORKING,VCS,yes,KEEP_NOW,—
+.gitignore,vcs,Git ignore list,—,—,WORKING,VCS,yes,KEEP_NOW,Add parser.out; parsetab.py; temp.vvp; _*; output/; outputs/; __pycache__
+benchmarks/results/picorv32_*.json,results,picorv32 benchmark runs (multiple),—,—,WORKING,Evidence,yes,KEEP_NOW,—
+benchmarks/results/fsm_baseline/,results,Foundation×100 FSM JSON,—,—,WORKING,Evidence,yes,KEEP_NOW,—
+benchmarks/results/fsm_full_pipeline/,results,Full-pipeline×N FSM JSON,—,—,WORKING,Evidence,yes,KEEP_NOW,—
+benchmarks/results/fsm_mutation/,results,Mutation seeder JSON,—,—,PARTIAL,Evidence,yes,KEEP_NOW,Mutation seeder bug → results are not_applicable
+runs/billion_dollar_wedge_discovery/,runs,Wedge audit run,—,—,WORKING,Pivot evidence,partial,REFERENCE_ONLY,Superseded by reset
+runs/strategy_full_repo_audit/,runs,Full repo audit run (pivot),—,—,WORKING,Pivot evidence,partial,REFERENCE_ONLY,Mine for reuse facts
+runs/b3_sv_audit/,runs,B3 SV audit,—,—,WORKING,Pivot evidence,yes,KEEP_NOW,Useful for SV pre-elab work
+runs/b3b_sv_integration/,runs,B3B SV integration,—,—,WORKING,Pivot evidence,yes,KEEP_NOW,—
+runs/b3c_sv_production/,runs,B3C SV production,—,—,WORKING,Pivot evidence,yes,KEEP_NOW,—
+runs/b3d_real_rtl_benchmark/,runs,B3D real RTL SV benchmark,—,—,WORKING,Pivot evidence,yes,KEEP_NOW,5 SV fixtures + harness; reuse for foundation hardening
+runs/b3e_deeper_sv_benchmark/,runs,B3E deeper SV benchmark,—,—,WORKING,Pivot evidence,yes,KEEP_NOW,—
+runs/b4_macro_support/,runs,B4 macro support,—,—,WORKING,Pivot evidence,yes,KEEP_NOW,—
+runs/b6_module_selection/,runs,B6 module selection,—,—,WORKING,Pivot evidence,yes,KEEP_NOW,—
+runs/b9_fec_soundness_audit/,runs,B9 FEC soundness audit,—,—,WORKING,Audit evidence,yes,KEEP_NOW,B9 contract evidence
+runs/b9_depth_budget_tuning/,runs,B9 depth budget tuning,—,—,WORKING,Audit evidence,yes,KEEP_NOW,—
+runs/b9_followup_2_strict_timeout/,runs,B9 strict timeout followup,—,—,WORKING,Audit evidence,yes,KEEP_NOW,Most recent run
+runs/b9_followup_picorv32/,runs,B9 picorv32 followup,—,—,WORKING,Audit evidence,yes,KEEP_NOW,—
+runs/smoke_test_task/,runs,Smoke test run,—,—,WORKING,Lifecycle smoke,yes,KEEP_NOW,—
+runs/tapeout_operating_system_v2/,runs,TapeOut OS v2 (pivot framing),—,—,WORKING,Pivot evidence,partial,REFERENCE_ONLY,Mine for any reusable doc shapes; superseded by reset
+runs/original_rtl_to_gdsii_operating_system/,runs,This reset run,—,—,WORKING,Reset evidence,yes,KEEP_NOW,—
+b3_sv_audit_bundle.zip,bundles,Past run bundle,—,—,WORKING,Pivot evidence,no,KEEP_LATER,Move into runs/
+b3b_sv_integration_bundle.zip,bundles,Past run bundle,—,—,WORKING,Pivot evidence,no,KEEP_LATER,Move into runs/
+b3c_sv_production_bundle.zip,bundles,Past run bundle,—,—,WORKING,Pivot evidence,no,KEEP_LATER,Move into runs/
+b3d_real_rtl_benchmark_bundle.zip,bundles,Past run bundle,—,—,WORKING,Pivot evidence,no,KEEP_LATER,Move into runs/
+b3e_deeper_sv_benchmark_bundle.zip,bundles,Past run bundle,—,—,WORKING,Pivot evidence,no,KEEP_LATER,Move into runs/
+b9_followup_2_strict_timeout_bundle.zip,bundles,Past run bundle,—,—,WORKING,Pivot evidence,no,KEEP_LATER,Move into runs/
+strategy_full_repo_audit_bundle.zip,bundles,Past run bundle,—,—,WORKING,Pivot evidence,no,KEEP_LATER,Move into runs/
+tapeout_operating_system_v2_bundle.zip,bundles,Past run bundle,—,—,WORKING,Pivot evidence,no,KEEP_LATER,Move into runs/
+billion_dollar_wedge_discovery_bundle.zip,bundles,Past run bundle,—,—,WORKING,Pivot evidence,no,KEEP_LATER,Move into runs/
+smoke_test_task_bundle.zip,bundles,Smoke run bundle,—,—,WORKING,Lifecycle smoke,no,KEEP_LATER,Move into runs/
+b3b_sv_integration_bundle.tar.gz,bundles,Past run bundle (alt format),—,—,WORKING,Pivot evidence,no,KEEP_LATER,Move into runs/
+data/knowledge/scraped_knowledge_golden/,data,Scraped knowledge corpus (KG seed),—,—,WORKING,KG corpus,partial,KEEP_LATER,Move off-repo when memory layer rebuilt

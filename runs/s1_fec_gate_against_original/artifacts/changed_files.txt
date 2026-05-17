@@ -1,0 +1,15 @@
+agents/stage1_healing/stage1_orchestrator.py
+tests/unit/test_pipeline_contracts.py
+tests/integration/test_s1_fec_gate.py
+runs/s1_fec_gate_against_original/RESULTS.md
+runs/s1_fec_gate_against_original/results/results.json
+runs/s1_fec_gate_against_original/results/cohort.json
+runs/s1_fec_gate_against_original/artifacts/claim_boundaries.md
+runs/s1_fec_gate_against_original/artifacts/changed_files.txt
+runs/s1_fec_gate_against_original/artifacts/allowed_files.txt
+runs/s1_fec_gate_against_original/logs/pytest_unit.log
+runs/s1_fec_gate_against_original/logs/pytest_integration.log
+runs/s1_fec_gate_against_original/logs/validation.log
+runs/s1_fec_gate_against_original/logs/cohort.log
+runs/s1_fec_gate_against_original/scripts/run_cohort.py
+runs/s1_fec_gate_against_original/prompts/next_prompt.md

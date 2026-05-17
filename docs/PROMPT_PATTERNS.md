@@ -16,13 +16,76 @@ Companion to [TASK_LIFECYCLE.md](TASK_LIFECYCLE.md) and
 1. Find the closest pattern below.
 2. Copy its block into your prompt.
 3. Replace `<placeholders>` with the specifics of your task.
-4. Include the **standard final-summary block** (at the end of this file)
-   verbatim. Do not edit it; it is what makes the report comparable across
-   tasks.
+4. Append the **REALISM GATE block** (immediately below) verbatim for
+   any task of kind `implementation`, `eval`, or `benchmark`. Tasks of
+   kind `audit`, `docs`, or `planning` may skip the gate but must say so
+   in the realism summary `notes`.
+5. Include the **standard final-summary block** (at the end of this
+   file) verbatim. Do not edit it; it is what makes the report
+   comparable across tasks.
 
 If no pattern fits, write a new pattern back into this file before
 starting the task. The cost of one minute of template authoring saves
 hours of audit time later.
+
+---
+
+## REALISM GATE — required block for implementation / eval / benchmark prompts
+
+Every implementation, evaluation, or benchmark prompt **must** include
+the following block verbatim (anchored in
+[TEST_REALISM_STANDARD.md](TEST_REALISM_STANDARD.md)). It is what
+prevents a future session from declaring readiness on toy / happy-path
+evidence.
+
+```
+REALISM GATE — REQUIRED:
+
+- Classify every test as exactly one of:
+  toy_unit, synthetic, real_inspired, real_subset, real, negative,
+  mutation, regression, artifact_inspection, reproducibility
+  (definitions in docs/TEST_REALISM_STANDARD.md §2).
+- Include at least one `real` or `real_subset` case unless real
+  fixtures are genuinely impossible for this surface. If impossible,
+  set `real_fixtures_impossible = true` in
+  artifacts/test_realism_summary.json with an explicit reason, and
+  downgrade the readiness claim accordingly.
+- Include at least one `negative` case for behavior-changing systems
+  (FEC / FV / sim / repair / optimization / synthesis / verification /
+  physical / CLI / GHA / agent / healer).
+- Include at least one `mutation` case for proof / FEC / FV / repair
+  tasks. The mutation MUST change behavior (different output on at
+  least one input) and the engine MUST NOT return EQUIVALENT.
+- Inspect artifacts (logs, proofs, counterexamples, netlists, GDS,
+  DRC / LVS reports, JSON metrics) — do not rely solely on exit codes.
+- Run at least one reproducibility pass (two back-to-back runs, diff
+  results.json modulo timestamps) for any task that claims readiness.
+- Write artifacts/test_realism_summary.json and .md per
+  docs/TEST_REALISM_SUMMARY_TEMPLATE.md.
+- If the evidence is weak (no real/real_subset, no negative, no
+  mutation on a surface that requires one), set
+  product_ready_claimed = false AND state "not product-ready" in
+  RESULTS.md. Silence is not allowed.
+- Synthetic-only evidence cannot justify readiness. Synthetic
+  dominance over real_or_real_subset on a product-ready claim trips
+  the W1 warning.
+- Compile-clean is not "works." Exit 0 from iverilog / verilator /
+  yosys is necessary but never sufficient — pair it with FEC,
+  simulation matching, or artifact inspection.
+
+After finishing the task, run:
+- python scripts/validate_test_realism.py runs/<task_name>
+- python scripts/validate_task_artifacts.py runs/<task_name>   (PASS)
+
+Both must agree before the task is "done."
+```
+
+This block is **not optional** for the patterns marked **(realism gate
+required)** below — §2, §3, §4, §5, §6, §7, §8, §10, §12. The
+audit-only (§1, §14), planning-only (§9, §11, §12-planning, §13, §15)
+patterns may omit it but must produce a `test_realism_summary.json`
+that sets `task_kind` accordingly and `realism_gate_passed = true` by
+exemption.
 
 ---
 
@@ -79,7 +142,7 @@ Example: `runs/strategy_full_repo_audit/`.
 
 ---
 
-## 2. Implementation task
+## 2. Implementation task *(realism gate required — append the block from above)*
 
 Use for: a non-FEC code change with bounded blast radius.
 
@@ -133,7 +196,7 @@ Claim boundary requirements:
 
 ---
 
-## 3. Benchmark expansion task
+## 3. Benchmark expansion task *(realism gate required — append the block from above)*
 
 Use for: widening a cohort (e.g. B3D → B3E), adding fixtures, adding
 mutations.
@@ -188,7 +251,7 @@ Claim boundary requirements:
 
 ---
 
-## 4. Soundness regression task (FEC fix)
+## 4. Soundness regression task (FEC fix) *(realism gate required — append the block from above; surface = "fec", proof_or_fec_surface = true)*
 
 Use for: `/fec-fix`-style minimal fixes after a diagnosis. Strictly
 serialized per [PARALLEL_WORKFLOW.md](PARALLEL_WORKFLOW.md).

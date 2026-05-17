@@ -1,0 +1,6 @@
+# Top-level docs included in the bundle (one per line, relative to repo root).
+docs/BILLION_DOLLAR_WEDGE_DISCOVERY.md
+docs/PIVOT_DECISION.md
+docs/REPO_REUSE_STRATEGY.md
+docs/COMPETITIVE_POSITIONING.md
+docs/CATEGORY_CREATION_STRATEGY.md

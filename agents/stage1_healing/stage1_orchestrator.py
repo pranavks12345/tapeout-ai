@@ -30,7 +30,7 @@ import time
 import shutil
 import logging
 from pathlib import Path
-from typing import Dict, List, Optional, Callable
+from typing import Any, Dict, List, Optional, Callable
 from dataclasses import dataclass, field
 
 # Ensure both project root and this directory are importable
@@ -41,6 +41,11 @@ for p in [str(_PROJECT_ROOT), str(_THIS_DIR)]:
         sys.path.insert(0, p)
 
 logger = logging.getLogger("Stage1")
+
+# Typed-contract surface imported lazily inside the FEC gate helper so a
+# minimal import of `Stage1Orchestrator` does not pull `shared.types` (which
+# would in turn force every legacy consumer to depend on the contract layer
+# before its own migration task lands). Migration plan row 1.
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -90,6 +95,13 @@ class Stage1Result:
     design_analysis: Optional[Dict] = None
     # NEW: Track what files were modified vs original
     modified_files: Dict[str, str] = field(default_factory=dict)
+    # NEW (s1_fec_gate_against_original): typed-contract surface, additive.
+    # `fec_against_original` is populated by `apply_fec_gate_against_original`
+    # — it MUST NOT be filled in by `run()` directly. `stage_result` is the
+    # typed StageResult mirror of this Stage1Result. Both default to None so
+    # legacy callers that never invoke the FEC gate see no change.
+    fec_against_original: Optional[Any] = None  # FECGateResult — see shared/types.py
+    stage_result: Optional[Any] = None          # StageResult — see shared/types.py
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -976,3 +988,433 @@ class Stage1Orchestrator:
                 self.reasoner.close()
             except Exception:
                 pass
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# FEC GATE AGAINST ORIGINAL  (s1_fec_gate_against_original)
+# ═══════════════════════════════════════════════════════════════════════════════
+#
+# The legacy `Stage1Orchestrator.run()` returns `Stage1Result.success=True` as
+# soon as iverilog + Verilator agree the healed RTL compiles. That is a
+# COMPILE-CLEAN check, not a behaviour check — a healer that rewrites the body
+# of a clean-compiling module can silently change semantics and still surface
+# as success. This is the largest soundness hole called out in the deep audit
+# (runs/deep_stage_technical_audit/artifacts/stage1_healing_deep_audit.md §4).
+#
+# The helper below CLOSES that hole by running formal equivalence against the
+# original user RTL after Stage 1 finishes. Its outputs:
+#
+#   * a typed `StageResult` (shared/types.py) describing the gate outcome —
+#     `Verdict.EQUIVALENT` only when FEC closed against the original, never
+#     when FEC was skipped, errored, or timed out;
+#   * a typed `FECGateResult` capturing the gate's own evidence (verdict +
+#     CEX ref + timeout disposition);
+#   * a side-effect on the input `Stage1Result`: on `NOT_EQUIVALENT` the
+#     healed RTL is ROLLED BACK to `original_code`, because shipping a
+#     behaviour-changing heal downstream is what we are protecting against.
+#
+# Importantly, the helper is *additive*: the legacy `Stage1Result` shape is
+# unchanged for callers that don't invoke the gate, and the legacy `success`
+# field is left alone (it still reflects compile-clean). The new
+# `stage_result` and `fec_against_original` fields are the typed surface and
+# default to `None`. Migration plan row 1 (`pipeline_contract_lock/.../migration_plan.md`).
+#
+# An injectable `fec_runner` makes the gate testable without invoking Yosys —
+# the unit tests provide stubs that produce EQUIVALENT / NOT_EQUIVALENT /
+# UNDETERMINED / timeout outcomes deterministically.
+
+# Type alias for the injectable FEC runner. Returns either a
+# `shared.formal_equivalence.FECResult` or anything shaped like it (a
+# `.status` enum + `.counterexample` + `.runtime_seconds` + `.message`).
+FECRunner = Callable[..., Any]
+
+
+def _default_fec_runner(
+    *,
+    gold_code: str,
+    gate_code: str,
+    timeout_seconds: float,
+    gold_module: Optional[str],
+    gate_module: Optional[str],
+    bmc_depth: int,
+) -> Any:
+    """Real FEC runner — calls `shared.formal_equivalence.formal_equivalence_check`.
+
+    Wrapped here so tests can swap in a stub without touching the FEC engine.
+    """
+    from shared.formal_equivalence import formal_equivalence_check
+    return formal_equivalence_check(
+        gold_code=gold_code,
+        gate_code=gate_code,
+        gold_module=gold_module,
+        gate_module=gate_module,
+        timeout_seconds=int(timeout_seconds),
+        bmc_depth=bmc_depth,
+    )
+
+
+def apply_fec_gate_against_original(
+    legacy_result: Stage1Result,
+    *,
+    fec_timeout_seconds: float = 120.0,
+    fec_runner: Optional[FECRunner] = None,
+    gold_module: Optional[str] = None,
+    gate_module: Optional[str] = None,
+    bmc_depth: int = 50,
+    artifacts_dir: Optional[Path] = None,
+    run_fec_when_unchanged: bool = False,
+) -> Stage1Result:
+    """Run FEC(healed_RTL vs original_RTL) and surface a typed StageResult.
+
+    Mutates `legacy_result` in place to:
+
+      * populate `legacy_result.fec_against_original: FECGateResult`
+      * populate `legacy_result.stage_result: StageResult`
+      * on `Verdict.NOT_EQUIVALENT`, ROLL BACK `final_code` to `original_code`
+        and clear `modified_files` for the design — the FEC-rejected heal is
+        never shipped to Stage 2.
+
+    The legacy fields (`success`, `total_errors_fixed`, `iterations`, ...) are
+    not touched. Callers that need to gate downstream stages on FEC should
+    consult `legacy_result.stage_result.status` / `.verdict` (the typed
+    surface), not `legacy_result.success` (compile-clean only).
+
+    Args:
+        legacy_result: The output of `Stage1Orchestrator.run()`. Required
+            fields: `original_code`, `final_code`.
+        fec_timeout_seconds: Wall-clock budget passed to the FEC engine. The
+            timeout policy is `TimeoutPolicy.STRICT` (CLAUDE.md §4): exceeding
+            this budget MUST surface as `StageStatus.UNDETERMINED`, never PASS.
+        fec_runner: Optional injectable runner for testing. Returns a
+            FECResult-shaped object. Defaults to the real Yosys-backed engine.
+        gold_module / gate_module: Optional module-name selection forwarded
+            to the FEC engine. Auto-detect when None.
+        bmc_depth: BMC depth for the miter-SAT fallback. Soundness contract
+            is preserved at any depth — bounded BMC success alone never
+            implies EQUIVALENT.
+        artifacts_dir: Where to write the FEC log artifact reference. The
+            helper records the path only — the FEC engine itself owns log
+            persistence today; this is a forward seam for the canonical
+            bundle task (`canonical_pipeline_bundle`).
+        run_fec_when_unchanged: When False (default), if `final_code ==
+            original_code` (no heal happened) the gate surfaces
+            `Verdict.UNDETERMINED` WITHOUT calling FEC. This is a deliberate
+            choice: a Stage 1 result that did not heal anything has no
+            proof-backed claim of equivalence — running a trivial
+            self-vs-self FEC would produce a false-confidence PASS. The
+            test suite asserts this behaviour. When True, FEC is invoked
+            anyway (useful when the caller wants a confirmation trace).
+
+    Returns:
+        The same `legacy_result` instance, mutated as described above.
+    """
+    # Imported here, not at module top, so loading `Stage1Orchestrator`
+    # does not force the contract layer onto every legacy importer.
+    from shared.types import (
+        ClaimStrength,
+        CounterexampleRef,
+        EvidenceArtifact,
+        EvidenceKind,
+        FECGateResult,
+        StageName,
+        StageResult,
+        StageStatus,
+        TimeoutPolicy,
+        Verdict,
+    )
+
+    started_at = _utcnow_iso()
+    t_start = time.time()
+
+    final_code = legacy_result.final_code or ""
+    original_code = legacy_result.original_code or ""
+
+    # ── Special case: no heal applied. We do NOT auto-PASS — without an FEC
+    # run, there is no proof-backed claim. Surface UNDETERMINED. ──
+    if final_code == original_code and not run_fec_when_unchanged:
+        gate = FECGateResult(
+            verdict=Verdict.UNDETERMINED,
+            false_equivalent_risk=False,   # no heal to false-PASS over
+            equivalent_allowed=False,
+            counterexample=CounterexampleRef(exists=False),
+            b9_contract_preserved=True,
+            timeout_seconds=fec_timeout_seconds,
+            runtime_seconds=0.0,
+            timed_out=False,
+            timeout_policy=TimeoutPolicy.STRICT,
+            artifacts=[],
+            message=(
+                "Stage 1 did not modify the RTL; FEC not run. "
+                "No proof-backed equivalence claim is made — surfacing "
+                "UNDETERMINED until a downstream gate runs."
+            ),
+            metrics={"final_code_equals_original": True},
+        )
+        legacy_result.fec_against_original = gate
+        legacy_result.stage_result = StageResult(
+            stage=StageName.STAGE_1,
+            status=StageStatus.UNDETERMINED,
+            verdict=Verdict.UNDETERMINED,
+            claim_strength=ClaimStrength.INCONCLUSIVE,
+            message=gate.message,
+            started_at=started_at,
+            finished_at=_utcnow_iso(),
+            runtime_seconds=time.time() - t_start,
+            timed_out=False,
+            timeout_seconds=fec_timeout_seconds,
+            evidence=[],
+            counterexample=CounterexampleRef(exists=False),
+            metrics={
+                "errors_remaining": legacy_result.remaining_errors,
+                "total_errors_fixed": legacy_result.total_errors_fixed,
+                "compile_clean": bool(legacy_result.success),
+                "heal_applied": False,
+            },
+            next_recommended_action=(
+                "Run a downstream verification gate (Stage 2 sim or external FEC) "
+                "if a positive equivalence claim is required."
+            ),
+        )
+        return legacy_result
+
+    runner = fec_runner if fec_runner is not None else _default_fec_runner
+
+    fec_status_value: str = "error"
+    fec_message: str = ""
+    fec_runtime: float = 0.0
+    fec_timed_out: bool = False
+    fec_cex_obj: Any = None
+    fec_log_path: Optional[str] = None
+    error_during_fec: Optional[str] = None
+
+    try:
+        fec_result = runner(
+            gold_code=original_code,
+            gate_code=final_code,
+            timeout_seconds=fec_timeout_seconds,
+            gold_module=gold_module,
+            gate_module=gate_module,
+            bmc_depth=bmc_depth,
+        )
+        fec_runtime = float(getattr(fec_result, "runtime_seconds", 0.0) or 0.0)
+        # FECStatus is an Enum from shared.formal_equivalence — we read its
+        # `.value` to avoid an import dependency in this helper.
+        status_attr = getattr(fec_result, "status", None)
+        fec_status_value = (
+            status_attr.value if hasattr(status_attr, "value") else str(status_attr)
+        )
+        fec_message = str(getattr(fec_result, "message", "") or "")
+        fec_cex_obj = getattr(fec_result, "counterexample", None)
+        fec_timed_out = bool(
+            getattr(fec_result, "timed_out", False)
+            or "timeout" in fec_message.lower()
+        )
+        # If the engine writes a yosys log to disk we capture the path. The
+        # current engine returns a string log rather than a file path, so we
+        # treat this as best-effort.
+        log_path_attr = getattr(fec_result, "log_path", None)
+        if log_path_attr:
+            fec_log_path = str(log_path_attr)
+    except TimeoutError as exc:
+        fec_status_value = "undetermined"
+        fec_message = f"FEC runner raised TimeoutError: {exc}"
+        fec_timed_out = True
+        fec_runtime = time.time() - t_start
+    except Exception as exc:  # noqa: BLE001 — surface any engine fault as ERROR
+        fec_status_value = "error"
+        fec_message = f"FEC runner raised {type(exc).__name__}: {exc}"
+        error_during_fec = repr(exc)
+        fec_runtime = time.time() - t_start
+
+    # ── Translate FECStatus.value -> Verdict ──
+    if fec_status_value == "equivalent":
+        verdict = Verdict.EQUIVALENT
+    elif fec_status_value == "not_equivalent":
+        verdict = Verdict.NOT_EQUIVALENT
+    elif fec_status_value in ("undetermined", "skipped"):
+        verdict = Verdict.UNDETERMINED
+    else:
+        verdict = Verdict.ERROR
+
+    # ── STRICT timeout policy: a timed-out FEC NEVER surfaces EQUIVALENT ──
+    if fec_timed_out and verdict == Verdict.EQUIVALENT:
+        # Defensive: the engine should already be returning UNDETERMINED on
+        # timeout, but we hard-clamp here per CLAUDE.md §4.
+        verdict = Verdict.UNDETERMINED
+    if fec_timed_out:
+        # On timeout we always surface UNDETERMINED — even if the engine
+        # produced a partial verdict.
+        verdict = Verdict.UNDETERMINED
+
+    # ── Counterexample translation ──
+    cex_ref: CounterexampleRef
+    if verdict == Verdict.NOT_EQUIVALENT and fec_cex_obj is not None:
+        cex_ref = CounterexampleRef(
+            exists=True,
+            path=None,                      # engine returns inline text today
+            cycle=getattr(fec_cex_obj, "cycle", None),
+            signal_count=(
+                len(getattr(fec_cex_obj, "differing_outputs", []) or []) or None
+            ),
+            summary=(getattr(fec_cex_obj, "raw_text", "") or "")[:500] or None,
+            raw_path=None,
+            metadata={
+                "differing_outputs": list(
+                    getattr(fec_cex_obj, "differing_outputs", []) or []
+                ),
+                "inputs": dict(getattr(fec_cex_obj, "inputs", {}) or {}),
+                "gold_outputs": dict(getattr(fec_cex_obj, "gold_outputs", {}) or {}),
+                "gate_outputs": dict(getattr(fec_cex_obj, "gate_outputs", {}) or {}),
+            },
+        )
+    else:
+        cex_ref = CounterexampleRef(exists=False)
+
+    # ── Evidence: FEC marker artifact, conditionally present. ──
+    #
+    # `validate_stage_result` enforces that a verdict of EQUIVALENT carries at
+    # least one EvidenceArtifact with `kind=FEC`. We attach one whenever FEC
+    # actually ran. `required=True` is set ONLY when a real log file exists on
+    # disk — the current Yosys-backed engine returns inline log text rather
+    # than persisting a file, so the canonical path is a logical marker today.
+    # The canonical_pipeline_bundle task will tighten this to a persisted file.
+    evidence_list: List[EvidenceArtifact] = []
+    log_exists_on_disk = bool(fec_log_path) and Path(fec_log_path).exists()
+    if verdict == Verdict.EQUIVALENT:
+        evidence_list.append(
+            EvidenceArtifact(
+                kind=EvidenceKind.FEC,
+                path=fec_log_path or "stage1/fec_against_original.yosys.log",
+                description=(
+                    "Yosys-based FEC verdict: gold=original_user_rtl, "
+                    "gate=stage1_healed_rtl, status=EQUIVALENT."
+                ),
+                required=log_exists_on_disk,
+                exists=log_exists_on_disk,
+                metadata={
+                    "fec_status": fec_status_value,
+                    "fec_runtime_s": fec_runtime,
+                },
+            )
+        )
+    elif verdict == Verdict.NOT_EQUIVALENT:
+        evidence_list.append(
+            EvidenceArtifact(
+                kind=EvidenceKind.COUNTEREXAMPLE,
+                path=fec_log_path or "stage1/fec_against_original.cex.txt",
+                description="FEC counterexample distinguishing heal from original.",
+                required=False,
+                exists=log_exists_on_disk,
+                metadata={"fec_status": fec_status_value},
+            )
+        )
+
+    # ── Build the FECGateResult (typed view of the FEC gate itself) ──
+    equivalent_allowed = (
+        verdict == Verdict.EQUIVALENT
+        and not fec_timed_out
+        and error_during_fec is None
+    )
+    # `false_equivalent_risk=False` only when we have positive proof in one
+    # direction (EQUIVALENT closed cleanly, or NOT_EQUIVALENT with a CEX).
+    # All other cases keep the unsafe-default (True) per CLAUDE.md §4 bias.
+    if equivalent_allowed:
+        fer_risk = False
+    elif verdict == Verdict.NOT_EQUIVALENT and cex_ref.exists:
+        fer_risk = False
+    else:
+        fer_risk = True
+    gate = FECGateResult(
+        verdict=verdict,
+        false_equivalent_risk=fer_risk,
+        equivalent_allowed=equivalent_allowed,
+        counterexample=cex_ref,
+        b9_contract_preserved=True,
+        timeout_seconds=fec_timeout_seconds,
+        runtime_seconds=fec_runtime,
+        timed_out=fec_timed_out,
+        timeout_policy=TimeoutPolicy.STRICT,
+        artifacts=list(evidence_list),
+        message=fec_message,
+        metrics={
+            "fec_status_raw": fec_status_value,
+            "engine_error": error_during_fec,
+        },
+    )
+
+    # ── Translate Verdict -> StageStatus + ClaimStrength ──
+    if verdict == Verdict.EQUIVALENT:
+        stage_status = StageStatus.PASS
+        claim_strength = ClaimStrength.PROVEN
+    elif verdict == Verdict.NOT_EQUIVALENT:
+        stage_status = StageStatus.FAIL
+        claim_strength = ClaimStrength.COUNTEREXAMPLE
+    elif verdict == Verdict.UNDETERMINED:
+        stage_status = StageStatus.UNDETERMINED
+        claim_strength = ClaimStrength.INCONCLUSIVE
+    else:  # ERROR
+        stage_status = StageStatus.ERROR
+        claim_strength = ClaimStrength.ERROR
+
+    # ── Rollback on NOT_EQUIVALENT: do not ship a behaviour-changing heal. ──
+    rolled_back = False
+    if verdict == Verdict.NOT_EQUIVALENT:
+        legacy_result.final_code = original_code
+        # Clear out any tracked modified_files entries that pointed at the
+        # rejected heal. (Conservative: drop everything; the heal was rejected
+        # at the design level so partial retention would be a soundness hole.)
+        if legacy_result.modified_files:
+            legacy_result.modified_files = {}
+        rolled_back = True
+
+    finished_at = _utcnow_iso()
+    elapsed_total = time.time() - t_start
+
+    stage_result = StageResult(
+        stage=StageName.STAGE_1,
+        status=stage_status,
+        verdict=verdict,
+        claim_strength=claim_strength,
+        message=(
+            fec_message
+            or (
+                "Stage 1 FEC gate against original: "
+                f"verdict={verdict.value}, runtime={fec_runtime:.2f}s"
+            )
+        ),
+        started_at=started_at,
+        finished_at=finished_at,
+        runtime_seconds=elapsed_total,
+        timed_out=fec_timed_out,
+        timeout_seconds=fec_timeout_seconds,
+        evidence=list(evidence_list),
+        counterexample=cex_ref,
+        metrics={
+            "fec_status_raw": fec_status_value,
+            "fec_runtime_s": fec_runtime,
+            "compile_clean": bool(legacy_result.success),
+            "heal_applied": True,
+            "rolled_back_on_not_equivalent": rolled_back,
+            "errors_remaining": legacy_result.remaining_errors,
+            "total_errors_fixed": legacy_result.total_errors_fixed,
+        },
+        warnings=[],
+        errors=([error_during_fec] if error_during_fec else []),
+        next_recommended_action=(
+            "Ship to Stage 2." if verdict == Verdict.EQUIVALENT
+            else "Re-attempt heal with the CEX in the prompt; do not advance."
+            if verdict == Verdict.NOT_EQUIVALENT
+            else "Increase FEC timeout / bmc_depth or surface UNDETERMINED to the user."
+        ),
+    )
+
+    legacy_result.fec_against_original = gate
+    legacy_result.stage_result = stage_result
+    return legacy_result
+
+
+def _utcnow_iso() -> str:
+    """Tiny shim for an ISO-8601 UTC timestamp without dragging in datetime
+    at module-import time. Used only by the FEC-gate helper."""
+    import datetime
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()

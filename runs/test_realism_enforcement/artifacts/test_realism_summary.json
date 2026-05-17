@@ -1,0 +1,33 @@
+{
+  "task_name": "test_realism_enforcement",
+  "task_kind": "audit",
+  "surface": "docs",
+  "test_counts_by_category": {
+    "toy_unit": 0,
+    "synthetic": 0,
+    "real_inspired": 0,
+    "real_subset": 0,
+    "real": 0,
+    "negative": 1,
+    "mutation": 0,
+    "regression": 0,
+    "artifact_inspection": 3,
+    "reproducibility": 1
+  },
+  "real_or_real_subset_count": 0,
+  "mutation_count": 0,
+  "negative_count": 1,
+  "regression_count": 0,
+  "artifact_inspection_count": 3,
+  "reproducibility_runs": 1,
+  "synthetic_count": 0,
+  "toy_unit_count": 0,
+  "behavior_changing_surface": false,
+  "proof_or_fec_surface": false,
+  "real_fixtures_impossible": true,
+  "real_fixtures_impossible_reason": "task_kind = audit; workflow / docs / scripts only; no production surface to draw real RTL fixtures from. The 'tests' here are the validator's three smoke cases plus the structural validator pass.",
+  "product_ready_claimed": false,
+  "realism_gate_passed": true,
+  "reasons_if_failed": [],
+  "notes": "Smoke evidence: three synthetic /tmp/realism_smoke/case_{a,b,c}/ folders driven through scripts/validate_test_realism.py and cross-checked through scripts/validate_task_artifacts.py. Case A is the negative case (expected FAIL, observed FAIL with F1/F2/F3/F4 + W1/W3/W4). Case B is the honest-weak-evidence case (expected PASS, observed PASS). Case C is the strong-evidence case (expected PASS, observed PASS). Validator output is deterministic; counts as one reproducibility pass. This task is workflow infrastructure and is correctly classified as audit / docs surface; product_ready is false."
+}

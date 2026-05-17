@@ -1,0 +1,385 @@
+{
+  "cases": [
+    {
+      "count_eq_stages_typed_len": true,
+      "expected_invocations": 1,
+      "expected_product_ready_class": "pass",
+      "expected_short_circuits": 0,
+      "expected_stage2_invocations": 1,
+      "expected_verdicts": [
+        "EQUIVALENT"
+      ],
+      "is_false_equivalent": false,
+      "is_neq_on_reheal": false,
+      "matches_expected_invocations": true,
+      "matches_expected_short_circuits": true,
+      "matches_expected_stage2": true,
+      "name": "01_initial_pass_no_reheal",
+      "observed_final_verdict": "EQUIVALENT",
+      "observed_invocations": 1,
+      "observed_labels": [
+        "initial"
+      ],
+      "observed_product_ready": true,
+      "observed_short_circuits": 0,
+      "observed_stage2_invocations": 1,
+      "observed_statuses": [
+        "PASS"
+      ],
+      "observed_verdicts": [
+        "EQUIVALENT"
+      ],
+      "retry_safety_ok": true,
+      "runtime_s": 1.8906,
+      "stages_typed_len": 1,
+      "verdict_alignment": [
+        true
+      ]
+    },
+    {
+      "count_eq_stages_typed_len": true,
+      "expected_invocations": 1,
+      "expected_product_ready_class": "fail",
+      "expected_short_circuits": 1,
+      "expected_stage2_invocations": 0,
+      "expected_verdicts": [
+        "NOT_EQUIVALENT"
+      ],
+      "is_false_equivalent": false,
+      "is_neq_on_reheal": false,
+      "matches_expected_invocations": true,
+      "matches_expected_short_circuits": true,
+      "matches_expected_stage2": true,
+      "name": "02_initial_neq_short_circuits",
+      "observed_final_verdict": "NOT_EQUIVALENT",
+      "observed_invocations": 1,
+      "observed_labels": [
+        "initial"
+      ],
+      "observed_product_ready": false,
+      "observed_short_circuits": 1,
+      "observed_stage2_invocations": 0,
+      "observed_statuses": [
+        "FAIL"
+      ],
+      "observed_verdicts": [
+        "NOT_EQUIVALENT"
+      ],
+      "retry_safety_ok": true,
+      "runtime_s": 0.1608,
+      "stages_typed_len": 1,
+      "verdict_alignment": [
+        true
+      ]
+    },
+    {
+      "count_eq_stages_typed_len": true,
+      "expected_invocations": 2,
+      "expected_product_ready_class": "pass",
+      "expected_short_circuits": 0,
+      "expected_stage2_invocations": 2,
+      "expected_verdicts": [
+        "EQUIVALENT",
+        "EQUIVALENT"
+      ],
+      "is_false_equivalent": false,
+      "is_neq_on_reheal": false,
+      "matches_expected_invocations": true,
+      "matches_expected_short_circuits": true,
+      "matches_expected_stage2": true,
+      "name": "03_pass_then_reheal_pass",
+      "observed_final_verdict": "EQUIVALENT",
+      "observed_invocations": 2,
+      "observed_labels": [
+        "initial",
+        "reheal_iter_1"
+      ],
+      "observed_product_ready": true,
+      "observed_short_circuits": 0,
+      "observed_stage2_invocations": 2,
+      "observed_statuses": [
+        "PASS",
+        "PASS"
+      ],
+      "observed_verdicts": [
+        "EQUIVALENT",
+        "EQUIVALENT"
+      ],
+      "retry_safety_ok": true,
+      "runtime_s": 0.9593,
+      "stages_typed_len": 2,
+      "verdict_alignment": [
+        true,
+        true
+      ]
+    },
+    {
+      "count_eq_stages_typed_len": true,
+      "expected_invocations": 2,
+      "expected_product_ready_class": "fail",
+      "expected_short_circuits": 1,
+      "expected_stage2_invocations": 1,
+      "expected_verdicts": [
+        "EQUIVALENT",
+        "NOT_EQUIVALENT"
+      ],
+      "is_false_equivalent": false,
+      "is_neq_on_reheal": true,
+      "matches_expected_invocations": true,
+      "matches_expected_short_circuits": true,
+      "matches_expected_stage2": true,
+      "name": "04_pass_then_reheal_neq_blocks",
+      "observed_final_verdict": "NOT_EQUIVALENT",
+      "observed_invocations": 2,
+      "observed_labels": [
+        "initial",
+        "reheal_iter_1"
+      ],
+      "observed_product_ready": false,
+      "observed_short_circuits": 1,
+      "observed_stage2_invocations": 1,
+      "observed_statuses": [
+        "PASS",
+        "FAIL"
+      ],
+      "observed_verdicts": [
+        "EQUIVALENT",
+        "NOT_EQUIVALENT"
+      ],
+      "retry_safety_ok": true,
+      "runtime_s": 0.2378,
+      "stages_typed_len": 2,
+      "verdict_alignment": [
+        true,
+        true
+      ]
+    },
+    {
+      "count_eq_stages_typed_len": true,
+      "expected_invocations": 2,
+      "expected_product_ready_class": "fail",
+      "expected_short_circuits": 1,
+      "expected_stage2_invocations": 1,
+      "expected_verdicts": [
+        "EQUIVALENT",
+        "UNDETERMINED"
+      ],
+      "is_false_equivalent": false,
+      "is_neq_on_reheal": false,
+      "matches_expected_invocations": true,
+      "matches_expected_short_circuits": true,
+      "matches_expected_stage2": true,
+      "name": "05_pass_then_reheal_no_change_undetermined",
+      "observed_final_verdict": "UNDETERMINED",
+      "observed_invocations": 2,
+      "observed_labels": [
+        "initial",
+        "reheal_iter_1"
+      ],
+      "observed_product_ready": false,
+      "observed_short_circuits": 1,
+      "observed_stage2_invocations": 1,
+      "observed_statuses": [
+        "PASS",
+        "UNDETERMINED"
+      ],
+      "observed_verdicts": [
+        "EQUIVALENT",
+        "UNDETERMINED"
+      ],
+      "retry_safety_ok": true,
+      "runtime_s": 0.0221,
+      "stages_typed_len": 2,
+      "verdict_alignment": [
+        true,
+        true
+      ]
+    },
+    {
+      "count_eq_stages_typed_len": true,
+      "expected_invocations": 2,
+      "expected_product_ready_class": "fail",
+      "expected_short_circuits": 1,
+      "expected_stage2_invocations": 1,
+      "expected_verdicts": [
+        "EQUIVALENT",
+        "NOT_EQUIVALENT"
+      ],
+      "is_false_equivalent": false,
+      "is_neq_on_reheal": true,
+      "matches_expected_invocations": true,
+      "matches_expected_short_circuits": true,
+      "matches_expected_stage2": true,
+      "name": "06_andgate_initial_pass_then_reheal_neq",
+      "observed_final_verdict": "NOT_EQUIVALENT",
+      "observed_invocations": 2,
+      "observed_labels": [
+        "initial",
+        "reheal_iter_1"
+      ],
+      "observed_product_ready": false,
+      "observed_short_circuits": 1,
+      "observed_stage2_invocations": 1,
+      "observed_statuses": [
+        "PASS",
+        "FAIL"
+      ],
+      "observed_verdicts": [
+        "EQUIVALENT",
+        "NOT_EQUIVALENT"
+      ],
+      "retry_safety_ok": true,
+      "runtime_s": 0.054,
+      "stages_typed_len": 2,
+      "verdict_alignment": [
+        true,
+        true
+      ]
+    },
+    {
+      "count_eq_stages_typed_len": true,
+      "expected_invocations": 2,
+      "expected_product_ready_class": "pass",
+      "expected_short_circuits": 0,
+      "expected_stage2_invocations": 2,
+      "expected_verdicts": [
+        "EQUIVALENT",
+        "EQUIVALENT"
+      ],
+      "is_false_equivalent": false,
+      "is_neq_on_reheal": false,
+      "matches_expected_invocations": true,
+      "matches_expected_short_circuits": true,
+      "matches_expected_stage2": true,
+      "name": "07_andgate_pass_then_reheal_pass",
+      "observed_final_verdict": "EQUIVALENT",
+      "observed_invocations": 2,
+      "observed_labels": [
+        "initial",
+        "reheal_iter_1"
+      ],
+      "observed_product_ready": true,
+      "observed_short_circuits": 0,
+      "observed_stage2_invocations": 2,
+      "observed_statuses": [
+        "PASS",
+        "PASS"
+      ],
+      "observed_verdicts": [
+        "EQUIVALENT",
+        "EQUIVALENT"
+      ],
+      "retry_safety_ok": true,
+      "runtime_s": 0.9038,
+      "stages_typed_len": 2,
+      "verdict_alignment": [
+        true,
+        true
+      ]
+    },
+    {
+      "count_eq_stages_typed_len": true,
+      "expected_invocations": 1,
+      "expected_product_ready_class": "fail",
+      "expected_short_circuits": 1,
+      "expected_stage2_invocations": 0,
+      "expected_verdicts": [
+        "NOT_EQUIVALENT"
+      ],
+      "is_false_equivalent": false,
+      "is_neq_on_reheal": false,
+      "matches_expected_invocations": true,
+      "matches_expected_short_circuits": true,
+      "matches_expected_stage2": true,
+      "name": "08_initial_neq_andgate",
+      "observed_final_verdict": "NOT_EQUIVALENT",
+      "observed_invocations": 1,
+      "observed_labels": [
+        "initial"
+      ],
+      "observed_product_ready": false,
+      "observed_short_circuits": 1,
+      "observed_stage2_invocations": 0,
+      "observed_statuses": [
+        "FAIL"
+      ],
+      "observed_verdicts": [
+        "NOT_EQUIVALENT"
+      ],
+      "retry_safety_ok": true,
+      "runtime_s": 0.0606,
+      "stages_typed_len": 1,
+      "verdict_alignment": [
+        true
+      ]
+    },
+    {
+      "count_eq_stages_typed_len": true,
+      "expected_invocations": 2,
+      "expected_product_ready_class": "fail",
+      "expected_short_circuits": 1,
+      "expected_stage2_invocations": 1,
+      "expected_verdicts": [
+        "EQUIVALENT",
+        "ERROR"
+      ],
+      "is_false_equivalent": false,
+      "is_neq_on_reheal": false,
+      "matches_expected_invocations": true,
+      "matches_expected_short_circuits": true,
+      "matches_expected_stage2": true,
+      "name": "09_pass_then_silent_reheal_failure",
+      "observed_final_verdict": "ERROR",
+      "observed_invocations": 2,
+      "observed_labels": [
+        "initial",
+        ""
+      ],
+      "observed_product_ready": false,
+      "observed_short_circuits": 1,
+      "observed_stage2_invocations": 1,
+      "observed_statuses": [
+        "PASS",
+        "ERROR"
+      ],
+      "observed_verdicts": [
+        "EQUIVALENT",
+        "ERROR"
+      ],
+      "retry_safety_ok": true,
+      "runtime_s": 0.0203,
+      "stages_typed_len": 2,
+      "verdict_alignment": [
+        true,
+        true
+      ]
+    }
+  ],
+  "match_rates": {
+    "matches_expected_invocations": 1.0,
+    "matches_expected_short_circuits": 1.0,
+    "matches_expected_stage2": 1.0,
+    "verdict_alignment_rate": 1.0
+  },
+  "metrics": {
+    "count_eq_stages_typed_len_invariant": true,
+    "false_equivalent_rate": 0.0,
+    "gate_fire_count_per_run": {
+      "1": 3,
+      "2": 6
+    },
+    "gate_short_circuit_count_per_run": {
+      "0": 3,
+      "1": 6
+    },
+    "gate_short_circuit_rate": 0.6667,
+    "mean_runtime_s": 0.4788,
+    "n_neq_on_reheal_cases": 2,
+    "n_neq_on_reheal_safe": 2,
+    "p95_runtime_s": 1.8906,
+    "reproducibility": "byte_identical",
+    "retry_safety_rate": 1.0,
+    "timeout_propagation_rate": "covered_by_unit_test"
+  },
+  "n_cases": 9
+}

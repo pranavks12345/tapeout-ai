@@ -1,0 +1,99 @@
+{
+  "eval_name": "billion_dollar_wedge_discovery",
+  "task_type": "strategy_audit_planning_only",
+  "git_sha": "f7f1b73b517db96b7f74c51c8bf1bf21d4c59a2e",
+  "git_branch": "b9-followup-2-strict-timeout",
+  "started_at": "2026-05-13T00:00:00Z",
+  "finished_at": "2026-05-13T23:59:00Z",
+  "engine_version": null,
+  "notes": "Planning-only task. No FEC engine invocation. No source code modified. No tests run. The eight standard eval-harness metrics in .claude/skills/eval-harness/SKILL.md DO NOT apply to this task per docs/TESTING_RULES.md §6. This results.json captures planning-deliverable metrics instead.",
+  "config": null,
+  "deliverable_metrics": {
+    "wedge_candidates_generated": 21,
+    "wedge_candidates_required": 15,
+    "wedge_candidates_pass": true,
+    "competitor_profiles_covered": 12,
+    "white_spaces_identified": 8,
+    "category_options_considered": 6,
+    "top_5_memos_written": 5,
+    "non_obvious_pivots_evaluated": 11,
+    "hard_kill_criteria_defined": 6,
+    "soft_kill_criteria_defined": 5,
+    "validation_sprint_target_count": 20,
+    "validation_sprint_buyer_profiles": 5,
+    "validation_sprint_discovery_questions": 10,
+    "validation_sprint_pass_threshold_metrics": 5,
+    "top_level_docs_written": 5,
+    "artifacts_written": 21,
+    "prompts_written": 5,
+    "source_code_files_modified": 0,
+    "tests_modified": 0,
+    "engine_invocations": 0
+  },
+  "competitor_research_coverage": [
+    {"competitor": "ChipAgents (Alpha Design AI)", "covered": true, "primary_overlap": "AI-EDA productivity"},
+    {"competitor": "Silimate", "covered": true, "primary_overlap": "Frontend chip copilot"},
+    {"competitor": "Bronco AI", "covered": true, "primary_overlap": "UVM/sim verification agents"},
+    {"competitor": "Tattvam AI", "covered": true, "primary_overlap": "Physical design (out of our scope)"},
+    {"competitor": "Visibl Semiconductors", "covered": true, "primary_overlap": "Closest direct competitor (drift-catch / Gate)"},
+    {"competitor": "PrimisAI / RapidGPT", "covered": true, "primary_overlap": "NL→RTL generation"},
+    {"competitor": "Moores Lab AI", "covered": true, "primary_overlap": "End-to-end agentic + UVM gen"},
+    {"competitor": "Cadence (Conformal + Cerebrus + Verisium + ChipStack)", "covered": true, "primary_overlap": "Enterprise FEC + agentic"},
+    {"competitor": "Synopsys (Formality + DSO/VSO/ASO/TSO.ai + Copilot)", "covered": true, "primary_overlap": "Enterprise FEC + agentic"},
+    {"competitor": "Siemens (Questa One + JasperGold)", "covered": true, "primary_overlap": "Enterprise agentic + formal"},
+    {"competitor": "Caspia Technologies (CODAx)", "covered": true, "primary_overlap": "RTL security verification (different verdict type)"},
+    {"competitor": "MCP4EDA / EDA Tools MCP / Gateflow", "covered": true, "primary_overlap": "MCP-for-EDA (no proof primitive)"}
+  ],
+  "wedge_ranking_top_5": [
+    {"rank": 1, "wedge_id": "K", "name": "Verification oracle MCP for AI agents", "score": 7.81},
+    {"rank": 2, "wedge_id": "A", "name": "Proof-backed RTL PR review (current wedge)", "score": 7.45},
+    {"rank": 3, "wedge_id": "B", "name": "Independent verification firewall", "score": 7.43},
+    {"rank": 4, "wedge_id": "H", "name": "AI-RTL trust leaderboard", "score": 7.05},
+    {"rank": 5, "wedge_id": "A+K+H_bundle", "name": "One-of-one company (AI Hardware Trust Layer)", "score": "synthesis"}
+  ],
+  "recommended_direction": {
+    "wedge": "A + K + H bundled (with L at Phase 3+)",
+    "category_name": "AI Hardware Trust Layer",
+    "tagline": "We prove what AI ships.",
+    "current_wedge_verdict": "Continue + amend scope (bundle MCP + leaderboard from Day 0; add audit-ledger at Phase 3+)",
+    "pivot_decision": "No company pivot. Scope amendments captured in docs/PIVOT_DECISION.md",
+    "validation_before_build": true,
+    "validation_sprint_days": 7,
+    "build_window_after_validation_days": 14
+  },
+  "key_findings": [
+    "No commercial proof-grade MCP server exists in the public 2026 landscape; this is a low-effort high-differentiation addition.",
+    "Visibl Semiconductors is the closest direct competitor (on-prem + closed-source); we differentiate on OSS + GitHub-native + proof-backed.",
+    "Incumbents (Cadence / Synopsys / Siemens) cannot ship a free GitHub Action without cannibalizing per-seat licenses; structural moat.",
+    "No commercial neutral leaderboard for AI-EDA tool soundness exists; owning this is category-defining.",
+    "Compliance / regulated verticals (ISO 26262 / DO-254 / CMMC) have no current vendor for AI-touched IP attestation; Phase 3+ expansion.",
+    "Academic AI-repair research (RTLFixer / R3A / SpecLoop / RTL-Repair / FixRTL) shows the recipe works; nobody ships it commercially with a soundness contract — our Phase 6 lane.",
+    "The current STARTUP_STRATEGY.md wedge (Action-only) survives the audit but is too narrow as a billion-dollar company; the same engine must ship three surfaces from Day 0."
+  ],
+  "kill_criteria_summary": {
+    "hard_kills": 6,
+    "soft_kills": 5,
+    "load_bearing_invariants": [
+      "B9 soundness contract",
+      "false_equivalent_rate = 0 on labeled cohorts",
+      "UNDETERMINED is acceptable",
+      "No published claim without checked-in results.json",
+      "No side-effect cleanup",
+      "No Stage 4 / physical-design work"
+    ]
+  },
+  "scope_amendments_recommended_for_docs": [
+    {"file": "docs/STARTUP_STRATEGY.md", "section": "§1", "change": "company in one sentence reframed as 'AI Hardware Trust Layer'"},
+    {"file": "docs/STARTUP_STRATEGY.md", "section": "§2", "change": "wedge bundles GitHub Action + MCP server + public leaderboard from Day 0"},
+    {"file": "docs/STARTUP_STRATEGY.md", "section": "§5", "change": "split MCP into 'agent-orchestration-platform' (forbidden) and 'MCP server as tool exposure' (allowed)"},
+    {"file": "docs/DEFERRED_WORK.md", "section": "MCP / agent orchestration platform", "change": "same split as above"},
+    {"file": "docs/EXECUTION_ROADMAP.md", "section": "Phase 2", "change": "add T4-B: MCP server (`tapeout-verify`)"},
+    {"file": "docs/EXECUTION_ROADMAP.md", "section": "Phase 3", "change": "add T6-B: first leaderboard publication"},
+    {"file": "docs/EXECUTION_ROADMAP.md", "section": "Phase 4", "change": "add T-Audit: signed results.json + audit-ledger spec"},
+    {"file": "docs/SCALING_OPERATING_MODEL.md", "section": "Stage 3 gates", "change": "add MCP catalog listing as a Stage 3 gate"},
+    {"file": "CLAUDE.md", "section": "§3 (priority order)", "change": "renumbered to include MCP server position 6, leaderboard position 9, audit-ledger position 11"},
+    {"file": "CLAUDE.md", "section": "§6 (repo layout)", "change": "add references to the 5 new top-level docs"}
+  ],
+  "reproducibility": "documents-only; verdict-reproducible across re-reads since no engine call was made",
+  "product_readiness_verdict": "planning-only — not subject to product-readiness gate per TESTING_RULES.md §6"
+}

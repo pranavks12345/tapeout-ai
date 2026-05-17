@@ -1,0 +1,119 @@
+{
+  "task_name": "orchestrator_reheal_loop_typed_binding",
+  "created_at": "2026-05-14T21:39:32.814683+00:00",
+  "completed_at": "2026-05-14",
+  "git_sha": "f7f1b73b517db96b7f74c51c8bf1bf21d4c59a2e",
+  "branch": "test-realism-enforcement",
+  "engine_version": "orchestrator_reheal_loop_typed_binding.v1 (extends apply_fec_gate_against_original binding into the outer healing loop; every Stage 1 invocation is FEC-gated)",
+  "config": {
+    "fec_gate_helper": "agents.stage1_healing.stage1_orchestrator.apply_fec_gate_against_original",
+    "fec_engine": "shared.formal_equivalence.formal_equivalence_check",
+    "default_fec_gate_timeout_seconds": 120.0,
+    "timeout_policy": "STRICT",
+    "cohort_path": "runs/orchestrator_reheal_loop_typed_binding/results/cohort.json",
+    "cohort_n_cases": 9,
+    "cohort_n_mutations": 4,
+    "cohort_max_outer_loops": 2,
+    "stage2_advances_on": "ALL Stage1Result.stage_result.status == StageStatus.PASS (initial AND every re-heal)",
+    "stage1_legacy_success_consulted_for_gate": false,
+    "reheal_compares_against": "captured user-original RTL (overridden onto Stage1Result.original_code before each re-heal gate)"
+  },
+  "metrics": {
+    "gate_fire_count_per_run": {"1": 3, "2": 6},
+    "gate_short_circuit_count_per_run": {"0": 3, "1": 6},
+    "gate_short_circuit_rate": 0.6667,
+    "false_equivalent_rate": 0.0,
+    "false_not_equivalent_rate": 0.0,
+    "undetermined_rate": 0.1111,
+    "cex_extraction_success_rate": 1.0,
+    "timeout_rate": 0.0,
+    "retry_safety_rate": 1.0,
+    "n_neq_on_reheal_cases": 2,
+    "n_neq_on_reheal_safe": 2,
+    "timeout_propagation_rate": "covered_by_unit_test (test_reheal_timeout_propagates)",
+    "mean_runtime_s": 0.4788,
+    "p95_runtime_s": 1.8906,
+    "reproducibility": "byte_identical",
+    "count_eq_stages_typed_len_invariant": true,
+    "expected_advance_match_rate": 1.0,
+    "repair_success_rate": null
+  },
+  "cohort_summary": {
+    "n_cases": 9,
+    "n_initial_only": 3,
+    "n_with_reheal": 6,
+    "n_neq_on_reheal": 2,
+    "n_undetermined_on_reheal": 1,
+    "n_error_on_reheal": 1,
+    "n_pass_on_reheal": 2,
+    "n_false_equivalent": 0,
+    "n_unsafe_advances_to_stage2": 0,
+    "verdict_sequences": [
+      ["EQUIVALENT"],
+      ["NOT_EQUIVALENT"],
+      ["EQUIVALENT", "EQUIVALENT"],
+      ["EQUIVALENT", "NOT_EQUIVALENT"],
+      ["EQUIVALENT", "UNDETERMINED"],
+      ["EQUIVALENT", "NOT_EQUIVALENT"],
+      ["EQUIVALENT", "EQUIVALENT"],
+      ["NOT_EQUIVALENT"],
+      ["EQUIVALENT", "ERROR"]
+    ]
+  },
+  "tests": {
+    "unit": {
+      "command": "python -m pytest tests/unit/test_formal_equivalence.py tests/unit/test_healer_window.py tests/unit/test_pipeline_contracts.py tests/unit/test_orchestrator_s1_binding.py tests/unit/test_orchestrator_reheal_loop_binding.py -q",
+      "passed": 249,
+      "skipped": 1,
+      "failed": 0,
+      "delta_vs_orchestrator_s1_typed_binding": "+14 new re-heal-loop binding tests; baseline was 235 passed / 1 skipped / 0 failed",
+      "log": "logs/pytest_unit.log"
+    },
+    "integration": {
+      "command": "python -m pytest tests/integration/test_s1_fec_gate.py tests/integration/test_orchestrator_s1_binding.py tests/integration/test_orchestrator_reheal_loop_binding.py -v",
+      "passed": 7,
+      "skipped": 0,
+      "failed": 0,
+      "of_which_new_this_task": 2,
+      "log": "logs/pytest_integration.log"
+    },
+    "five_required_tests": {
+      "1_initial_pass_then_reheal_pass_two_typed": "test_reheal_pass_emits_two_typed_entries_and_advances + test_real_yosys_clean_path_no_reheal_one_gate_fire — PASS",
+      "2_reheal_neq_blocks_stage2_reentry": "test_reheal_neq_halts_outer_loop + test_mutation_neq_never_reaches_stage2_after_reheal + test_real_yosys_catches_reheal_mutation_and_halts — PASS",
+      "3_reheal_undetermined_fails_closed": "test_reheal_undetermined_fails_closed — PASS (cohort case 05)",
+      "4_reheal_gate_exception_publishes_error": "test_reheal_gate_exception_publishes_error_and_blocks + test_silent_reheal_failure_is_treated_as_error — PASS (cohort case 09)",
+      "5_integration_real_yosys_two_stage1_invocations": "test_real_yosys_catches_reheal_mutation_and_halts (real Yosys catches +→- mutation on re-heal; orchestrator stops; Stage 2 NOT re-entered) — PASS"
+    },
+    "additional_categories": {
+      "multiple_retries_preserve_history": "test_multiple_retries_preserve_prior_failure_history — PASS",
+      "artifact_propagation": "test_artifact_log_propagation_survives_retries — PASS",
+      "regression_prior_bypass_closed": "test_regression_unsafe_bypass_path_is_closed — PASS",
+      "compare_against_user_original_rtl": "test_reheal_compares_against_user_original_not_broken_stage3 — PASS",
+      "count_invariant": "test_count_equals_stages_typed_length — PASS"
+    }
+  },
+  "cases": [],
+  "claim_boundaries_path": "artifacts/claim_boundaries.md",
+  "next_prompt_path": "prompts/next_prompt.md",
+  "test_realism_summary_path": "artifacts/test_realism_summary.json",
+  "readiness_verdict": "product-ready",
+  "readiness_verdict_scope": "Orchestrator-side re-heal loop FEC-gate binding — every Stage 1 invocation in PipelineOrchestrator.run() (initial entry AND every outer-loop re-heal) is gated by the typed FEC gate; non-PASS verdict on ANY invocation halts the loop and refuses to re-enter Stage 2 / Stage 3.",
+  "readiness_verdict_rationale": [
+    "All 5 required test cases (4 unit + 1 integration) pass; +9 supporting tests cover invariants, regression pin, artifact propagation, and edge cases.",
+    "Full unit suite green: 249 passed / 1 skipped / 0 failed (+14 over the 235-baseline locked by orchestrator_s1_typed_binding).",
+    "Integration suite green: 7 passed / 0 failed (+2 from this task).",
+    "false_equivalent_rate = 0.0 on the 9-case cohort (4 mutation cases all caught by real Yosys).",
+    "retry_safety_rate = 1.0 — 2/2 NEQ-on-reheal cases blocked Stage 2 re-entry.",
+    "Reproducibility = byte_identical across two cohort runs.",
+    "Invariant: stage1_gate_invocation_count == len(stages_typed) holds on every cohort case (one typed StageResult published per gate fire).",
+    "Strict timeout policy: defensive clamp at orchestrator boundary applies to every invocation (initial AND re-heal).",
+    "Legacy Stage1Result.success field remains never consulted; the regression test pins this for the re-heal path explicitly.",
+    "Re-heal gate compares against captured user-original RTL, not the broken Stage 3 output (audit §6 E7 closed)."
+  ],
+  "readiness_verdict_explicit_non_claims": [
+    "NOT product-ready for the whole pipeline. Stage 2 / 3 / Timing / Stage 4 still write to legacy fields; PipelineRunResult.product_ready reflects only Stage 1 invocations today.",
+    "NOT product-ready on multi-module / SystemVerilog / picorv32 / ibex. Multi-module top-selection is the measurement limitation inherited from s1_fec_gate_against_original.",
+    "NOT a global wall-clock budget enforcement. That is orchestrator_budget_resume.",
+    "NOT a closure of Stage 4's cross-stage 'back to Stage 1' re-heal trigger (audit B4). Out of scope."
+  ]
+}

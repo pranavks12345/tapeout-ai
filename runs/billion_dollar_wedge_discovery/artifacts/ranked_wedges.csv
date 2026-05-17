@@ -1,0 +1,25 @@
+rank,wedge_id,wedge_name,total_avg,one_line_thesis,timing_in_company,kill_or_continue
+1,K,Verification oracle MCP for AI agents,7.81,Every AI agent that edits RTL needs a trusted equivalence verdict; we're it.,Phase 1 — bundled with A,CONTINUE
+2,A,Proof-backed RTL PR review (current wedge),7.45,Bottom-up GitHub Action that returns proof verdicts on every changed module.,Phase 0 — already underway,CONTINUE
+3,B,Independent verification firewall (tool-output verdict),7.43,Same engine, repositioned as the third-party oracle every AI-EDA tool calls.,Phase 1 — bundled with A+K,CONTINUE (as positioning frame)
+4,H,AI-RTL trust leaderboard / benchmark platform,7.05,Public neutral leaderboard for AI-EDA tools' output backed by proof verdicts.,Phase 2 — credibility flywheel,CONTINUE
+5,K+A+H bundle,One-of-one company: proof oracle + PR review + leaderboard,(synthesis),Stripe for AI-era hardware verification.,Phase 0–2,CONTINUE
+6,G,Verified AI repair loop for RTL,6.71,EQUIVALENT or UNDETERMINED → AI patch → re-verify; only verified patches ship.,Phase 6,CONTINUE (Phase 6)
+7,T,AI-generated hardware certification platform,6.29,Certification body for AI-touched IP (TÜV for chips).,Phase 3+ — combine with L,CONTINUE (later)
+8,L,Enterprise audit / attestation layer,6.05,Signed proof artifacts as audit ledger for AI-touched IP.,Phase 3+,CONTINUE (later)
+9,W,Enterprise trust ledger (same as L),6.05,Per-commit signed verdict ledger.,Phase 3+,SUBSUMED BY L
+10,C,Open-source RTL CI platform (Vercel for chips),5.86,Curated OSS EDA checks bundled as one Action.,Phase 4 surface of A,DEFER
+11,F,Workflow memory / proof KG (Phase 8),5.83,Workflow memory of which AI-mutations recur + which CEXes generalize.,Phase 8,DEFER
+12,E,Counterexample explanation + debug intelligence,5.71,Plain-language CEX explanations + fix suggestions inside the PR review.,Phase 4 feature of A,DEFER (as feature)
+13,S,Vercel for chips (broader),5.62,Broader dev platform framing of C.,Phase 4,DEFER
+14,J,FPGA / embedded hardware CI (small teams),5.29,GitHub-native CI for FPGA + embedded.,Phase 4 adjacency of A,DEFER
+15,M,Hardware security verification for AI-edited RTL,5.10,Catch security regressions in AI-edited RTL.,Phase 7,DEFER (Caspia adjacency)
+16,Q,AI safety layer for chip flows,4.81,Catch AI hallucinations in any AI-EDA output.,Subsumed by B+K,KILL (subsumed)
+17,V,Regression triage / failure clustering,4.81,Cluster simulation failures and surface root-cause classes.,Bronco adjacency,KILL (partner with Bronco)
+18,D,SystemVerilog semantic-risk lowering layer,4.71,Library of safe SV lowerings.,Component of A,KILL as standalone
+19,I,Post-silicon debug intelligence,4.71,Parse silicon logs + correlate with RTL changes.,Out of scope,KILL
+20,R,Sim + formal unified evidence lake,4.67,One artifact lake for proof + sim + waveforms.,Subsumed by F,KILL (subsumed)
+21,U,Frontend semantic equivalence (sv2v audit),4.48,Sv2v / yosys-slang / Surelog conversion validation.,Defensive moat of A,KILL as standalone
+22,P,Spec-to-proof traceability,4.38,Map requirements to formal properties + proof verdicts.,Phase 7 surface,DEFER
+23,N,DFT / test-pattern intelligence,3.62,AI DFT pattern generation.,Out of scope (Synopsys TSO.ai),KILL
+24,O,Analog / mixed-signal verification,3.43,AI for analog verification.,Out of scope (we're digital),KILL

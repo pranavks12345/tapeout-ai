@@ -154,6 +154,63 @@ but not in a checked-in file. Build the habit first.
 
 ---
 
+### H7. Test-realism reminder on `Stop` / `PreCompact`
+
+**Goal.** Surface the realism gate near the end of a session so a task
+that is about to be packaged cannot quietly ship with a missing or stale
+`artifacts/test_realism_summary.json`.
+
+**Hook type.** `Stop` (and optionally `PreCompact`).
+
+**Check.** For each `runs/<task>/` modified during the session, run:
+
+```bash
+python scripts/validate_test_realism.py runs/<task>
+```
+
+Behavior:
+
+- If the script reports `WARN` (e.g. summary missing on a non-product-ready
+  task): print the WARN lines and a copy-pasteable command to fill in the
+  summary. **Non-blocking.** Mid-task checkpoints are legitimate.
+- If the script reports `FAIL` (product-ready claim with no real evidence,
+  no negative on a behavior-changing surface, etc.): print the FAIL lines
+  and recommend running `/test-realism-review`. **Non-blocking by default**
+  — promote to blocking only after the standard has caught a real
+  regression in manual review.
+
+**Risk.** Low when advisory. The script is fast (sub-second; pure JSON +
+regex). False positives are rare because the gate only fires when
+`product_ready_claimed = true`.
+
+**Status.** **Safe to add as advisory after H2 lands.** Promote to
+blocking only after at least one near-miss is on record. The standing
+rule from CLAUDE_WORKFLOW_AUTOMATION.md applies: documentation first,
+script second, make target third, command fourth, hook fifth — and
+**advisory before blocking**.
+
+---
+
+### H8. Auto-include realism check in final packaging
+
+**Goal.** When `package_task_artifacts.py` runs, ensure the bundle
+includes a realism summary that has been validated.
+
+**Hook type.** Not a Claude hook — this is a script invariant. The
+`/package-task` flow today calls `validate_task_artifacts.py`, which now
+delegates to `validate_test_realism.py`. So packaging a bundle whose
+realism summary FAILs will fail the lifecycle step 15 check
+(per docs/TASK_LIFECYCLE.md).
+
+**Risk.** None — this is the natural consequence of the validator
+update. Documenting it here so future contributors know the realism gate
+is enforced at packaging time, not just at hook time.
+
+**Status.** **Already enforced** via the updated
+`validate_task_artifacts.py`. No new Claude hook required.
+
+---
+
 ## Hooks NOT worth adding (today)
 
 ### N1. Blocking-on-any-`Write` "did you write RESULTS.md yet?"
@@ -213,9 +270,11 @@ If we adopt hooks in priority order:
 | 1 | H3 (claim-boundary reminder) | public-doc edits |
 | 2 | H4 (tests reminder) | FEC engine edits |
 | 3 | H2 (validate on Stop, advisory) | run-dir present |
+| 3b | H7 (realism reminder on Stop, advisory) | run-dir present |
 | 4 | H5 (package reminder, advisory) | run-dir + RESULTS.md present |
 | 5 | H1 (FEC blast-radius blocker) | only after at least one near-miss in review |
 | 6 | H6 (allow-list blocker, opt-in) | only after allowed_files.txt is universally maintained |
+| 7 | H7 promoted to blocking | only after the realism gate has caught at least one false-positive product-ready claim |
 
 We do not skip phases. A phase that has not surfaced a real failure
 does not earn the next one.

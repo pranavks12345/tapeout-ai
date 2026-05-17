@@ -1,0 +1,5 @@
+agents/stage1_healing/stage1_orchestrator.py
+agents/stage1_healing/ultimate_stage1_orchestrator.py
+tests/unit/test_pipeline_contracts.py
+tests/integration/test_s1_fec_gate.py
+runs/s1_fec_gate_against_original/**

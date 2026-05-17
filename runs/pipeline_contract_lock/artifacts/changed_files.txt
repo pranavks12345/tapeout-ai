@@ -1,0 +1,14 @@
+shared/types.py
+tests/unit/test_pipeline_contracts.py
+docs/PIPELINE_CONTRACTS.md
+runs/pipeline_contract_lock/RESULTS.md
+runs/pipeline_contract_lock/results/results.json
+runs/pipeline_contract_lock/artifacts/claim_boundaries.md
+runs/pipeline_contract_lock/artifacts/current_contract_inventory.md
+runs/pipeline_contract_lock/artifacts/contract_schema_summary.md
+runs/pipeline_contract_lock/artifacts/migration_plan.md
+runs/pipeline_contract_lock/artifacts/changed_files.txt
+runs/pipeline_contract_lock/artifacts/allowed_files.txt
+runs/pipeline_contract_lock/logs/pytest_contracts.log
+runs/pipeline_contract_lock/logs/validation.log
+runs/pipeline_contract_lock/prompts/next_prompt.md

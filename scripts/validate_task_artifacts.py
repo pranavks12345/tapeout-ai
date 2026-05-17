@@ -23,6 +23,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
+# Import the realism validator. It lives next to this file under scripts/.
+_THIS_DIR = Path(__file__).resolve().parent
+if str(_THIS_DIR) not in sys.path:
+    sys.path.insert(0, str(_THIS_DIR))
+try:
+    import validate_test_realism as _realism  # type: ignore
+except Exception:  # pragma: no cover — only fires if the file is missing
+    _realism = None  # type: ignore
+
 REQUIRED_FILES = [
     "RESULTS.md",
     "results/results.json",
@@ -134,6 +143,72 @@ def _check_no_empty_log_dir(run_dir: Path) -> CheckResult:
     return CheckResult("logs/ exists", True)
 
 
+def _check_test_realism(run_dir: Path) -> list[CheckResult]:
+    """Run the realism validator (if importable) and translate its
+    findings into structural CheckResults.
+
+    The translation rules:
+      - realism FAIL  → structural FAIL (this gates validate_task_artifacts).
+      - realism WARN  → structural PASS with a "(WARN)" detail line so
+                        a reviewer notices without breaking older runs.
+      - realism PASS  → structural PASS.
+      - realism module missing → emit a single WARN-style PASS line
+                        (we never block on a tooling-import failure).
+    """
+    if _realism is None:
+        return [
+            CheckResult(
+                "test realism validator importable",
+                True,
+                "validate_test_realism.py not importable — skipping (WARN)",
+            )
+        ]
+    try:
+        report = _realism.validate(run_dir)
+    except Exception as exc:  # pragma: no cover
+        return [
+            CheckResult(
+                "test realism validator ran",
+                False,
+                f"validator crashed: {exc}",
+            )
+        ]
+    out: list[CheckResult] = []
+    if report.status == "FAIL":
+        for f in report.findings:
+            if f.level == "FAIL":
+                out.append(
+                    CheckResult(
+                        f"realism gate {f.code}",
+                        False,
+                        f.message,
+                    )
+                )
+        if not out:
+            out.append(
+                CheckResult("realism gate", False, "validator reported FAIL with no findings detail")
+            )
+    elif report.status == "WARN":
+        for f in report.findings:
+            if f.level == "WARN":
+                out.append(
+                    CheckResult(
+                        f"realism gate {f.code} (WARN)",
+                        True,
+                        f.message,
+                    )
+                )
+        if not out:
+            out.append(
+                CheckResult("realism gate", True, "validator reported WARN with no findings detail")
+            )
+    else:
+        out.append(
+            CheckResult("realism gate", True, "PASS")
+        )
+    return out
+
+
 def validate(run_dir: Path) -> tuple[bool, list[CheckResult]]:
     results: list[CheckResult] = []
 
@@ -169,6 +244,11 @@ def validate(run_dir: Path) -> tuple[bool, list[CheckResult]]:
             "" if cb else "no claim_boundaries-like file found under artifacts/",
         )
     )
+
+    # Realism gate. FAIL findings propagate as structural FAILs; WARN
+    # findings surface as PASS rows with explanatory detail so older runs
+    # without a realism summary still pass overall.
+    results.extend(_check_test_realism(run_dir))
 
     ok = all(r.ok for r in results)
     return ok, results
