@@ -1,0 +1,33 @@
+{
+  "task_name": "timing_typed_contract_migration",
+  "task_kind": "implementation",
+  "surface": "timing",
+  "test_counts_by_category": {
+    "toy_unit": 15,
+    "synthetic": 0,
+    "real_inspired": 4,
+    "real_subset": 1,
+    "real": 0,
+    "negative": 9,
+    "mutation": 0,
+    "regression": 3,
+    "artifact_inspection": 1,
+    "reproducibility": 2
+  },
+  "real_or_real_subset_count": 5,
+  "mutation_count": 0,
+  "negative_count": 9,
+  "regression_count": 3,
+  "artifact_inspection_count": 1,
+  "reproducibility_runs": 2,
+  "synthetic_count": 0,
+  "toy_unit_count": 15,
+  "behavior_changing_surface": true,
+  "proof_or_fec_surface": false,
+  "real_fixtures_impossible": false,
+  "real_fixtures_impossible_reason": "",
+  "product_ready_claimed": true,
+  "realism_gate_passed": true,
+  "reasons_if_failed": [],
+  "notes": "Timing is a *numeric margin* surface, not a formal-proof surface — mutation testing in the FEC sense (behaviour-changing RTL that the engine MUST NOT call EQUIVALENT) does NOT apply here. The Timing typed surface NEVER claims Verdict.EQUIVALENT by construction, which is enforced by a dedicated unit test (`test_pass_never_carries_verdict_equivalent`) and by the cohort soundness check (`false_equivalent_rate=0.0`). Equivalent rigour is achieved via heavy regression coverage (WNS=0 with setup violations — the CLAUDE.md §2 reality-check pin; legacy timing_passed-vs-typed-status decoupling; cohort case 09) and strong negative coverage (Docker missing, PDK missing, synth failure, STA crash, agent exception, WNS<0). Real-RTL fixtures: tiny_counter + andgate (real_inspired, cohort + direct TimingAgent.analyze with _check_docker stubbed False; also covers the publisher's PASS/FAIL/Docker-missing branches) and picorv32_regs (real_subset, the same publisher path on a real upstream module). The cohort runs 9 cases with byte-identical reproducibility across two runs. timing_typed_publish_rate=1.0, false_pass_rate=0.0, false_equivalent_rate=0.0, regression_safe_rate=1.0. product_ready is True at this *scoped* task level (Timing typed contract surface lands and binds correctly); end-to-end pipeline product-ready remains False because Stage 4 typed surface still needs to migrate."
+}

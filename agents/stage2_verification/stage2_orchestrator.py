@@ -168,7 +168,12 @@ class Stage2Orchestrator:
             merged_code = ""
             for f in others + [last]:
                 merged_code += f"// === {f.name} ===\n{f.read_text()}\n\n"
-            merged_path = self._tmp.create_file(merged_code, suffix='.v', prefix='merged_')
+            # Use `content=` keyword to avoid colliding with `suffix`
+            # (first positional of TempFileManager.create_file). The
+            # cosmetic `prefix=` was unsupported and is dropped — the
+            # constructor-time TempFileManager(prefix="stage2") already
+            # differentiates tempfile names.
+            merged_path = self._tmp.create_file(content=merged_code, suffix='.v')
             design_path = merged_path
         else:
             foundation_path = design_path
@@ -613,7 +618,10 @@ class Stage2Orchestrator:
     def _write_tb(self, tb_code):
         if not tb_code: return None
         try:
-            return self._tmp.create_file(tb_code, suffix='.v', prefix='tb_')
+            # Use `content=` keyword to avoid colliding with `suffix`
+            # (first positional). Closes the kwarg-collision bug from
+            # `end_to_end_real_corpus_validation`.
+            return self._tmp.create_file(content=tb_code, suffix='.v')
         except Exception:
             return None
 

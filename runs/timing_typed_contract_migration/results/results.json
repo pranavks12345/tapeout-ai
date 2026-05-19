@@ -1,0 +1,74 @@
+{
+  "task_name": "timing_typed_contract_migration",
+  "created_at": "2026-05-17T01:52:00+00:00",
+  "git_sha": "2928491a167b029aa62908e9fcba9e6ed672c61a",
+  "engine_version": "timing_typed_contract_migration_v1",
+  "config": {
+    "timing_outcome_drives_typed_status": true,
+    "timing_pass_carries_verdict_undetermined": true,
+    "timing_pass_never_claims_equivalent": true,
+    "stage_name_used": "ORCHESTRATOR_with_stage_kind=TIMING",
+    "stage_kind_tag": "TIMING",
+    "cohort_cases": 9,
+    "reproducibility_runs": 2,
+    "timing_publication_gated_on_stage3_published": true
+  },
+  "metrics": {
+    "timing_typed_publish_rate": 1.0,
+    "timing_pass_rate": 0.2222,
+    "timing_fail_rate": 0.2222,
+    "timing_undetermined_rate": 0.0,
+    "timing_error_rate": 0.5556,
+    "false_pass_rate": 0.0,
+    "false_equivalent_rate": 0.0,
+    "regression_safe_rate": 1.0,
+    "mean_runtime_s": 7.9e-05,
+    "p95_runtime_s": 0.000566,
+    "reproducibility": "byte_identical",
+    "expected_status_match_rate": 1.0,
+    "expected_verdict_match_rate": 1.0,
+    "stage_kind_is_timing_rate": 1.0
+  },
+  "cases": [
+    {"name": "01_tiny_counter_timing_pass", "status": "PASS", "verdict": "UNDETERMINED"},
+    {"name": "02_andgate_timing_pass", "status": "PASS", "verdict": "UNDETERMINED"},
+    {"name": "03_wns_negative_fail", "status": "FAIL", "verdict": "UNDETERMINED"},
+    {"name": "04_docker_missing_error", "status": "ERROR", "verdict": "ERROR"},
+    {"name": "05_liberty_missing_error", "status": "ERROR", "verdict": "ERROR"},
+    {"name": "06_synth_failed_error", "status": "ERROR", "verdict": "ERROR"},
+    {"name": "07_sta_crashed_error", "status": "ERROR", "verdict": "ERROR"},
+    {"name": "08_agent_exception_error", "status": "ERROR", "verdict": "ERROR"},
+    {"name": "09_regression_wns_zero_with_violations_fail", "status": "FAIL", "verdict": "UNDETERMINED"}
+  ],
+  "tests": {
+    "unit": {
+      "path": "tests/unit/test_timing_typed_contract.py",
+      "count": 22,
+      "passed": 22,
+      "failed": 0
+    },
+    "integration": {
+      "path": "tests/integration/test_timing_typed_contract.py",
+      "count": 5,
+      "passed": 5,
+      "failed": 0
+    },
+    "full_unit_suite": {
+      "passed": 302,
+      "skipped": 1,
+      "failed": 0,
+      "baseline_passed": 280,
+      "delta": "+22 (new Timing typed contract tests)"
+    },
+    "full_integration_suite": {
+      "passed": 107,
+      "failed": 0,
+      "baseline_passed": 102,
+      "delta": "+5 (new Timing typed contract integration tests)"
+    }
+  },
+  "readiness_verdict": "product-ready (scoped to Timing typed contract migration; end-to-end pipeline not product-ready until Stage 4 typed surface migrates)",
+  "claim_boundaries_path": "artifacts/claim_boundaries.md",
+  "next_prompt_path": "prompts/next_prompt.md",
+  "test_realism_summary_path": "artifacts/test_realism_summary.json"
+}

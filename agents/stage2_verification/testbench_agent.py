@@ -599,7 +599,13 @@ endmodule
         return compile_check(combined)
 
     def _save_temp(self, code, prefix) -> Path:
-        return self._tmp.create_file(code, suffix='.v', prefix=prefix + '_')
+        # Use `content=` keyword to avoid colliding with `suffix` (the
+        # first positional param of TempFileManager.create_file). The
+        # `prefix` arg here is cosmetic — the constructor-time
+        # TempFileManager(prefix="testbench") already differentiates
+        # tempfile names. Closes the kwarg-collision bug surfaced by
+        # `end_to_end_real_corpus_validation` (Finding 1).
+        return self._tmp.create_file(content=code, suffix='.v')
 
     def _assess(self, cov):
         if not cov: return TestbenchQuality.BROKEN

@@ -257,6 +257,14 @@ def _patched(monkeypatch, *, stage1_cls=_FakeStage1Orchestrator,
     monkeypatch.setattr(po, "Stage1Orchestrator", stage1_cls)
     monkeypatch.setattr(po, "Stage2Orchestrator", _Stage2Spy)
     monkeypatch.setattr(po, "Stage3Orchestrator", stage3_cls)
+    # Defang Timing + Stage 4 — on machines with Docker + OpenROAD
+    # available, the default paths would launch real synth/STA
+    # containers and stall for minutes. This binding suite is about
+    # the re-heal loop's typed gate invocation count, not Stage 4.
+    monkeypatch.setattr(po.PipelineOrchestrator, "_run_timing",
+                        lambda *a, **k: None)
+    monkeypatch.setattr(po.PipelineOrchestrator, "_run_stage4",
+                        lambda *a, **k: None)
 
     def _quick_verify(self, design_path, unified_db):
         return {

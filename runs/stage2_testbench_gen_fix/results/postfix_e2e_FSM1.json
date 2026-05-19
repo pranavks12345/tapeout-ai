@@ -1,0 +1,494 @@
+{
+  "path": "benchmarks/designs/fsms/FSM1/2012_q2b.v",
+  "subprocess_rc": 0,
+  "subprocess_timed_out": false,
+  "subprocess_elapsed_s": 175.29,
+  "log_path": "runs/end_to_end_real_corpus_validation/logs/per_module/2012_q2b.log",
+  "pipeline_dump": {
+    "input_path": "/Users/sriyajammula/Documents/TapeOut AI/rtl-autopilot/benchmarks/designs/fsms/FSM1/2012_q2b.v",
+    "elapsed_seconds": 174.79998016357422,
+    "stages_typed": [
+      {
+        "stage": "STAGE_1",
+        "status": "PASS",
+        "verdict": "EQUIVALENT",
+        "claim_strength": "PROVEN",
+        "message": "Stage 1 FEC gate against original: verdict=EQUIVALENT, runtime=0.03s",
+        "started_at": "2026-05-18T10:27:25.496422+00:00",
+        "finished_at": "2026-05-18T10:27:25.530110+00:00",
+        "runtime_seconds": 0.03369593620300293,
+        "timed_out": false,
+        "timeout_seconds": 120.0,
+        "evidence": [
+          {
+            "kind": "FEC",
+            "path": "stage1/fec_against_original.yosys.log",
+            "description": "Yosys-based FEC verdict: gold=original_user_rtl, gate=stage1_healed_rtl, status=EQUIVALENT.",
+            "required": false,
+            "exists": false,
+            "sha256": null,
+            "metadata": {
+              "fec_status": "equivalent",
+              "fec_runtime_s": 0.033232927322387695
+            }
+          }
+        ],
+        "counterexample": {
+          "exists": false,
+          "path": null,
+          "cycle": null,
+          "signal_count": null,
+          "summary": null,
+          "raw_path": null,
+          "metadata": {}
+        },
+        "metrics": {
+          "fec_status_raw": "equivalent",
+          "fec_runtime_s": 0.033232927322387695,
+          "compile_clean": false,
+          "heal_applied": true,
+          "rolled_back_on_not_equivalent": false,
+          "errors_remaining": 2,
+          "total_errors_fixed": 0,
+          "gate_label": "initial",
+          "gate_invocation_index": 1
+        },
+        "warnings": [],
+        "errors": [],
+        "next_recommended_action": "Ship to Stage 2."
+      },
+      {
+        "stage": "STAGE_2",
+        "status": "PASS",
+        "verdict": "UNDETERMINED",
+        "claim_strength": "INCONCLUSIVE",
+        "message": "Stage 2 PASS: coverage 1.000 \u2265 floor 0.01, 1 iter, no errors. Verification PASS \u2014 not a formal proof.",
+        "started_at": "2026-05-18T10:27:25.530503+00:00",
+        "finished_at": "2026-05-18T10:27:48.633325+00:00",
+        "runtime_seconds": 23.1028,
+        "timed_out": false,
+        "timeout_seconds": null,
+        "evidence": [
+          {
+            "kind": "ARTIFACT",
+            "path": "stage2/testbench.v",
+            "description": "AI-generated testbench (5153 chars) used to drive simulation",
+            "required": false,
+            "exists": true,
+            "sha256": null,
+            "metadata": {
+              "chars": 5153
+            }
+          },
+          {
+            "kind": "SIMULATION",
+            "path": "/var/folders/3w/hts1hz816m7c9k0f5bz3lc6c0000gn/T/rtl_sim_1779100066462.vcd",
+            "description": "iverilog VCD waveform \u2014 signal toggle evidence",
+            "required": false,
+            "exists": true,
+            "sha256": null,
+            "metadata": {}
+          },
+          {
+            "kind": "COVERAGE",
+            "path": "stage2/coverage_summary.json",
+            "description": "Stage 2 coverage summary: overall=1.000, signals=4/4",
+            "required": true,
+            "exists": true,
+            "sha256": null,
+            "metadata": {
+              "overall": 1.0,
+              "signals_total": 4,
+              "signals_toggled": 4
+            }
+          }
+        ],
+        "counterexample": null,
+        "metrics": {
+          "testbench_code_chars": 5153,
+          "sim_compile_ok": true,
+          "sim_runtime_seconds": 0.03343605995178223,
+          "sim_tests_passed": 15,
+          "sim_tests_failed": 0,
+          "coverage_overall": 1.0,
+          "coverage_present": true,
+          "signal_toggle": 1.0,
+          "line_coverage": 1.0,
+          "fsm_state_coverage": null,
+          "cdc_crossings": 0,
+          "cdc_fixes_generated": 0,
+          "errors": [],
+          "iterations": 1,
+          "coverage_floor": 0.01,
+          "stage2_invocation_index": 1
+        },
+        "warnings": [],
+        "errors": [],
+        "next_recommended_action": "advance to Stage 3"
+      },
+      {
+        "stage": "STAGE_3",
+        "status": "UNDETERMINED",
+        "verdict": "UNDETERMINED",
+        "claim_strength": "INCONCLUSIVE",
+        "message": "Stage 3 UNDETERMINED: no transform was applied (or all reverted) and no FEC verdict \u2014 compile-clean is NOT sufficient evidence of correctness",
+        "started_at": "2026-05-18T10:27:48.634277+00:00",
+        "finished_at": "2026-05-18T10:27:48.777275+00:00",
+        "runtime_seconds": 0.143,
+        "timed_out": false,
+        "timeout_seconds": null,
+        "evidence": [
+          {
+            "kind": "ARTIFACT",
+            "path": "stage3/original.v",
+            "description": "Original RTL (196 chars) fed into Stage 3 optimization",
+            "required": false,
+            "exists": true,
+            "sha256": null,
+            "metadata": {
+              "chars": 196
+            }
+          },
+          {
+            "kind": "ARTIFACT",
+            "path": "stage3/optimized.v",
+            "description": "Stage 3 optimized RTL (196 chars). compile_ok=True, changed=no",
+            "required": false,
+            "exists": true,
+            "sha256": null,
+            "metadata": {
+              "chars": 196,
+              "changed_from_original": false
+            }
+          }
+        ],
+        "counterexample": null,
+        "metrics": {
+          "synth_before_cells": 8,
+          "synth_before_dff": 0,
+          "compile_ok": true,
+          "optimized_changed": false,
+          "optimized_empty": false,
+          "fec_present": false,
+          "fec_passed": false,
+          "errors": [],
+          "stage3_invocation_index": 1
+        },
+        "warnings": [],
+        "errors": [],
+        "next_recommended_action": "either accept no-op (Stage 3 has nothing to do) or investigate why optimization passes did not fire"
+      },
+      {
+        "stage": "ORCHESTRATOR",
+        "status": "ERROR",
+        "verdict": "ERROR",
+        "claim_strength": "ERROR",
+        "message": "Timing ERROR: Yosys synthesis failed \u2014 cannot perform STA without a netlist",
+        "started_at": "2026-05-18T10:27:48.797072+00:00",
+        "finished_at": "2026-05-18T10:29:48.856867+00:00",
+        "runtime_seconds": 120.0598,
+        "timed_out": false,
+        "timeout_seconds": null,
+        "evidence": [
+          {
+            "kind": "ARTIFACT",
+            "path": "/var/folders/3w/hts1hz816m7c9k0f5bz3lc6c0000gn/T/timing_agent_rp7i6ijv/constraints.sdc",
+            "description": "SDC constraints (target=50MHz, clock=clk)",
+            "required": false,
+            "exists": true,
+            "sha256": null,
+            "metadata": {
+              "target_freq_mhz": 50.0,
+              "clock_name": "clk",
+              "clock_period_ns": 20.0
+            }
+          }
+        ],
+        "counterexample": null,
+        "metrics": {
+          "docker_available": true,
+          "synthesis_passed": false,
+          "sta_ran": false,
+          "wns_ns": 0.0,
+          "tns_ns": 0.0,
+          "whs_ns": 0.0,
+          "num_cells": 0,
+          "num_dff": 0,
+          "num_wires": 0,
+          "num_setup_violations": 0,
+          "num_hold_violations": 0,
+          "target_freq_mhz": 50.0,
+          "achieved_freq_mhz": 0.0,
+          "clock_period_ns": 20.0,
+          "clock_name": "clk",
+          "clock_detected": false,
+          "errors": [
+            "Yosys exited with code -1"
+          ],
+          "timing_passed_legacy": false,
+          "stage_kind": "TIMING",
+          "timing_invocation_index": 1,
+          "top_module": "top_module"
+        },
+        "warnings": [],
+        "errors": [],
+        "next_recommended_action": "fix the synthesis errors (see opensta report log) and re-run Timing"
+      }
+    ],
+    "pipeline_run_result": {
+      "run_id": "pipeline_1779100188870_4c1e142e",
+      "status": "ERROR",
+      "stages": [
+        {
+          "stage": "STAGE_1",
+          "status": "PASS",
+          "verdict": "EQUIVALENT",
+          "claim_strength": "PROVEN",
+          "message": "Stage 1 FEC gate against original: verdict=EQUIVALENT, runtime=0.03s",
+          "started_at": "2026-05-18T10:27:25.496422+00:00",
+          "finished_at": "2026-05-18T10:27:25.530110+00:00",
+          "runtime_seconds": 0.03369593620300293,
+          "timed_out": false,
+          "timeout_seconds": 120.0,
+          "evidence": [
+            {
+              "kind": "FEC",
+              "path": "stage1/fec_against_original.yosys.log",
+              "description": "Yosys-based FEC verdict: gold=original_user_rtl, gate=stage1_healed_rtl, status=EQUIVALENT.",
+              "required": false,
+              "exists": false,
+              "sha256": null,
+              "metadata": {
+                "fec_status": "equivalent",
+                "fec_runtime_s": 0.033232927322387695
+              }
+            }
+          ],
+          "counterexample": {
+            "exists": false,
+            "path": null,
+            "cycle": null,
+            "signal_count": null,
+            "summary": null,
+            "raw_path": null,
+            "metadata": {}
+          },
+          "metrics": {
+            "fec_status_raw": "equivalent",
+            "fec_runtime_s": 0.033232927322387695,
+            "compile_clean": false,
+            "heal_applied": true,
+            "rolled_back_on_not_equivalent": false,
+            "errors_remaining": 2,
+            "total_errors_fixed": 0,
+            "gate_label": "initial",
+            "gate_invocation_index": 1
+          },
+          "warnings": [],
+          "errors": [],
+          "next_recommended_action": "Ship to Stage 2."
+        },
+        {
+          "stage": "STAGE_2",
+          "status": "PASS",
+          "verdict": "UNDETERMINED",
+          "claim_strength": "INCONCLUSIVE",
+          "message": "Stage 2 PASS: coverage 1.000 \u2265 floor 0.01, 1 iter, no errors. Verification PASS \u2014 not a formal proof.",
+          "started_at": "2026-05-18T10:27:25.530503+00:00",
+          "finished_at": "2026-05-18T10:27:48.633325+00:00",
+          "runtime_seconds": 23.1028,
+          "timed_out": false,
+          "timeout_seconds": null,
+          "evidence": [
+            {
+              "kind": "ARTIFACT",
+              "path": "stage2/testbench.v",
+              "description": "AI-generated testbench (5153 chars) used to drive simulation",
+              "required": false,
+              "exists": true,
+              "sha256": null,
+              "metadata": {
+                "chars": 5153
+              }
+            },
+            {
+              "kind": "SIMULATION",
+              "path": "/var/folders/3w/hts1hz816m7c9k0f5bz3lc6c0000gn/T/rtl_sim_1779100066462.vcd",
+              "description": "iverilog VCD waveform \u2014 signal toggle evidence",
+              "required": false,
+              "exists": true,
+              "sha256": null,
+              "metadata": {}
+            },
+            {
+              "kind": "COVERAGE",
+              "path": "stage2/coverage_summary.json",
+              "description": "Stage 2 coverage summary: overall=1.000, signals=4/4",
+              "required": true,
+              "exists": true,
+              "sha256": null,
+              "metadata": {
+                "overall": 1.0,
+                "signals_total": 4,
+                "signals_toggled": 4
+              }
+            }
+          ],
+          "counterexample": null,
+          "metrics": {
+            "testbench_code_chars": 5153,
+            "sim_compile_ok": true,
+            "sim_runtime_seconds": 0.03343605995178223,
+            "sim_tests_passed": 15,
+            "sim_tests_failed": 0,
+            "coverage_overall": 1.0,
+            "coverage_present": true,
+            "signal_toggle": 1.0,
+            "line_coverage": 1.0,
+            "fsm_state_coverage": null,
+            "cdc_crossings": 0,
+            "cdc_fixes_generated": 0,
+            "errors": [],
+            "iterations": 1,
+            "coverage_floor": 0.01,
+            "stage2_invocation_index": 1
+          },
+          "warnings": [],
+          "errors": [],
+          "next_recommended_action": "advance to Stage 3"
+        },
+        {
+          "stage": "STAGE_3",
+          "status": "UNDETERMINED",
+          "verdict": "UNDETERMINED",
+          "claim_strength": "INCONCLUSIVE",
+          "message": "Stage 3 UNDETERMINED: no transform was applied (or all reverted) and no FEC verdict \u2014 compile-clean is NOT sufficient evidence of correctness",
+          "started_at": "2026-05-18T10:27:48.634277+00:00",
+          "finished_at": "2026-05-18T10:27:48.777275+00:00",
+          "runtime_seconds": 0.143,
+          "timed_out": false,
+          "timeout_seconds": null,
+          "evidence": [
+            {
+              "kind": "ARTIFACT",
+              "path": "stage3/original.v",
+              "description": "Original RTL (196 chars) fed into Stage 3 optimization",
+              "required": false,
+              "exists": true,
+              "sha256": null,
+              "metadata": {
+                "chars": 196
+              }
+            },
+            {
+              "kind": "ARTIFACT",
+              "path": "stage3/optimized.v",
+              "description": "Stage 3 optimized RTL (196 chars). compile_ok=True, changed=no",
+              "required": false,
+              "exists": true,
+              "sha256": null,
+              "metadata": {
+                "chars": 196,
+                "changed_from_original": false
+              }
+            }
+          ],
+          "counterexample": null,
+          "metrics": {
+            "synth_before_cells": 8,
+            "synth_before_dff": 0,
+            "compile_ok": true,
+            "optimized_changed": false,
+            "optimized_empty": false,
+            "fec_present": false,
+            "fec_passed": false,
+            "errors": [],
+            "stage3_invocation_index": 1
+          },
+          "warnings": [],
+          "errors": [],
+          "next_recommended_action": "either accept no-op (Stage 3 has nothing to do) or investigate why optimization passes did not fire"
+        },
+        {
+          "stage": "ORCHESTRATOR",
+          "status": "ERROR",
+          "verdict": "ERROR",
+          "claim_strength": "ERROR",
+          "message": "Timing ERROR: Yosys synthesis failed \u2014 cannot perform STA without a netlist",
+          "started_at": "2026-05-18T10:27:48.797072+00:00",
+          "finished_at": "2026-05-18T10:29:48.856867+00:00",
+          "runtime_seconds": 120.0598,
+          "timed_out": false,
+          "timeout_seconds": null,
+          "evidence": [
+            {
+              "kind": "ARTIFACT",
+              "path": "/var/folders/3w/hts1hz816m7c9k0f5bz3lc6c0000gn/T/timing_agent_rp7i6ijv/constraints.sdc",
+              "description": "SDC constraints (target=50MHz, clock=clk)",
+              "required": false,
+              "exists": true,
+              "sha256": null,
+              "metadata": {
+                "target_freq_mhz": 50.0,
+                "clock_name": "clk",
+                "clock_period_ns": 20.0
+              }
+            }
+          ],
+          "counterexample": null,
+          "metrics": {
+            "docker_available": true,
+            "synthesis_passed": false,
+            "sta_ran": false,
+            "wns_ns": 0.0,
+            "tns_ns": 0.0,
+            "whs_ns": 0.0,
+            "num_cells": 0,
+            "num_dff": 0,
+            "num_wires": 0,
+            "num_setup_violations": 0,
+            "num_hold_violations": 0,
+            "target_freq_mhz": 50.0,
+            "achieved_freq_mhz": 0.0,
+            "clock_period_ns": 20.0,
+            "clock_name": "clk",
+            "clock_detected": false,
+            "errors": [
+              "Yosys exited with code -1"
+            ],
+            "timing_passed_legacy": false,
+            "stage_kind": "TIMING",
+            "timing_invocation_index": 1,
+            "top_module": "top_module"
+          },
+          "warnings": [],
+          "errors": [],
+          "next_recommended_action": "fix the synthesis errors (see opensta report log) and re-run Timing"
+        }
+      ],
+      "final_verdict": "ERROR",
+      "product_ready": false,
+      "claim_boundaries": {
+        "allowed_claims": [],
+        "forbidden_claims": [],
+        "unknowns": [],
+        "limitations": []
+      },
+      "artifacts": [],
+      "metrics": {},
+      "next_recommended_action": null,
+      "budget": null,
+      "resume_state": null
+    },
+    "stage1_typed_present": true,
+    "stage2_typed_present": true,
+    "stage3_typed_present": true,
+    "stage4_typed_present": false,
+    "timing_present": true,
+    "errors": [],
+    "warnings": [
+      "Stage 1: 2 RTL issues not resolved"
+    ]
+  },
+  "stages_typed_count": 4
+}

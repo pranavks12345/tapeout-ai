@@ -1,0 +1,58 @@
+{
+  "task_name": "stage2_testbench_gen_fix",
+  "created_at": "2026-05-18T00:50:00+00:00",
+  "git_sha": "2928491a167b029aa62908e9fcba9e6ed672c61a",
+  "engine_version": "stage2_testbench_gen_fix_v1",
+  "config": {
+    "fix_kind": "minimal_call_site",
+    "call_sites_fixed": 3,
+    "files_touched": [
+      "agents/stage2_verification/testbench_agent.py",
+      "agents/stage2_verification/stage2_orchestrator.py"
+    ],
+    "fix_pattern": "switch from positional `code` + suffix= + prefix= to `content=<code>` + suffix= (drop unsupported prefix= kwarg)",
+    "tempfile_manager_signature_unchanged": true,
+    "stage2_typed_contract_unchanged": true,
+    "regression_tests_pre_fix_failures": 4,
+    "regression_tests_post_fix_passes": 7
+  },
+  "metrics": {
+    "kwarg_collision_resurfaced": false,
+    "stage2_advance_proven": true,
+    "stage_4_init_reached_on_real_fsm1": true,
+    "stages_advanced_pre_to_post": "Stage 2 ERROR → Stage 4 init",
+    "false_pass_rate": 0.0,
+    "false_equivalent_rate": 0.0
+  },
+  "tests": {
+    "unit_regression": {
+      "path": "tests/unit/test_stage2_testbench_gen_fix.py",
+      "count": 7,
+      "passed": 7,
+      "failed": 0,
+      "pre_fix_failures": 4
+    },
+    "full_unit_suite": {
+      "passed": 327,
+      "skipped": 1,
+      "failed": 0,
+      "baseline_passed": 320,
+      "delta": "+7 (new Stage 2 testbench-gen fix tests)"
+    },
+    "full_integration_suite": {
+      "log_path": "logs/pytest_integration.log",
+      "comment": "see log for final passed/failed counts"
+    }
+  },
+  "evidence_of_pipeline_advance": {
+    "rtl_under_test": "benchmarks/designs/fsms/FSM1/2012_q2b.v",
+    "pre_fix_outcome": "Stage 2 typed ERROR with message 'TempFileManager.create_file() got multiple values for argument suffix'",
+    "post_fix_outcome": "Stage 4 OpenROAD synth initialized and started — Stage 1+2+3+Timing all completed",
+    "log_evidence_path": "logs/postfix_stage4_init_reached.log",
+    "log_excerpt": "00:34:57 | INFO | OpenROAD | OpenROAD client initialized | pdk=sky130hd ...\\n00:34:57 | INFO | OpenROAD | Starting synthesis | top=top_module"
+  },
+  "readiness_verdict": "product-ready (scoped to Stage 2 testbench-gen kwarg-collision fix; end-to-end TapeOut AI product-ready requires linux_sign_off_validation per CLAUDE.md §2)",
+  "claim_boundaries_path": "artifacts/claim_boundaries.md",
+  "next_prompt_path": "prompts/next_prompt.md",
+  "test_realism_summary_path": "artifacts/test_realism_summary.json"
+}

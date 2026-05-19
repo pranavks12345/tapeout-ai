@@ -1,0 +1,83 @@
+{
+  "task_name": "stage4_typed_contract_migration",
+  "created_at": "2026-05-17T02:35:00+00:00",
+  "git_sha": "2928491a167b029aa62908e9fcba9e6ed672c61a",
+  "engine_version": "stage4_typed_contract_migration_v1",
+  "config": {
+    "physical_outcome_drives_typed_status": true,
+    "stage4_pass_carries_verdict_undetermined": true,
+    "stage4_pass_never_claims_equivalent": true,
+    "stage_name_used": "STAGE_4_with_stage_kind=STAGE_4",
+    "stage_kind_tag": "STAGE_4",
+    "drc_verified_by_magic_required_for_pass": true,
+    "lvs_verified_by_netgen_required_for_pass": true,
+    "cohort_cases": 9,
+    "real_corpus_files_classified": 14,
+    "real_corpus_files_can_run_stage": 11,
+    "real_corpus_n_threshold": 10,
+    "reproducibility_runs": 2
+  },
+  "metrics": {
+    "stage4_typed_publish_rate": 1.0,
+    "stage4_pass_rate": 0.2222,
+    "stage4_fail_rate": 0.4444,
+    "stage4_undetermined_rate": 0.1111,
+    "stage4_error_rate": 0.2222,
+    "false_pass_rate": 0.0,
+    "false_equivalent_rate": 0.0,
+    "regression_safe_rate": 1.0,
+    "mean_runtime_s": 9.7e-05,
+    "p95_runtime_s": 0.000709,
+    "reproducibility": "byte_identical",
+    "expected_status_match_rate": 1.0,
+    "expected_verdict_match_rate": 1.0,
+    "stage_is_stage4_rate": 1.0,
+    "real_corpus_false_pass_rate": 0.0,
+    "real_corpus_false_equivalent_rate": 0.0,
+    "real_corpus_enough_files_for_broad_claim": true,
+    "real_corpus_reproducibility": "byte_identical"
+  },
+  "cases": [
+    {"name": "01_tiny_counter_verified_pass", "status": "PASS", "verdict": "UNDETERMINED"},
+    {"name": "02_andgate_verified_pass", "status": "PASS", "verdict": "UNDETERMINED"},
+    {"name": "03_synth_failure_error", "status": "ERROR", "verdict": "ERROR"},
+    {"name": "04_routing_failure_fail", "status": "FAIL", "verdict": "UNDETERMINED"},
+    {"name": "05_drc_violations_fail", "status": "FAIL", "verdict": "UNDETERMINED"},
+    {"name": "06_lvs_mismatch_fail", "status": "FAIL", "verdict": "UNDETERMINED"},
+    {"name": "07_timing_severe_fail", "status": "FAIL", "verdict": "UNDETERMINED"},
+    {"name": "08_regression_macos_inferred_drc_undetermined", "status": "UNDETERMINED", "verdict": "UNDETERMINED"},
+    {"name": "09_openroad_init_failure_error", "status": "ERROR", "verdict": "ERROR"}
+  ],
+  "tests": {
+    "unit": {
+      "path": "tests/unit/test_stage4_typed_contract.py",
+      "count": 18,
+      "passed": 18,
+      "failed": 0
+    },
+    "integration": {
+      "path": "tests/integration/test_stage4_typed_contract.py",
+      "count": 4,
+      "passed": 4,
+      "failed": 0
+    },
+    "full_unit_suite": {
+      "passed": 320,
+      "skipped": 1,
+      "failed": 0,
+      "baseline_passed": 302,
+      "delta": "+18 (new Stage 4 typed contract tests)"
+    },
+    "full_integration_suite": {
+      "passed": 111,
+      "failed": 0,
+      "baseline_passed": 107,
+      "delta": "+4 (new Stage 4 typed contract integration tests)"
+    }
+  },
+  "readiness_verdict": "product-ready (scoped to Stage 4 typed contract migration; end-to-end TapeOut AI broad-RTL product-ready requires Linux host with verified Magic DRC + netgen LVS on the real upstream module under test)",
+  "claim_boundaries_path": "artifacts/claim_boundaries.md",
+  "next_prompt_path": "prompts/next_prompt.md",
+  "test_realism_summary_path": "artifacts/test_realism_summary.json",
+  "real_corpus_report_path": "results/real_corpus.json"
+}

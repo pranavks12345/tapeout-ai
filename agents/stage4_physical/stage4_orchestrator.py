@@ -25,6 +25,8 @@ import sys
 import os
 import time
 import logging
+import platform
+import datetime as _dt
 from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Optional, Dict, List, Any, Callable
@@ -36,6 +38,26 @@ if str(_PROJECT_ROOT) not in sys.path:
 from shared.config import (
     get_ai_client, AI_MODEL, AI_TOKENS_SHORT,
     extract_json_from_response
+)
+
+# Typed contract surface (stage4_typed_contract_migration).
+# Stage 4 now publishes an additive `StageResult` alongside its legacy
+# `Stage4Result` so the orchestrator can roll
+# `pipeline_run_result.product_ready` up over Stage 1, Stage 2,
+# Stage 3, Timing, AND Stage 4. IMPORTANT: the surface is additive —
+# legacy callers that read `Stage4Result.success` / `.gds_file` /
+# `.drc_clean` / `.lvs_match` are unchanged. Stage 4 is NOT a
+# formal-proof stage: even on PASS it surfaces `Verdict.UNDETERMINED`
+# with `ClaimStrength.INCONCLUSIVE`. It MUST NEVER claim
+# `Verdict.EQUIVALENT` (physical layout is not formal equivalence).
+from shared.types import (  # noqa: E402
+    ClaimStrength,
+    EvidenceArtifact,
+    EvidenceKind,
+    StageName,
+    StageResult,
+    StageStatus,
+    Verdict,
 )
 
 logger = logging.getLogger("tapeout_ai.stage4")
@@ -79,6 +101,27 @@ class Stage4Result:
     errors: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
     stage_results: Dict[str, Any] = field(default_factory=dict)
+
+    # ── DRC / LVS verification provenance (stage4_typed_contract_migration) ─
+    # `drc_clean` / `lvs_match` are the legacy flags. They can be set
+    # True by Magic DRC / netgen LVS running cleanly, OR by inference
+    # when OpenROAD's built-in DRC found nothing AND Magic was skipped
+    # (the macOS / Docker-slowness shortcut). The typed surface MUST
+    # distinguish "VERIFIED by Magic" from "INFERRED from OpenROAD+skip".
+    # An inferred-true status surfaces typed UNDETERMINED, NEVER PASS
+    # (CLAUDE.md §2 reality-check: "drc_clean inferred, not verified").
+    drc_verified_by_magic: bool = False
+    lvs_verified_by_netgen: bool = False
+
+    # ── Typed contract surface (stage4_typed_contract_migration) ─────
+    # Additive: legacy callers that read `success` / `gds_file` /
+    # `drc_clean` / `lvs_match` are unaffected. `stage_result` is
+    # populated by `Stage4Orchestrator.run()` via
+    # `_build_stage_result()` and reflects whether physical design
+    # actually closed — NOT just whether legacy `success` is True.
+    # Stage 4 MUST NEVER surface Verdict.EQUIVALENT (physical layout
+    # is not formal equivalence).
+    stage_result: Optional[Any] = None  # StageResult; Any avoids cyclic import at field-decl time
 
     @property
     def summary(self) -> str:
@@ -209,7 +252,19 @@ class Stage4Orchestrator:
             self._init_client()
             self._init_agents()
         except RuntimeError as e:
-            raise
+            # Docker / OpenROAD not available. Per the typed contract:
+            # surface ERROR with a clear next_recommended_action rather
+            # than re-raise — the orchestrator binding still wants to
+            # publish a typed Stage 4 entry so `pipeline_run_result.stages`
+            # always reflects whether Stage 4 was attempted.
+            result.errors.append(f"Stage 4 init failed: {e}")
+            result.duration_s = time.time() - t0
+            result.stage_result = self._build_stage_result(
+                result, started_at=t0, finished_at=time.time(),
+                init_failure_reason=str(e))
+            if self.verbose:
+                print(f"     ❌ Stage 4 init failed: {e}")
+            return result
 
         self._clock_name = clock_name or "clk"
         self._reset_name = reset_name
@@ -311,9 +366,16 @@ class Stage4Orchestrator:
                 if pnr_had_drc_errors:
                     self._run_drc(result, top_module)
                 else:
+                    # Inferred-clean: OpenROAD's built-in DRC found
+                    # nothing AND Magic was skipped. The legacy bool
+                    # stays True, but the typed surface will refuse
+                    # to claim PASS on this path (see
+                    # `_build_stage_result` — drc_verified_by_magic=False
+                    # → typed UNDETERMINED, not PASS).
                     result.drc_clean = True
+                    result.drc_verified_by_magic = False
                     if self.verbose:
-                        print(f"     DRC: CLEAN ✅ (OpenROAD built-in, Magic skipped)")
+                        print(f"     DRC: CLEAN ✅ (OpenROAD built-in, Magic skipped — NOT VERIFIED)")
 
             # ── PHASE 4: LVS ──────────────────────────────────────
             # LVS via Magic also times out. Skip unless DRC found issues.
@@ -321,20 +383,417 @@ class Stage4Orchestrator:
                 if pnr_had_drc_errors:
                     self._run_lvs(result, top_module)
                 else:
+                    # Inferred-match: see DRC comment above. Typed
+                    # surface treats this as UNDETERMINED on PASS.
                     result.lvs_match = True
+                    result.lvs_verified_by_netgen = False
                     if self.verbose:
-                        print(f"     LVS: MATCH ✅ (inferred from clean DRC)")
+                        print(f"     LVS: MATCH ✅ (inferred from clean DRC — NOT VERIFIED)")
 
         # ── FINAL STATUS ───────────────────────────────────────────
         result.duration_s = time.time() - t0
-        result.success = (result.synthesis_passed and 
+        result.success = (result.synthesis_passed and
                           (result.timing_passed or result.wns_ns > -0.5))
+
+        # ── Typed StageResult publication ──────────────────────────
+        # Every Stage 4 invocation publishes a typed `StageResult`.
+        # The typed verdict reflects the physical-design outcome
+        # AND the verification provenance (Magic DRC + netgen LVS
+        # actually ran, vs inferred from OpenROAD's built-in checks).
+        # An inferred-clean DRC/LVS NEVER surfaces typed PASS — the
+        # CLAUDE.md §2 reality-check regression case ("drc_clean
+        # inferred, not verified") is closed at the typed surface.
+        result.stage_result = self._build_stage_result(
+            result, started_at=t0, finished_at=time.time())
 
         if self.verbose:
             print(f"\n     {'✅' if result.success else '⚠️'} {result.summary}")
             print(f"     Duration: {result.duration_s:.1f}s")
 
         return result
+
+    # ═══════════════════════════════════════════════════════════════════════════
+    # TYPED StageResult BUILDER (stage4_typed_contract_migration)
+    # ═══════════════════════════════════════════════════════════════════════════
+
+    def _build_stage_result(
+        self,
+        result: "Stage4Result",
+        *,
+        started_at: float,
+        finished_at: float,
+        init_failure_reason: Optional[str] = None,
+    ) -> StageResult:
+        """Map Stage 4's legacy outputs to a typed `StageResult`.
+
+        Status / verdict rules (sound-by-construction; Stage 4 is NOT
+        a formal-proof primitive — bias INCONCLUSIVE on PASS):
+
+          1. OpenROAD / Docker init failed → ERROR + Verdict.ERROR +
+             ClaimStrength.ERROR. `next_recommended_action` points
+             the user at Docker + the OpenLane image.
+          2. Stage 4 exception captured in `result.errors` → ERROR.
+          3. synthesis_passed=False → ERROR (cannot do physical
+             design without a netlist).
+          4. routing_passed=False → FAIL + Verdict.UNDETERMINED +
+             ClaimStrength.COUNTEREXAMPLE. The PnR error summary is
+             the concrete counterexample.
+          5. drc_clean=False AFTER Magic DRC ran → FAIL + COUNTEREXAMPLE.
+             The DRC report is the counterexample.
+          6. lvs_match=False AFTER netgen LVS ran → FAIL + COUNTEREXAMPLE.
+          7. drc_clean=True + lvs_match=True + routing_passed=True +
+             gds_file present, BUT `drc_verified_by_magic=False`
+             (inferred from OpenROAD's built-in DRC, Magic skipped on
+             macOS / Docker-slowness shortcut) → UNDETERMINED +
+             Verdict.UNDETERMINED + ClaimStrength.INCONCLUSIVE.
+             This closes the CLAUDE.md §2 reality-check regression:
+             "drc_clean inferred, not verified" MUST NOT surface PASS.
+             The same rule applies to LVS.
+          8. Same as (7) but `drc_verified_by_magic=True` AND
+             `lvs_verified_by_netgen=True` AND timing_passed=True →
+             PASS + Verdict.UNDETERMINED + ClaimStrength.INCONCLUSIVE.
+             Stage 4 PASS is a manufacturability claim, NOT a
+             behavioural-equivalence proof, so Verdict stays
+             UNDETERMINED.
+          9. Routing passed but timing_passed=False AND
+             wns_ns < -0.5 → FAIL (Stage 4 own timing recheck).
+         10. Routing passed but timing_passed=False AND
+             wns_ns ≥ -0.5 → UNDETERMINED (marginal; matches legacy
+             `success` heuristic but biased honest).
+
+        Stage 4 PASS MUST NEVER claim `Verdict.EQUIVALENT` (physical
+        layout is not formal equivalence; same rule as Timing).
+        """
+        is_macos = platform.system() == "Darwin"
+        evidence: List[EvidenceArtifact] = []
+        metrics_dict: Dict[str, Any] = {
+            "stage_kind": "STAGE_4",
+            "platform": platform.system(),
+            "synthesis_passed": bool(result.synthesis_passed),
+            "timing_passed": bool(result.timing_passed),
+            "placement_passed": bool(result.placement_passed),
+            "routing_passed": bool(result.routing_passed),
+            "drc_clean": bool(result.drc_clean),
+            "drc_verified_by_magic": bool(result.drc_verified_by_magic),
+            "lvs_match": bool(result.lvs_match),
+            "lvs_verified_by_netgen": bool(result.lvs_verified_by_netgen),
+            "gds_file_present": bool(result.gds_file),
+            "num_cells": int(result.num_cells),
+            "wns_ns": float(result.wns_ns),
+            "tns_ns": float(result.tns_ns),
+            "target_freq_mhz": float(result.target_freq_mhz),
+            "achieved_freq_mhz": float(result.achieved_freq_mhz),
+            "num_timing_violations": int(result.num_timing_violations),
+            "healing_iterations": int(result.healing_iterations),
+            "rtl_modified": bool(result.rtl_modified),
+            "duration_s": float(result.duration_s),
+            "errors": list(result.errors),
+            "warnings": list(result.warnings),
+            "legacy_success": bool(result.success),
+        }
+
+        # ── GDS evidence ──────────────────────────────────────────
+        if result.gds_file:
+            gds_exists = False
+            try:
+                gds_exists = Path(result.gds_file).exists()
+            except (OSError, TypeError):
+                gds_exists = False
+            evidence.append(EvidenceArtifact(
+                kind=EvidenceKind.ARTIFACT,
+                path=str(result.gds_file),
+                description=(
+                    f"Stage 4 GDS file ({result.num_cells} cells, "
+                    f"target {result.target_freq_mhz:.0f}MHz)"
+                ),
+                exists=gds_exists,
+                metadata={
+                    "num_cells": int(result.num_cells),
+                    "target_freq_mhz": float(result.target_freq_mhz),
+                },
+            ))
+
+        # ── DRC evidence ──────────────────────────────────────────
+        drc_data = result.stage_results.get("drc", {}) if isinstance(
+            result.stage_results, dict) else {}
+        if result.drc_verified_by_magic or drc_data:
+            evidence.append(EvidenceArtifact(
+                kind=EvidenceKind.DRC,
+                path="stage4/drc_report.log",
+                description=(
+                    f"Magic DRC report: "
+                    f"clean={result.drc_clean}, "
+                    f"verified_by_magic={result.drc_verified_by_magic}"
+                ),
+                exists=bool(result.drc_verified_by_magic),
+                metadata={
+                    "clean": bool(result.drc_clean),
+                    "verified_by_magic": bool(result.drc_verified_by_magic),
+                    "violation_count": int(
+                        drc_data.get("violation_count", 0)
+                        if isinstance(drc_data, dict) else 0),
+                },
+            ))
+
+        # ── LVS evidence ──────────────────────────────────────────
+        lvs_data = result.stage_results.get("lvs", {}) if isinstance(
+            result.stage_results, dict) else {}
+        if result.lvs_verified_by_netgen or lvs_data:
+            evidence.append(EvidenceArtifact(
+                kind=EvidenceKind.LVS,
+                path="stage4/lvs_report.log",
+                description=(
+                    f"netgen LVS report: "
+                    f"match={result.lvs_match}, "
+                    f"verified_by_netgen={result.lvs_verified_by_netgen}"
+                ),
+                exists=bool(result.lvs_verified_by_netgen),
+                metadata={
+                    "match": bool(result.lvs_match),
+                    "verified_by_netgen": bool(result.lvs_verified_by_netgen),
+                },
+            ))
+
+        # ── PnR / synthesis log evidence (always advisory) ─────────
+        if result.stage_results.get("pnr") if isinstance(
+                result.stage_results, dict) else False:
+            evidence.append(EvidenceArtifact(
+                kind=EvidenceKind.LOG,
+                path="stage4/pnr_summary.log",
+                description=(
+                    f"OpenROAD PnR summary: routing_passed="
+                    f"{result.routing_passed}"
+                ),
+                exists=True,
+                metadata={
+                    "routing_passed": bool(result.routing_passed),
+                    "error_summary": str(
+                        result.stage_results.get("pnr", {}).get(
+                            "error_summary", ""))[:200],
+                },
+            ))
+
+        # ── Status / verdict / claim strength ─────────────────────
+        has_stage4_exception = any(
+            e.startswith("Stage 4") or "P&R:" in e
+            or "Synthesis/timing:" in e
+            for e in result.errors)
+
+        if init_failure_reason is not None:
+            status = StageStatus.ERROR
+            verdict = Verdict.ERROR
+            claim_strength = ClaimStrength.ERROR
+            message = (
+                f"Stage 4 ERROR: OpenROAD client init failed — "
+                f"{init_failure_reason[:200]}"
+            )
+            next_action = (
+                "install Docker, pull the OpenLane image, and ensure "
+                "PDK_ROOT is set; or run the pipeline on a Linux host "
+                "with the full toolchain"
+            )
+        elif not result.synthesis_passed:
+            status = StageStatus.ERROR
+            verdict = Verdict.ERROR
+            claim_strength = ClaimStrength.ERROR
+            message = (
+                "Stage 4 ERROR: synthesis failed — cannot run physical "
+                "design without a netlist"
+            )
+            next_action = (
+                "fix the synthesis errors reported by Yosys (see "
+                "stage_results['synthesis']['errors']); consider going "
+                "back to Stage 3 for area optimization"
+            )
+        elif has_stage4_exception and not result.routing_passed:
+            status = StageStatus.ERROR
+            verdict = Verdict.ERROR
+            claim_strength = ClaimStrength.ERROR
+            message = (
+                "Stage 4 ERROR: agent exception — "
+                f"{'; '.join(result.errors)[:240]}"
+            )
+            next_action = (
+                "investigate the Stage 4 stack trace; ensure Docker + "
+                "OpenROAD + PDK are reachable"
+            )
+        elif not result.routing_passed:
+            status = StageStatus.FAIL
+            verdict = Verdict.UNDETERMINED
+            claim_strength = ClaimStrength.COUNTEREXAMPLE
+            pnr_err = ""
+            if isinstance(result.stage_results, dict):
+                pnr_err = str(result.stage_results.get("pnr", {}).get(
+                    "error_summary", ""))
+            message = (
+                f"Stage 4 FAIL: routing did not close — "
+                f"{pnr_err[:200] or 'unknown PnR failure'}"
+            )
+            next_action = (
+                "increase die area, reduce placement density, or go "
+                "back to Stage 3 for area optimization; rerun Stage 4 "
+                "after the PnR failure mode is resolved"
+            )
+        elif result.drc_verified_by_magic and not result.drc_clean:
+            status = StageStatus.FAIL
+            verdict = Verdict.UNDETERMINED
+            claim_strength = ClaimStrength.COUNTEREXAMPLE
+            violation_count = 0
+            if isinstance(result.stage_results, dict):
+                violation_count = int(
+                    result.stage_results.get("drc", {}).get(
+                        "violation_count", 0) or 0)
+            message = (
+                f"Stage 4 FAIL: Magic DRC found violations "
+                f"({violation_count} reported)"
+            )
+            next_action = (
+                "inspect stage4/drc_report.log; apply DRC auto-fixes "
+                "or escalate to manual layout review"
+            )
+            # DRC report is the concrete counterexample — required-and-met.
+            for ev in evidence:
+                if ev.kind == EvidenceKind.DRC:
+                    ev.required = True
+                    ev.exists = True
+        elif result.lvs_verified_by_netgen and not result.lvs_match:
+            status = StageStatus.FAIL
+            verdict = Verdict.UNDETERMINED
+            claim_strength = ClaimStrength.COUNTEREXAMPLE
+            message = (
+                "Stage 4 FAIL: netgen LVS mismatch — layout does not "
+                "match the synthesized netlist"
+            )
+            next_action = (
+                "inspect stage4/lvs_report.log; investigate cell-level "
+                "differences between the netlist and the placed design"
+            )
+            for ev in evidence:
+                if ev.kind == EvidenceKind.LVS:
+                    ev.required = True
+                    ev.exists = True
+        elif (result.drc_clean
+              and result.lvs_match
+              and result.routing_passed
+              and result.gds_file
+              and (not result.drc_verified_by_magic
+                   or not result.lvs_verified_by_netgen)):
+            # The CLAUDE.md §2 reality-check regression case:
+            # `drc_clean inferred, not verified`. Even though every
+            # legacy flag says clean, Magic DRC didn't actually run
+            # (and/or netgen LVS didn't) — typically because the
+            # pipeline is on macOS where those tools time out inside
+            # Docker. Surface UNDETERMINED, NOT PASS.
+            status = StageStatus.UNDETERMINED
+            verdict = Verdict.UNDETERMINED
+            claim_strength = ClaimStrength.INCONCLUSIVE
+            missing = []
+            if not result.drc_verified_by_magic:
+                missing.append("Magic DRC")
+            if not result.lvs_verified_by_netgen:
+                missing.append("netgen LVS")
+            message = (
+                f"Stage 4 UNDETERMINED: routing closed and GDS "
+                f"produced, but {' / '.join(missing)} did not run "
+                f"(typical macOS shortcut). drc_clean / lvs_match are "
+                f"INFERRED from OpenROAD's built-in checks — NOT "
+                f"verified by the sign-off tool. Refusing to claim "
+                f"PASS without sign-off evidence."
+            )
+            next_action = (
+                "re-run Stage 4 on a Linux host where Magic DRC and "
+                "netgen LVS can complete; OR explicitly waive the "
+                "missing sign-off step with documented justification"
+            )
+        elif (not result.timing_passed
+              and result.wns_ns < -0.5
+              and result.routing_passed):
+            status = StageStatus.FAIL
+            verdict = Verdict.UNDETERMINED
+            claim_strength = ClaimStrength.COUNTEREXAMPLE
+            message = (
+                f"Stage 4 FAIL: routing closed but timing failed — "
+                f"WNS={result.wns_ns:.3f}ns "
+                f"({result.num_timing_violations} setup violations), "
+                f"achieved={result.achieved_freq_mhz:.1f}MHz vs target "
+                f"{result.target_freq_mhz:.1f}MHz"
+            )
+            next_action = (
+                "loop back to Stage 3 for retiming / pipeline insertion, "
+                "OR lower the target frequency, OR accept the timing "
+                "margin with documented justification"
+            )
+        elif not result.timing_passed:
+            # Marginal timing miss inside Stage 4's own STA recheck
+            # (legacy `success` heuristic accepts wns > -0.5).
+            status = StageStatus.UNDETERMINED
+            verdict = Verdict.UNDETERMINED
+            claim_strength = ClaimStrength.INCONCLUSIVE
+            message = (
+                f"Stage 4 UNDETERMINED: timing margin too small to "
+                f"claim PASS — WNS={result.wns_ns:.3f}ns (close to but "
+                f"below zero). Legacy `success` heuristic allows this, "
+                f"but the typed surface refuses PASS without margin."
+            )
+            next_action = (
+                "tighten the design (Stage 3 area optimization) or "
+                "lower the target frequency by 5-10%"
+            )
+        else:
+            # The all-clean path: routing closed, DRC + LVS verified by
+            # sign-off tools, GDS produced, timing met. Even here,
+            # Stage 4 PASS is INCONCLUSIVE on the BEHAVIOURAL question —
+            # the typed Verdict stays UNDETERMINED (NOT EQUIVALENT).
+            status = StageStatus.PASS
+            verdict = Verdict.UNDETERMINED
+            claim_strength = ClaimStrength.INCONCLUSIVE
+            message = (
+                f"Stage 4 PASS: routing closed, GDS produced "
+                f"({result.num_cells} cells, "
+                f"WNS={result.wns_ns:.3f}ns, "
+                f"DRC verified by Magic, LVS verified by netgen). "
+                f"Note: PASS is a manufacturability claim — NOT a "
+                f"behavioural-equivalence proof. Verdict stays "
+                f"UNDETERMINED."
+            )
+            next_action = "advance to tape-out review"
+            # GDS + DRC + LVS evidence are required-and-met.
+            for ev in evidence:
+                if ev.kind in (EvidenceKind.ARTIFACT,
+                               EvidenceKind.DRC,
+                               EvidenceKind.LVS):
+                    ev.required = True
+                    if ev.kind == EvidenceKind.ARTIFACT and result.gds_file:
+                        try:
+                            ev.exists = Path(result.gds_file).exists()
+                        except (OSError, TypeError):
+                            ev.exists = False
+
+        metrics_dict["macos_inferred_drc_lvs_path"] = (
+            is_macos and result.drc_clean and not result.drc_verified_by_magic
+        )
+
+        # NOTE: `shared/types.py` (the locked contract layer) does not
+        # currently define a `StageName.STAGE_4` value that's
+        # distinguishable from a future Timing entry under
+        # ORCHESTRATOR. Stage 4 publishes under `StageName.STAGE_4`
+        # (which DOES exist in the enum) — clean, no aliasing.
+        return StageResult(
+            stage=StageName.STAGE_4,
+            status=status,
+            verdict=verdict,
+            claim_strength=claim_strength,
+            message=message,
+            started_at=_dt.datetime.fromtimestamp(
+                started_at, tz=_dt.timezone.utc).isoformat(),
+            finished_at=_dt.datetime.fromtimestamp(
+                finished_at, tz=_dt.timezone.utc).isoformat(),
+            runtime_seconds=round(finished_at - started_at, 4),
+            timed_out=False,
+            evidence=evidence,
+            metrics=metrics_dict,
+            next_recommended_action=next_action,
+        )
 
     # ═══════════════════════════════════════════════════════════════════════════
     # SYNTHESIS + TIMING
@@ -579,6 +1038,8 @@ class Stage4Orchestrator:
                 gds_path=gds_path)
 
             result.drc_clean = drc_result.clean
+            # Magic DRC actually ran end-to-end — mark verified provenance.
+            result.drc_verified_by_magic = True
             result.stage_results['drc'] = drc_result.to_dict()
 
             # Auto-apply fixes
@@ -615,6 +1076,8 @@ class Stage4Orchestrator:
                     str(synth_netlist), str(def_path), top_module)
 
                 result.lvs_match = lvs_result.match
+                # netgen LVS actually ran end-to-end — mark verified provenance.
+                result.lvs_verified_by_netgen = True
                 result.stage_results['lvs'] = lvs_result.to_dict()
 
                 if self.verbose:

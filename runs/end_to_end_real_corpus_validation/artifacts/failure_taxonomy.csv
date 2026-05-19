@@ -1,0 +1,14 @@
+path,failure_reason,taxonomy_bucket
+benchmarks/designs/fsms/FSM1/2012_q2b.v,magic_missing,magic_missing
+benchmarks/designs/fsms/FSM2/2012_q2fsm.v,magic_missing,magic_missing
+benchmarks/designs/fsms/FSM3/2013_q2afsm.v,magic_missing,magic_missing
+benchmarks/designs/fsms/FSM4/2013_q2bfsm.v,magic_missing,magic_missing
+benchmarks/designs/fsms/FSM5/2014_q3bfsm.v,magic_missing,magic_missing
+benchmarks/designs/fsms/FSM6/2014_q3c.v,magic_missing,magic_missing
+benchmarks/designs/fsms/FSM7/2014_q3fsm.v,magic_missing,magic_missing
+benchmarks/designs/fsms/FSM8/afsmCPU.v,magic_missing,magic_missing
+benchmarks/designs/fsms/FSM9/afsmPeripheral.v,magic_missing,magic_missing
+benchmarks/designs/fsms/FSM10/authentication.v,skipped: has_testbench_constructs,compile_error
+benchmarks/designs/fsms/FSM11/bit_diff_fsmd_1p_2.v,/var/folders/3w/hts1hz816m7c9k0f5bz3lc6c0000gn/T/tmp9nsd0bc7.v:6: error: Net data type requires SystemVerilog.; /var/folders/3w/hts1hz816m7c9k0f5bz3lc6c0000gn/T/tmp9nsd0bc7.v:7: error: Net data type r,compile_error
+benchmarks/designs/fsms/FSM12/bit_diff_fsmd_1p.v,/var/folders/3w/hts1hz816m7c9k0f5bz3lc6c0000gn/T/tmpjuo39q8v.v:6: error: Net data type requires SystemVerilog.; /var/folders/3w/hts1hz816m7c9k0f5bz3lc6c0000gn/T/tmpjuo39q8v.v:7: error: Net data type r,compile_error
+<synthesized:picorv32_regs.v>,magic_missing,magic_missing

@@ -1,0 +1,13 @@
+agents/stage4_physical/stage4_orchestrator.py
+orchestrator/pipeline_orchestrator.py
+tests/unit/test_stage4_typed_contract.py
+tests/integration/test_stage4_typed_contract.py
+# Existing test fixtures updated to defensively stub Timing + Stage 4
+# `_run_*` calls so the suite stays fast on machines with Docker +
+# OpenROAD available (where the default paths would launch real synth
+# containers and stall for 10+ minutes per test). The patches are
+# fixture-only — no test assertions changed.
+tests/unit/test_orchestrator_s1_binding.py
+tests/unit/test_orchestrator_reheal_loop_binding.py
+tests/unit/test_stage2_typed_contract.py
+runs/stage4_typed_contract_migration/**

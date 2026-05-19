@@ -1,0 +1,76 @@
+{
+  "task_name": "linux_signoff_preflight_pack",
+  "task_kind": "docs",
+  "created_at": "2026-05-19T02:30:00+00:00",
+  "git_sha": "2928491a167b029aa62908e9fcba9e6ed672c61a",
+  "deliverables": {
+    "preflight_shell_script": "scripts/linux_signoff_preflight.sh",
+    "env_probe_python_script": "scripts/check_signoff_env.py",
+    "setup_doc": "docs/LINUX_SIGNOFF_SETUP.md",
+    "required_tools_doc": "runs/linux_signoff_preflight_pack/artifacts/required_tools.md",
+    "macos_limitations_doc": "runs/linux_signoff_preflight_pack/artifacts/macos_limitations.md",
+    "cloud_setup_checklist": "runs/linux_signoff_preflight_pack/artifacts/linux_cloud_setup_checklist.md"
+  },
+  "preflight_on_this_host": {
+    "host_os": "Darwin",
+    "host_arch": "arm64",
+    "verdict": "PARTIAL",
+    "verdict_reason": "macOS host has Docker + OpenLane image + Sky130 PDK, but Docker emulates x86 on arm64. OpenROAD synth+PnR can take 10+ min per tiny module; broad signoff on >=10 modules is impractical from this host. Use a Linux x86_64 host for linux_sign_off_validation.",
+    "preflight_shell_rc": 2,
+    "env_probe_rc": 2,
+    "tool_availability_path": "artifacts/tool_availability.json"
+  },
+  "key_finding_about_stage_4": {
+    "magic_runs_on_host": false,
+    "netgen_runs_on_host": false,
+    "openroad_runs_on_host": false,
+    "all_signoff_tools_run_inside_docker_image": true,
+    "docker_image": "efabless/openlane:latest",
+    "evidence_path_drc": "agents/stage4_physical/drc_agent.py:306",
+    "evidence_path_lvs": "agents/stage4_physical/lvs_agent.py:200",
+    "evidence_path_openroad": "agents/stage4_physical/openroad_client.py:601",
+    "interpretation": "The host does NOT need native Magic/netgen/OpenROAD. It needs Docker + the openlane image + the PDK on disk + PDK_ROOT pointing to the PDK parent dir."
+  },
+  "metrics": {
+    "scripts_written": 2,
+    "docs_written": 5,
+    "artifacts_written": 10,
+    "false_pass_rate": 0.0,
+    "false_equivalent_rate": 0.0,
+    "broad_product_ready_claimed": false,
+    "preflight_partial_on_macos": true,
+    "preflight_pass_on_linux_x86_64": "unverified (no Linux host in this session)",
+    "macos_can_run_real_signoff_practically": false,
+    "linux_signoff_capability_documented": true
+  },
+  "what_macos_can_do": [
+    "Run Phase 1 (Foundation + Stage 1 healing + Stage 1 FEC gate)",
+    "Run Stage 2 (sim + coverage; iverilog+verilator are native on Apple Silicon)",
+    "Run Stage 3 (Yosys synth + FEC gate; yosys is native)",
+    "Drive the orchestrator with Stage 4 stubbed (for validation tasks only)",
+    "Probe and document signoff capability honestly"
+  ],
+  "what_macos_cannot_do_practically": [
+    "Run real Magic DRC on a real netlist within a reasonable wall-clock budget",
+    "Run real netgen LVS on a real netlist within a reasonable wall-clock budget",
+    "Run OpenROAD synth+PnR on >1-2 modules without losing hours to Docker emulation",
+    "Make broad_product_ready=True claims"
+  ],
+  "linux_setup_requirements": {
+    "os": "Ubuntu 22.04 LTS x86_64",
+    "ram_gb": 8,
+    "ram_gb_recommended": 16,
+    "disk_gb_min": 20,
+    "host_tools_required": ["docker", "python3>=3.10", "yosys", "iverilog", "verilator"],
+    "host_tools_optional": ["sv2v", "OpenSTA"],
+    "host_tools_NOT_required": ["magic", "netgen", "openroad"],
+    "docker_image": "efabless/openlane:latest",
+    "pdk": "sky130A (via volare)",
+    "env_vars_required": ["PDK_ROOT=$HOME/.volare", "ANTHROPIC_API_KEY"]
+  },
+  "readiness_verdict": "preflight pack ready (scoped to setup tooling + documentation). broad_product_ready=False — no signoff run was performed. Next: run linux_sign_off_validation on a Linux x86_64 host where this preflight returns FINAL: PASS.",
+  "claim_boundaries_path": "artifacts/claim_boundaries.md",
+  "next_prompt_path": "prompts/next_prompt.md",
+  "env_fix_prompt_path": "prompts/env_fix_prompt.md",
+  "test_realism_summary_path": "artifacts/test_realism_summary.json"
+}

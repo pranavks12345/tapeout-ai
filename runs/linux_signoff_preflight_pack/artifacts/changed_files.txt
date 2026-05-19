@@ -1,0 +1,17 @@
+docs/LINUX_SIGNOFF_SETUP.md
+runs/linux_signoff_preflight_pack/RESULTS.md
+runs/linux_signoff_preflight_pack/artifacts/allowed_files.txt
+runs/linux_signoff_preflight_pack/artifacts/changed_files.txt
+runs/linux_signoff_preflight_pack/artifacts/claim_boundaries.md
+runs/linux_signoff_preflight_pack/artifacts/linux_cloud_setup_checklist.md
+runs/linux_signoff_preflight_pack/artifacts/macos_limitations.md
+runs/linux_signoff_preflight_pack/artifacts/required_tools.md
+runs/linux_signoff_preflight_pack/artifacts/test_realism_summary.json
+runs/linux_signoff_preflight_pack/artifacts/test_realism_summary.md
+runs/linux_signoff_preflight_pack/artifacts/tool_availability.json
+runs/linux_signoff_preflight_pack/logs/validation.log
+runs/linux_signoff_preflight_pack/prompts/env_fix_prompt.md
+runs/linux_signoff_preflight_pack/prompts/next_prompt.md
+runs/linux_signoff_preflight_pack/results/results.json
+scripts/check_signoff_env.py
+scripts/linux_signoff_preflight.sh

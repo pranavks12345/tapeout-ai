@@ -1,0 +1,33 @@
+{
+  "task_name": "stage2_testbench_gen_fix",
+  "task_kind": "implementation",
+  "surface": "verification",
+  "test_counts_by_category": {
+    "toy_unit": 4,
+    "synthetic": 0,
+    "real_inspired": 0,
+    "real_subset": 1,
+    "real": 0,
+    "negative": 2,
+    "mutation": 0,
+    "regression": 5,
+    "artifact_inspection": 1,
+    "reproducibility": 2
+  },
+  "real_or_real_subset_count": 1,
+  "mutation_count": 0,
+  "negative_count": 2,
+  "regression_count": 5,
+  "artifact_inspection_count": 1,
+  "reproducibility_runs": 2,
+  "synthetic_count": 0,
+  "toy_unit_count": 4,
+  "behavior_changing_surface": true,
+  "proof_or_fec_surface": false,
+  "real_fixtures_impossible": false,
+  "real_fixtures_impossible_reason": "",
+  "product_ready_claimed": true,
+  "realism_gate_passed": true,
+  "reasons_if_failed": [],
+  "notes": "Bug-fix task: 3 call sites in agents/stage2_verification/* passed code positionally (binding to suffix) plus suffix='.v' kwarg plus unsupported prefix='...' kwarg, causing 'TempFileManager.create_file() got multiple values for argument suffix' on every real RTL run. Fix is minimal — switch to `content=<code>` keyword and drop the cosmetic `prefix=` kwarg. 7 new unit tests (4 regression + 2 negative + 1 real_subset on FSM1/2012_q2b.v from the upstream NYU FSM corpus). Pre-fix: 4 tests FAIL with TypeError. Post-fix: all 7 PASS. End-to-end log evidence (logs/postfix_stage4_init_reached.log) shows the pipeline now advances past Stage 1, Stage 2, Stage 3, and Timing on real FSM RTL — Stage 4's OpenROAD synth was reached. Pre-fix the pipeline halted at Stage 2 with typed ERROR. The fix does NOT silently swallow errors: the negative test `test_negative_genuinely_broken_testbench_gen_still_surfaces_error` asserts the Stage 2 typed surface still surfaces ERROR when an inner agent legitimately fails. realism_gate_passed=True via the regression+negative+real_subset coverage; product_ready scoped to the bug fix, not to broad end-to-end claims (closure of broad_product_ready requires linux_sign_off_validation per CLAUDE.md §2)."
+}

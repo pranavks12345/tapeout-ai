@@ -1,0 +1,4 @@
+agents/stage2_verification/*
+shared/utils/*
+tests/unit/test_stage2_testbench_gen_fix.py
+runs/stage2_testbench_gen_fix/**

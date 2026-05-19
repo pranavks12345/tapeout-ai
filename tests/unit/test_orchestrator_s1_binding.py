@@ -180,10 +180,16 @@ def patched_orchestrator(monkeypatch, tmp_path):
     monkeypatch.setattr(po, "Stage1Orchestrator", _FakeStage1Orchestrator)
     monkeypatch.setattr(po, "Stage2Orchestrator", _Stage2Spy)
     monkeypatch.setattr(po, "Stage3Orchestrator", _Stage3Spy)
-    # Defang any stage-4 / timing imports by force-failing them in `_run_*`.
-    # `_run_stage4` already swallows ImportError; `_run_timing` swallows
-    # any exception. We simply don't stub them — the absence of OpenROAD /
-    # OpenSTA on the test machine is the normal path.
+    # Defang Timing + Stage 4 — on machines where Docker + OpenROAD ARE
+    # available (e.g. macOS dev with the openlane image pulled), the
+    # default `_run_timing` / `_run_stage4` paths kick off real Docker
+    # synthesis which can stall for minutes. This fixture isn't about
+    # exercising Stage 4 — it's about Stage 1's typed gate semantics.
+    # Stub both to return None so the post-Stage-3 chain is a fast no-op.
+    monkeypatch.setattr(po.PipelineOrchestrator, "_run_timing",
+                        lambda *a, **k: None)
+    monkeypatch.setattr(po.PipelineOrchestrator, "_run_stage4",
+                        lambda *a, **k: None)
 
     rtl_path = tmp_path / "tiny.v"
     rtl_path.write_text(_ORIGINAL_RTL)

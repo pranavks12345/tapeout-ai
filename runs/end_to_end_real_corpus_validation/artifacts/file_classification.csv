@@ -1,0 +1,14 @@
+path,origin,language,top_module,synthesizable_candidate,requires_includes,has_testbench_constructs,has_systemverilog_hints,can_parse,can_compile,can_synthesize,num_cells,is_real_subset,failure_reason
+benchmarks/designs/fsms/FSM1/2012_q2b.v,benchmarks/designs/fsms,verilog,top_module,True,False,False,False,True,True,True,0,False,magic_missing
+benchmarks/designs/fsms/FSM2/2012_q2fsm.v,benchmarks/designs/fsms,verilog,top_module,True,False,False,False,True,True,True,0,False,magic_missing
+benchmarks/designs/fsms/FSM3/2013_q2afsm.v,benchmarks/designs/fsms,verilog,top_module,True,False,False,False,True,True,True,0,False,magic_missing
+benchmarks/designs/fsms/FSM4/2013_q2bfsm.v,benchmarks/designs/fsms,verilog,top_module,True,False,False,False,True,True,True,0,False,magic_missing
+benchmarks/designs/fsms/FSM5/2014_q3bfsm.v,benchmarks/designs/fsms,verilog,top_module,True,False,False,False,True,True,True,0,False,magic_missing
+benchmarks/designs/fsms/FSM6/2014_q3c.v,benchmarks/designs/fsms,verilog,top_module,True,False,False,False,True,True,True,0,False,magic_missing
+benchmarks/designs/fsms/FSM7/2014_q3fsm.v,benchmarks/designs/fsms,verilog,top_module,True,False,False,False,True,True,True,0,False,magic_missing
+benchmarks/designs/fsms/FSM8/afsmCPU.v,benchmarks/designs/fsms,verilog,fsmCPU,True,False,False,False,True,True,True,0,False,magic_missing
+benchmarks/designs/fsms/FSM9/afsmPeripheral.v,benchmarks/designs/fsms,verilog,fsmPeripheral,True,False,False,False,True,True,True,0,False,magic_missing
+benchmarks/designs/fsms/FSM10/authentication.v,benchmarks/designs/fsms,verilog,authentication,False,False,True,False,True,False,False,0,False,skipped: has_testbench_constructs
+benchmarks/designs/fsms/FSM11/bit_diff_fsmd_1p_2.v,benchmarks/designs/fsms,verilog,bit_diff_fsmd_1p_2,True,False,False,True,True,False,False,0,False,/var/folders/3w/hts1hz816m7c9k0f5bz3lc6c0000gn/T/tmp9nsd0bc7.v:6: error: Net data type requires SystemVerilog.; /var/folders/3w/hts1hz816m7c9k0f5bz3lc6c0000gn/T/tmp9nsd0bc7.v:7: error: Net data type r
+benchmarks/designs/fsms/FSM12/bit_diff_fsmd_1p.v,benchmarks/designs/fsms,verilog,bit_diff_fsmd_1p,True,False,False,True,True,False,False,0,False,/var/folders/3w/hts1hz816m7c9k0f5bz3lc6c0000gn/T/tmpjuo39q8v.v:6: error: Net data type requires SystemVerilog.; /var/folders/3w/hts1hz816m7c9k0f5bz3lc6c0000gn/T/tmpjuo39q8v.v:7: error: Net data type r
+<synthesized:picorv32_regs.v>,benchmarks/designs/picorv32 (regs slice from picorv32.v),verilog,picorv32_regs,True,False,False,False,True,True,True,0,True,magic_missing

@@ -1,0 +1,20 @@
+{
+  "os": "Darwin",
+  "os_version": "macOS-15.6.1-arm64-arm-64bit",
+  "python": "3.11.5",
+  "docker": true,
+  "docker_openlane_image_pulled": true,
+  "yosys": true,
+  "iverilog": true,
+  "verilator": true,
+  "magic": false,
+  "netgen": false,
+  "sv2v": true,
+  "openroad_via_docker": true,
+  "pdk_root_volare": "/Users/sriyajammula/.volare",
+  "pdk_root_volare_exists": true,
+  "pdk_sky130A_liberty_exists": true,
+  "sign_off_drc_runnable_natively": false,
+  "sign_off_lvs_runnable_natively": false,
+  "broad_claim_gate_capable": false
+}

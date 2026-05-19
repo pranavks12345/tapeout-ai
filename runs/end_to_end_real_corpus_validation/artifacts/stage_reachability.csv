@@ -1,0 +1,14 @@
+path,stage_1,stage_2,stage_3,timing,stage_4,exit_reason
+benchmarks/designs/fsms/FSM1/2012_q2b.v,True,True,True,True,True,magic_missing
+benchmarks/designs/fsms/FSM2/2012_q2fsm.v,True,True,True,True,True,magic_missing
+benchmarks/designs/fsms/FSM3/2013_q2afsm.v,True,True,True,True,True,magic_missing
+benchmarks/designs/fsms/FSM4/2013_q2bfsm.v,True,True,True,True,True,magic_missing
+benchmarks/designs/fsms/FSM5/2014_q3bfsm.v,True,True,True,True,True,magic_missing
+benchmarks/designs/fsms/FSM6/2014_q3c.v,True,True,True,True,True,magic_missing
+benchmarks/designs/fsms/FSM7/2014_q3fsm.v,True,True,True,True,True,magic_missing
+benchmarks/designs/fsms/FSM8/afsmCPU.v,True,True,True,True,True,magic_missing
+benchmarks/designs/fsms/FSM9/afsmPeripheral.v,True,True,True,True,True,magic_missing
+benchmarks/designs/fsms/FSM10/authentication.v,True,False,False,False,False,compile_error
+benchmarks/designs/fsms/FSM11/bit_diff_fsmd_1p_2.v,True,False,False,False,False,compile_error
+benchmarks/designs/fsms/FSM12/bit_diff_fsmd_1p.v,True,False,False,False,False,compile_error
+<synthesized:picorv32_regs.v>,True,True,True,True,True,magic_missing

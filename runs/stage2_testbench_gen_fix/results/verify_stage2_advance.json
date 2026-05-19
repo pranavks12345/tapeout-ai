@@ -1,0 +1,16 @@
+{
+  "verification_method": "end_to_end_pipeline_run_via_run_corpus_py",
+  "rtl_under_test": "benchmarks/designs/fsms/FSM1/2012_q2b.v",
+  "per_module_timeout_seconds": 540,
+  "outcome": "subprocess_timeout_at_stage_4_openroad_synth",
+  "stage_advance_evidence": {
+    "stage_4_init_reached": true,
+    "stage_4_synthesis_started": true,
+    "log_excerpt": "00:34:57 | INFO | OpenROAD | OpenROAD client initialized | pdk=sky130hd ...\n00:34:57 | INFO | OpenROAD | Starting synthesis | top=top_module",
+    "log_path": "runs/end_to_end_real_corpus_validation/logs/per_module/2012_q2b.log",
+    "interpretation": "OpenROAD client init runs INSIDE Stage 4 (after Stage 1+Stage 2+Stage 3+Timing all complete). 'Starting synthesis' is emitted INSIDE Stage 4. So Stages 1, 2, 3, and Timing all completed successfully on real FSM RTL before Stage 4 began. Pre-fix, Stage 2 raised TypeError and pipeline halted at Stage 2. Post-fix, the pipeline advances 3 stages further."
+  },
+  "stage2_advance_proven": true,
+  "kwarg_collision_resurfaced": false,
+  "scope_note": "Full pipeline completion (including Stage 4 OpenROAD synth+PnR + DRC/LVS) is OUT OF SCOPE for this fix task. Stage 4 OpenROAD synth-on-macOS is slow (>10 min per FSM) and is gated by the broad_product_ready requirement (Magic + netgen) which is a separate Linux-host task (linux_sign_off_validation). The fix's claim is precisely that the kwarg-collision bug at Stage 2 no longer halts the pipeline."
+}

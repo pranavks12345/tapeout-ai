@@ -406,6 +406,14 @@ def patched_orchestrator(monkeypatch, tmp_path):
     monkeypatch.setattr(po, "build_foundation", lambda *a, **k: _FakeDB())
     monkeypatch.setattr(po, "Stage1Orchestrator", _Stage1Stub)
     monkeypatch.setattr(po, "Stage3Orchestrator", _Stage3Spy)
+    # Defang Timing + Stage 4 — on machines with Docker + OpenROAD
+    # available, the default paths would launch real synth/STA
+    # containers and stall for minutes. This fixture is about Stage 2's
+    # typed gate, not physical design. Stub both to return None.
+    monkeypatch.setattr(po.PipelineOrchestrator, "_run_timing",
+                        lambda *a, **k: None)
+    monkeypatch.setattr(po.PipelineOrchestrator, "_run_stage4",
+                        lambda *a, **k: None)
     _Stage3Spy.invocations.clear()
     rtl = tmp_path / "tiny_counter.v"
     rtl.write_text(_ORIGINAL_RTL)
