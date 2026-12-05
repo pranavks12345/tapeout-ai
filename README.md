@@ -6,6 +6,8 @@ A hardware engineer brings Verilog / SystemVerilog, a target frequency, a PDK an
 
 > **Status: research prototype.** The pipeline is wired end-to-end and runs on real RTL (picorv32, ibex, a 100-design FSM corpus), but several stages are still partial. See [Current status](#current-status) for what is measured and what is not.
 
+**New here?** [Navigating this repo](#navigating-this-repo) has guided reading paths (5 minutes, 30 minutes, or by topic) and a "where is X" lookup.
+
 ---
 
 ## How the agents are built
@@ -146,7 +148,51 @@ python cli.py run path/to/project/ --sdc timing.sdc --constraints "active-low re
 python dashboard.py --port 8080
 ```
 
-## Repository map
+## Navigating this repo
+
+### If you have 5 minutes
+
+1. This README: [how the agents are built](#how-the-agents-are-built), then [current status](#current-status).
+2. [docs/B9_FEC_SOUNDNESS_AUDIT.md](docs/B9_FEC_SOUNDNESS_AUDIT.md), §10 "Root-cause diagnosis": the clearest example of how this project treats correctness.
+3. One complete task record, e.g. [runs/stage2_testbench_gen_fix/RESULTS.md](runs/stage2_testbench_gen_fix/RESULTS.md): bug → fix → before/after evidence → what's still unproven.
+
+### If you have 30 minutes, follow one design through the code
+
+| Step | Read | What to look for |
+|---|---|---|
+| Entry | [`cli.py`](cli.py) → [`PipelineOrchestrator.run`](orchestrator/pipeline_orchestrator.py#L260) | How stages are chained, checkpointed ([`_checkpoint`](orchestrator/pipeline_orchestrator.py#L1662)) and gated ([`_gate_and_record`](orchestrator/pipeline_orchestrator.py#L1754)) |
+| Stage 0 | [`build_foundation`](foundation/foundation_orchestrator.py#L632) | Parse once into the shared UnifiedDatabase |
+| Intent | [`ConstraintManager`](shared/constraints.py#L455), [`safe_call_with_context`](shared/context_injection.py#L16) | How user goals reach every agent's prompt |
+| Stage 1 | [`stage1_orchestrator.py`](agents/stage1_healing/stage1_orchestrator.py) → [`ultimate_healer_agent.py`](agents/stage1_healing/ultimate_healer_agent.py#L60) | Agent roles, the [rule-based fixer](agents/stage1_healing/stage1_orchestrator.py#L111), the 5 escalating strategies, the [attempt window](agents/stage1_healing/ultimate_healer_agent.py#L53) |
+| Proof gate | [`apply_fec_gate_against_original`](agents/stage1_healing/stage1_orchestrator.py#L1056) → [`formal_equivalence_check`](shared/formal_equivalence.py#L1252) | How an AI fix is accepted or rejected |
+| Stage 3 | [`stage3_orchestrator.py` `_run_fec`](agents/stage3_optimization/stage3_orchestrator.py#L760) | FEC after every optimization; failed proofs are recorded to memory |
+| Contracts | [`StageResult`](shared/types.py#L324), [`Verdict`](shared/types.py#L57), [`FECGateResult`](shared/types.py#L390) | The typed evidence every stage reports |
+| Tests | [`TestB9MiterBmcDoesNotImplyForeverEquivalence`](tests/unit/test_formal_equivalence.py#L1392) | The regression test that keeps the B9 bug from returning |
+
+### By topic
+
+| I want to see… | Go to |
+|---|---|
+| Agent design, one agent at a time | [docs/AGENT_SYSTEM_DESIGN.md](docs/AGENT_SYSTEM_DESIGN.md), [`agents/`](agents/) |
+| Orchestration: retries, rollback, budgets, checkpoints | [docs/ORCHESTRATOR_DESIGN.md](docs/ORCHESTRATOR_DESIGN.md), [`orchestrator/`](orchestrator/) |
+| The formal-equivalence engine and its soundness work | [`shared/formal_equivalence.py`](shared/formal_equivalence.py), [docs/B9_FEC_SOUNDNESS_AUDIT.md](docs/B9_FEC_SOUNDNESS_AUDIT.md), the B3/B9 rows in [runs/README.md](runs/README.md) |
+| Typed contracts between stages | [docs/PIPELINE_CONTRACTS.md](docs/PIPELINE_CONTRACTS.md), [`shared/types.py`](shared/types.py) |
+| Memory / knowledge graph | [docs/MEMORY_KG_RAG_DESIGN.md](docs/MEMORY_KG_RAG_DESIGN.md), [`kg/`](kg/) |
+| Physical design (OpenROAD, DRC, LVS) | [`agents/stage4_physical/`](agents/stage4_physical/), [docs/LINUX_SIGNOFF_SETUP.md](docs/LINUX_SIGNOFF_SETUP.md) |
+| Real test designs | [`golden_tests/`](golden_tests/) (buggy/fixed pairs), [`benchmarks/designs/`](benchmarks/designs/) (picorv32, ibex, FSM corpus), [`runs/b9_fec_soundness_audit/rtl/`](runs/b9_fec_soundness_audit/rtl/) (the B9 gold/mutant pair) |
+| Benchmark numbers | [`benchmarks/results/`](benchmarks/results/), and each task's `runs/<task>/results/results.json` |
+| How the AI-assisted workflow is set up | [CLAUDE.md](CLAUDE.md), [`.claude/`](.claude/), [docs/TASK_LIFECYCLE.md](docs/TASK_LIFECYCLE.md) |
+| Every design doc, grouped | [docs/README.md](docs/README.md) |
+| Every engineering task, with verdicts | [runs/README.md](runs/README.md) |
+
+### Conventions worth knowing
+
+- **Current vs. old.** Live code is in the top-level packages below. [`legacy/`](legacy/README.md) holds pre-reset scripts kept for reference, and nothing imports from it. In `agents/stage1_healing/`, the `ultimate_*_agent.py` files are the ones in use; the plain `*_agent.py` files are older duplicates awaiting cleanup.
+- **Where numbers come from.** A number in any doc should trace to a `results.json` under [`runs/`](runs/) or a file in [`benchmarks/results/`](benchmarks/results/). If it doesn't, treat it as unverified.
+- **Superseded docs.** The May 2026 strategy pivot was reversed. Its docs are labelled "Historical" in [docs/README.md](docs/README.md).
+- **Two names.** "TapeOut AI" in older docs and CLI output is the earlier working name of this project.
+
+### Directory map
 
 ```
 cli.py                  Command-line entry point (python cli.py run …)
@@ -188,5 +234,3 @@ From [docs/ORIGINAL_PIPELINE_EXECUTION_ROADMAP.md](docs/ORIGINAL_PIPELINE_EXECUT
 5. Tiered verified-fix memory (JSON → SQLite → optional graph).
 6. A whole-pipeline evaluation suite.
 7. A single per-run evidence bundle.
-
-> "TapeOut AI" in some docs and CLI output is the project's earlier working name.
