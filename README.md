@@ -129,8 +129,8 @@ The full history (29 tasks so far) is in [runs/README.md](runs/README.md). Desig
 **Requirements.** Python 3.12. `yosys`, `iverilog`, `verilator`, `sv2v` on `PATH`. Docker for timing and physical design, which use the OpenLane image and a Sky130 PDK under `PDK_ROOT`. Real DRC/LVS needs Linux ([setup](docs/LINUX_SIGNOFF_SETUP.md)).
 
 ```bash
-git clone --recurse-submodules https://github.com/pranavks12345/rtl-autopilot.git
-cd rtl-autopilot
+git clone --recurse-submodules https://github.com/pranavks12345/tapeout-ai.git
+cd tapeout-ai
 pip install -r requirements.txt
 cp .env.example .env            # add ANTHROPIC_API_KEY; everything else is optional
 
