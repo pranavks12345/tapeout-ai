@@ -51,7 +51,7 @@ In practice the **deterministic seeder + OSS miner** are the useful slices. The 
 ```python
 self.uri = "neo4j+s://e2321ce5.databases.neo4j.io"
 self.user = "neo4j"
-self.password = "cXPYVRNiyj74elf2hZ2hBMX1uyVUzwbDFZSg-VLGayM"
+self.password = "<REDACTED>"
 self.driver = GraphDatabase.driver(self.uri, auth=(self.user, self.password))
 ```
 

@@ -4,6 +4,7 @@ Neo4j Client for RTL-Autopilot Knowledge Graph
 
 from neo4j import GraphDatabase
 from typing import List, Dict, Optional
+import os
 import re
 import logging
 
@@ -18,9 +19,12 @@ class Neo4jKnowledgeGraph:
     
     def __init__(self):
         """Connect to Neo4j"""
-        self.uri = "neo4j+s://e2321ce5.databases.neo4j.io"
-        self.user = "neo4j"
-        self.password = "cXPYVRNiyj74elf2hZ2hBMX1uyVUzwbDFZSg-VLGayM"
+        # Credentials come from the environment (see .env.example); never hardcode them.
+        self.uri = os.environ.get("NEO4J_URI")
+        self.user = os.environ.get("NEO4J_USER", "neo4j")
+        self.password = os.environ.get("NEO4J_PASSWORD")
+        if not self.uri or not self.password:
+            raise RuntimeError("NEO4J_URI and NEO4J_PASSWORD must be set to use the knowledge graph")
         
         self.driver = GraphDatabase.driver(self.uri, auth=(self.user, self.password))
     

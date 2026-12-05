@@ -72,8 +72,8 @@ except ImportError:
 
 CONFIG = {
     # API Keys
-    "anthropic_api_key": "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",
-    "stackoverflow_api_key": "rl_NiVWBHS4dALHKwYjuKc1oSkP2",
+    "anthropic_api_key": os.environ.get("ANTHROPIC_API_KEY", ""),
+    "stackoverflow_api_key": os.environ.get("STACKOVERFLOW_API_KEY", ""),
     
     # Models
     "anthropic_model": "claude-sonnet-4-20250514",

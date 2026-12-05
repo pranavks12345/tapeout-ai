@@ -29,9 +29,9 @@ from datetime import datetime
 
 CONFIG = {
     # Neo4j connection
-    "neo4j_uri": "neo4j+s://e2321ce5.databases.neo4j.io",
-    "neo4j_user": "neo4j",
-    "neo4j_password": "cXPYVRNiyj74elf2hZ2hBMX1uyVUzwbDFZSg-VLGayM",  # Change this!
+    "neo4j_uri": os.environ.get("NEO4J_URI", ""),
+    "neo4j_user": os.environ.get("NEO4J_USER", "neo4j"),
+    "neo4j_password": os.environ.get("NEO4J_PASSWORD", ""),
     
     # Data paths
     "data_dir": "scraped_knowledge_golden",
