@@ -47,7 +47,7 @@ We are **NOT** building:
 | `agents/stage3_optimization/` | Power (5 techniques), area (6 techniques), Yosys synth, tech_library, AST analyzer, **FEC hard gate**. | FEC gate works; per-module optimization wired. | Module-splice off-by-one in `_split_modules()` — picorv32 yields ~0 % gain. CEX → re-prompt loop **not wired**. |
 | `agents/timing/` | OpenSTA timing via Docker. | Works on small designs. | Reports `WNS=0, freq=100MHz, pass=True` on FSMs even when Stage 4 disagrees. Inconsistent for sub-cell designs. |
 | `agents/stage4_physical/` | OpenROAD Docker client, DRC (Magic), LVS (netgen), physical reasoner/healer, PD-KG. | Tapes out tiny FSMs end-to-end (2–292 cells). | Magic DRC/LVS skipped on macOS → `drc_clean` inferred, not verified. 4 of 5 PDKs configured but uninstalled. Not yet demonstrated on picorv32 / ibex. |
-| `shared/formal_equivalence.py` (~1,900 LOC) | Yosys equiv flow + miter+SAT, B9 soundness contract. | **Strongest single asset.** 84+ unit tests passing. Counterexamples extractable. | Honest `UNDETERMINED` when out of depth — that's a feature. |
+| `shared/formal_equivalence.py` (~1,900 LOC) | Yosys equiv flow + miter+SAT, B9 soundness contract. | **Strongest single asset.** 182 unit tests passing (2026-12-04). Counterexamples extractable. | Honest `UNDETERMINED` when out of depth — that's a feature. |
 | `shared/{constraints,context_injection,cost_tracker,validation}` | ConstraintManager (NL/SDC/VCD → unified), per-stage context, $ tracking. | Works. | — |
 | `orchestrator/pipeline_orchestrator.py` | Foundation → S1 → S2 → S3 → Timing → S4 chain with outer healing loop and checkpoint UX. | Wired end-to-end. | Outer healing loop bounded but never measured. Checkpoint UX only via dashboard callback. |
 | `kg/` (~6,700 LOC) | Deterministic seeder (40 patterns), open-source miner (1,898 fixes from 19 repos), auto-updater, Neo4j loader. 7,309 nodes / 33,712 rels. | Population pipelines work zero-API. | Pipeline-auto-learned fixes ≈ 1. Hardcoded credentials in `utils/neo4j_client.py`. Closed learning loop not productive. |
@@ -55,7 +55,7 @@ We are **NOT** building:
 | `dashboard.py` + `dashboard_preview.html` | Single-process `http.server`, file upload, live progress, checkpoint UI, AI sidebar. | Demoable. | Single-threaded; module-level mutable state; not multi-user. |
 | `benchmarks/` | 100-FSM NYU cohort, picorv32 + ibex submodules, mutation seeder, full-pipeline runner. | Foundation passes 99/100 FSMs. picorv32 parses in ~2 s. | Mutation seeder reports "not_applicable" on every mutation — bug. ibex (SV) not yet integrated. |
 | `golden_tests/` | 18 buggy/fixed Verilog pairs (syntax / semantic / structural / timing). | 6/9 pass on Stage 1. | The 12 timing/structural cases not yet measured. |
-| `tests/` | 84 FEC tests + smaller CDC/sim/testbench/healer-window. | FEC suite is the only large passing suite. | `tests/integration/` is empty. Most stages have no automated coverage. |
+| `tests/` | Unit: FEC (182), pipeline contracts, per-stage typed contracts, orchestrator bindings. Integration: S1 FEC gate, per-stage typed contracts, SV benchmarks, end-to-end real corpus. | 2026-12-04: unit 328 passed / 1 skipped; integration 120 passed / 1 skipped. | 3 pre-reset scripts (`test_cdc.py`, `test_simulation.py`, `test_testbench.py`) fail at import; excluded in `pytest.ini`. Coverage of agent behaviour (vs. contracts) is thin. |
 | `legacy/` | Pre-reset entry points and demo output, moved out of the repo root by `runs/repo_organization/`: `main.py`, `verify_pipeline.py`, `run_tests.py` + `test_suite/`, `pd_kg_data.py`, `load_pd_knowledge_graph.py`, `test_neo4j.py`, `Extra/`, `backups/`, `output/`, `outputs/`, `test_output/`. See [legacy/README.md](legacy/README.md). | `verify_pipeline.py` (import/tool self-check) and `run_tests.py` still run from here. | `main.py` is broken (imports nonexistent `PerfectOrchestrator`). Generated `parser.out` / `parsetab.py` / `temp.vvp` / `_NNN_:` are now git-ignored. Do **not** delete during a feature task. |
 
 The complete file-by-file map lives in [PROJECT.md](PROJECT.md). The most accurate working/partial/broken snapshot is [docs/SYSTEM_STATE.md](docs/SYSTEM_STATE.md) (April 2026). The file-level inventory for this reset is at [runs/original_rtl_to_gdsii_operating_system/artifacts/file_inventory.csv](runs/original_rtl_to_gdsii_operating_system/artifacts/file_inventory.csv).
@@ -181,9 +181,9 @@ python -c "from foundation.foundation_orchestrator import build_foundation; \
 
 # Tests
 pytest tests/unit/                                # full unit suite
-pytest tests/unit/test_formal_equivalence.py -v   # FEC (84 tests)
+pytest tests/unit/test_formal_equivalence.py -v   # FEC (182 tests)
 pytest tests/unit/test_formal_equivalence.py::test_<name> -v   # single test
-pytest tests/integration/ -v                       # integration (currently sparse)
+pytest tests/integration/ -v                       # integration (~3 min; needs EDA tools)
 
 # Benchmarks
 python benchmarks/run_benchmark.py --help          # generic runner
