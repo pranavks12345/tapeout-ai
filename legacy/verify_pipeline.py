@@ -21,6 +21,11 @@ import subprocess
 import shutil
 from pathlib import Path
 
+# Lives in legacy/; checks are written relative to the repo root.
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(_REPO_ROOT))
+os.chdir(_REPO_ROOT)
+
 PASS = "\033[92m✅\033[0m"
 FAIL = "\033[91m❌\033[0m"
 WARN = "\033[93m⚠️\033[0m"

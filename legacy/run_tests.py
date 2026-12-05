@@ -3,11 +3,11 @@
 RTL-Autopilot Batch Test Runner
 
 Usage:
-    python3 run_tests.py                          # Stages 1-3 + timing
-    python3 run_tests.py --full                   # All stages including P&R
-    python3 run_tests.py --only-stage1            # Just healing
-    python3 run_tests.py --stages 12              # Custom
-    python3 run_tests.py test_suite/t05_spi_bugs.v  # Specific file
+    python3 legacy/run_tests.py                          # Stages 1-3 + timing
+    python3 legacy/run_tests.py --full                   # All stages including P&R
+    python3 legacy/run_tests.py --only-stage1            # Just healing
+    python3 legacy/run_tests.py --stages 12              # Custom
+    python3 legacy/run_tests.py test_suite/t05_spi_bugs.v  # Specific file
 """
 
 import sys, os, time, json, argparse, shutil, tempfile, io, contextlib
@@ -15,7 +15,8 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from typing import List, Optional, Dict
 
-sys.path.insert(0, str(Path(__file__).parent))
+HERE = Path(__file__).resolve().parent          # legacy/
+sys.path.insert(0, str(HERE.parent))             # repo root, for agents/ foundation/ ...
 
 
 @dataclass
@@ -76,7 +77,7 @@ def run_single(test_file: Path, stages: str = "123t",
     result = TestResult(name=name, file=str(test_file))
     t0 = time.time()
 
-    output_dir = (output_base or Path("test_output")) / name
+    output_dir = (output_base or HERE / "test_output") / name
     output_dir.mkdir(parents=True, exist_ok=True)
 
     try:
@@ -329,7 +330,7 @@ def print_report(results: List[TestResult], stages: str):
     print("=" * 110)
 
     # Save JSON
-    report_path = Path("test_output") / "report.json"
+    report_path = HERE / "test_output" / "report.json"
     report_path.parent.mkdir(exist_ok=True)
     json_data = [r.__dict__ for r in results]
     report_path.write_text(json.dumps(json_data, indent=2, default=str))
@@ -344,7 +345,7 @@ def main():
     parser.add_argument("--only-stage2", action="store_true", help="Stages 1-2")
     parser.add_argument("--stages", type=str, default=None, help="e.g. '12t'")
     parser.add_argument("--freq", type=float, default=100.0)
-    parser.add_argument("-o", "--output", type=str, default="test_output")
+    parser.add_argument("-o", "--output", type=str, default=str(HERE / "test_output"))
     args = parser.parse_args()
 
     if args.stages:
@@ -361,7 +362,7 @@ def main():
     if args.files:
         test_files = [Path(f) for f in args.files if Path(f).exists()]
     else:
-        test_dir = Path("test_suite")
+        test_dir = HERE / "test_suite"
         if not test_dir.exists():
             print("No test_suite/ directory. Pass files as arguments.")
             sys.exit(1)

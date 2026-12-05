@@ -51,12 +51,12 @@ We are **NOT** building:
 | `shared/{constraints,context_injection,cost_tracker,validation}` | ConstraintManager (NL/SDC/VCD → unified), per-stage context, $ tracking. | Works. | — |
 | `orchestrator/pipeline_orchestrator.py` | Foundation → S1 → S2 → S3 → Timing → S4 chain with outer healing loop and checkpoint UX. | Wired end-to-end. | Outer healing loop bounded but never measured. Checkpoint UX only via dashboard callback. |
 | `kg/` (~6,700 LOC) | Deterministic seeder (40 patterns), open-source miner (1,898 fixes from 19 repos), auto-updater, Neo4j loader. 7,309 nodes / 33,712 rels. | Population pipelines work zero-API. | Pipeline-auto-learned fixes ≈ 1. Hardcoded credentials in `utils/neo4j_client.py`. Closed learning loop not productive. |
-| `core/` | `ProjectManager`, `ProjectContext`, `pdk_config` (5 PDKs). | PDK abstraction is real and used by Stage 4. | `main.py` imports `PerfectOrchestrator` that does not exist — legacy. |
+| `core/` | `ProjectManager`, `ProjectContext`, `pdk_config` (5 PDKs). | PDK abstraction is real and used by Stage 4. | `legacy/main.py` imports `PerfectOrchestrator` that does not exist — legacy. |
 | `dashboard.py` + `dashboard_preview.html` | Single-process `http.server`, file upload, live progress, checkpoint UI, AI sidebar. | Demoable. | Single-threaded; module-level mutable state; not multi-user. |
 | `benchmarks/` | 100-FSM NYU cohort, picorv32 + ibex submodules, mutation seeder, full-pipeline runner. | Foundation passes 99/100 FSMs. picorv32 parses in ~2 s. | Mutation seeder reports "not_applicable" on every mutation — bug. ibex (SV) not yet integrated. |
 | `golden_tests/` | 18 buggy/fixed Verilog pairs (syntax / semantic / structural / timing). | 6/9 pass on Stage 1. | The 12 timing/structural cases not yet measured. |
 | `tests/` | 84 FEC tests + smaller CDC/sim/testbench/healer-window. | FEC suite is the only large passing suite. | `tests/integration/` is empty. Most stages have no automated coverage. |
-| Top-level orphans | `parser.out` (2.2 MB), `parsetab.py` (217 KB), `temp.vvp`, `_762_:` zero-byte sentinels, `main.py`, `verify_pipeline.py`, `report_generator.py`, `run_tests.py`, `pd_kg_data.py`, `load_pd_knowledge_graph.py`, `test_neo4j.py`. | — | Dead weight; do **not** delete during a feature task. |
+| `legacy/` | Pre-reset entry points and demo output, moved out of the repo root by `runs/repo_organization/`: `main.py`, `verify_pipeline.py`, `run_tests.py` + `test_suite/`, `pd_kg_data.py`, `load_pd_knowledge_graph.py`, `test_neo4j.py`, `Extra/`, `backups/`, `output/`, `outputs/`, `test_output/`. See [legacy/README.md](legacy/README.md). | `verify_pipeline.py` (import/tool self-check) and `run_tests.py` still run from here. | `main.py` is broken (imports nonexistent `PerfectOrchestrator`). Generated `parser.out` / `parsetab.py` / `temp.vvp` / `_NNN_:` are now git-ignored. Do **not** delete during a feature task. |
 
 The complete file-by-file map lives in [PROJECT.md](PROJECT.md). The most accurate working/partial/broken snapshot is [docs/SYSTEM_STATE.md](docs/SYSTEM_STATE.md) (April 2026). The file-level inventory for this reset is at [runs/original_rtl_to_gdsii_operating_system/artifacts/file_inventory.csv](runs/original_rtl_to_gdsii_operating_system/artifacts/file_inventory.csv).
 
@@ -94,7 +94,7 @@ If a task seems to require breaking one of these, stop and ask.
 - **FEC is a hard gate on every transformation.** Heal, optimize, retime, splice — none ship to the next stage without FEC `EQUIVALENT` or an explicit user override.
 - **Bounded BMC success NEVER implies forever-equivalence.** B9 contract, encoded in [shared/formal_equivalence.py](shared/formal_equivalence.py). Do not weaken it.
 - **A false `EQUIVALENT` is fatal.** Bias the engine toward `UNDETERMINED` when in doubt.
-- **No silent deletes.** Old files stay until a dedicated cleanup task. Especially: legacy duplicates in `agents/stage1_healing/`, orphan top-level files, `backups/`, `Extra/`.
+- **No silent deletes.** Old files stay until a dedicated cleanup task. Especially: legacy duplicates in `agents/stage1_healing/`, everything under `legacy/` (incl. `legacy/backups/`, `legacy/Extra/`).
 - **No edits to implementation code under `agents/`, `orchestrator/`, `kg/`, `core/`, `foundation/`, `shared/formal_equivalence.py` during a planning task.** Planning tasks only touch `CLAUDE.md`, `docs/`, `.claude/`, `scripts/`, `runs/`.
 - **No core implementation code changes without a `RESULTS.md`** under `runs/<task>/`. See [docs/TASK_LIFECYCLE.md](docs/TASK_LIFECYCLE.md).
 

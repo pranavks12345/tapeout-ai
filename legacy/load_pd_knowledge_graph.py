@@ -8,6 +8,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 load_dotenv()
 sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root
 from pd_kg_data import SKY130_CELLS, ERROR_PATTERNS, FIX_PATTERNS, ERROR_FIX_RELS
 from pd_kg_data import DESIGN_PROFILES, CRITICAL_PATH_PATTERNS, SKY130_RULES
 from agents.stage4_physical.pd_knowledge_graph.pd_knowledge_graph import PhysicalDesignKnowledgeGraph

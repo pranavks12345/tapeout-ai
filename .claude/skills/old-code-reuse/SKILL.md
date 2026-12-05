@@ -7,7 +7,7 @@ description: Decision matrix on KEEP_NOW / REWRITE / REFERENCE_ONLY / DELETE_LAT
 
 ## When to use
 - You encounter a file you don't recognize.
-- A task wants to delete or refactor `agents/`, `orchestrator/`, `kg/`, `core/`, `foundation/`, `src/`, `Extra/`, `backups/`, `test_suite/`, top-level orphans.
+- A task wants to delete or refactor `agents/`, `orchestrator/`, `kg/`, `core/`, `foundation/`, `src/`, `legacy/` (incl. `legacy/Extra/`, `legacy/backups/`, `legacy/test_suite/`).
 - A planning task needs to reclassify a subsystem.
 
 ## What to read first

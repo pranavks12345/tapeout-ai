@@ -26,8 +26,8 @@ without adding trust. The product is the check, not the dashboard.
 
 ### Knowledge graph / KG-first architecture
 
-Files: [kg/](../kg/), [pd_kg_data.py](../pd_kg_data.py),
-[load_pd_knowledge_graph.py](../load_pd_knowledge_graph.py).
+Files: [kg/](../kg/), [legacy/pd_kg_data.py](../legacy/pd_kg_data.py),
+[legacy/load_pd_knowledge_graph.py](../legacy/load_pd_knowledge_graph.py).
 
 Why deferred: the differentiator is *proofs*, not graph reasoning. A
 KG might earn its way in later as a memory substrate (Phase 8), but it
