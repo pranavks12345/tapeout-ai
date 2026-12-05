@@ -1,0 +1,77 @@
+{
+  "task_name": "repo_organization",
+  "created_at": "2026-12-05T01:16:58.719286+00:00",
+  "git_sha": "54542d6",
+  "engine_version": null,
+  "config": {
+    "branch": "repo-organization",
+    "host": "macOS arm64, python 3.12.8, yosys/iverilog/verilator/sv2v/docker on PATH"
+  },
+  "metrics": {
+    "false_equivalent_rate": null,
+    "false_not_equivalent_rate": null,
+    "undetermined_rate": null,
+    "cex_extraction_success_rate": null,
+    "timeout_rate": null,
+    "mean_runtime_s": null,
+    "p95_runtime_s": null,
+    "repair_success_rate": null,
+    "root_tracked_files_before": 52,
+    "root_tracked_files_after": 15,
+    "root_dirs_before": 23,
+    "root_dirs_after": 19,
+    "hardcoded_secrets_in_tree_before": 3,
+    "hardcoded_secrets_in_tree_after": 0,
+    "bundles_moved": 25,
+    "legacy_entries_moved": 12,
+    "files_untracked_kept_on_disk": 13,
+    "broken_links_in_new_readmes": 0
+  },
+  "cases": [
+    {
+      "name": "unit_baseline",
+      "passed": 328,
+      "skipped": 1,
+      "failed": 0
+    },
+    {
+      "name": "integration_baseline",
+      "passed": 120,
+      "skipped": 1,
+      "failed": 0,
+      "runtime_s": 184.4
+    },
+    {
+      "name": "unit_post_change",
+      "passed": 328,
+      "skipped": 1,
+      "failed": 0
+    },
+    {
+      "name": "post_change_integration",
+      "passed": 120,
+      "skipped": 1,
+      "failed": 0,
+      "runtime_s": 222.3
+    },
+    {
+      "name": "legacy_verify_pipeline",
+      "passed": 97,
+      "failed": 0,
+      "skipped": 1,
+      "warnings": 3
+    },
+    {
+      "name": "secret_scan_tree_and_zips",
+      "hits": 0
+    },
+    {
+      "name": "forbidden_file_check",
+      "status": "PASS"
+    }
+  ],
+  "readiness_verdict": "not product-ready",
+  "claim_boundaries_path": "artifacts/claim_boundaries.md",
+  "next_prompt_path": "prompts/next_prompt.md",
+  "test_realism_summary_path": "artifacts/test_realism_summary.json"
+}

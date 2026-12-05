@@ -1,0 +1,33 @@
+{
+  "task_name": "repo_organization",
+  "task_kind": "docs",
+  "surface": "other",
+  "test_counts_by_category": {
+    "toy_unit": 0,
+    "synthetic": 0,
+    "real_inspired": 0,
+    "real_subset": 0,
+    "real": 0,
+    "negative": 1,
+    "mutation": 0,
+    "regression": 4,
+    "artifact_inspection": 3,
+    "reproducibility": 0
+  },
+  "real_or_real_subset_count": 0,
+  "mutation_count": 0,
+  "negative_count": 1,
+  "regression_count": 4,
+  "artifact_inspection_count": 3,
+  "reproducibility_runs": 0,
+  "synthetic_count": 0,
+  "toy_unit_count": 0,
+  "behavior_changing_surface": false,
+  "proof_or_fec_surface": false,
+  "real_fixtures_impossible": false,
+  "real_fixtures_impossible_reason": "",
+  "product_ready_claimed": false,
+  "realism_gate_passed": true,
+  "reasons_if_failed": [],
+  "notes": "Docs/housekeeping task. No pipeline behaviour changed. Evidence is the existing real-RTL unit + integration suites re-run before and after (regression), a secret scan (negative), and link/blast-radius/legacy-script checks (artifact inspection)."
+}
