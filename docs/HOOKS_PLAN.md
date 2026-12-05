@@ -124,7 +124,7 @@ on Stop.
 **Hook type.** `Stop`.
 
 **Check.** For each `runs/<task>/` with a `RESULTS.md`, check whether
-`<task>_bundle.zip` exists at repo root. If missing, print the
+`bundles/<task>_bundle.zip` exists. If missing, print the
 `scripts/package_task_artifacts.py` command. Non-blocking.
 
 **Risk.** Low; advisory.
@@ -238,8 +238,8 @@ mid-fix should not auto-publish an in-progress diff.
 
 ### N5. Auto-bundling on Stop
 
-**Why not.** `package_task_artifacts.py` writes `<task>_bundle.zip` at
-repo root. Auto-running it on every Stop would litter the root with
+**Why not.** `package_task_artifacts.py` writes `bundles/<task>_bundle.zip`.
+Auto-running it on every Stop would litter bundles/ with
 half-finished bundles every time a session paused.
 
 ### N6. Anything that runs Yosys / iverilog / benchmark code in a hook

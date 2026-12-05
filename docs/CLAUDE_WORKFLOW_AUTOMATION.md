@@ -21,7 +21,7 @@ All live under [scripts/](../scripts/). Run from the repo root.
 | `extract_changed_files.py` | Writes `git diff --name-only <base>...HEAD` to a file. Falls back to `git status --porcelain` when the base ref is unresolvable. | 14 |
 | `check_forbidden_files.py` | Diffs a `changed_files.txt` against an `allowed_files.txt` allow-list. Exits non-zero if any change is outside the allow-list. | 5 / 14 |
 | `validate_task_artifacts.py` | Checks structure: required dirs, required files, JSON validity, RESULTS.md mandatory section markers. | 15 |
-| `package_task_artifacts.py` | Zips `runs/<task>/` (plus any `doc_index.txt` / `changed_files.txt` extras) into `<task>_bundle.zip` at repo root and prints absolute path, file count, size, SHA256. | 16 |
+| `package_task_artifacts.py` | Zips `runs/<task>/` (plus any `doc_index.txt` / `changed_files.txt` extras) into `bundles/<task>_bundle.zip` at repo root and prints absolute path, file count, size, SHA256. | 16 |
 | `task_status.py` | Lightweight terminal dashboard for a single run: readiness verdict, metrics summary, validation status, bundle, changed-files count, next-prompt path. | (any time) |
 
 Each script is single-file, has a `--help`, and exits non-zero on

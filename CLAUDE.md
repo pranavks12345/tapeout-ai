@@ -196,7 +196,7 @@ python dashboard.py --port 8080
 # Task lifecycle (Makefile wrappers; full docs in docs/TASK_LIFECYCLE.md)
 make new-task TASK=<name>                          # scaffold runs/<name>/
 make validate-task TASK=<name>                     # structural validation
-make package-task TASK=<name>                      # produce <name>_bundle.zip
+make package-task TASK=<name>                      # produce bundles/<name>_bundle.zip
 make changed-files TASK=<name> BASE=main           # write changed_files.txt
 make forbidden-file-check TASK=<name>              # blast-radius check
 make task-status TASK=<name>                       # terminal dashboard

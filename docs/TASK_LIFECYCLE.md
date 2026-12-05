@@ -55,7 +55,7 @@ A task is **not complete** unless **all** of the following are true:
 - [ ] `runs/<task>/artifacts/claim_boundaries.md` exists (or a like-named file under `artifacts/`)
 - [ ] `runs/<task>/prompts/next_prompt.md` exists
 - [ ] `python scripts/validate_task_artifacts.py runs/<task>` returns PASS
-- [ ] either `<task>_bundle.zip` exists, or `RESULTS.md` documents the packaging failure
+- [ ] either `bundles/<task>_bundle.zip` exists, or `RESULTS.md` documents the packaging failure
 
 Default verdict on `RESULTS.md` is **not product-ready** unless every
 TESTING_RULES.md §2 item is independently satisfied.

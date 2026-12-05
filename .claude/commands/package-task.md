@@ -5,7 +5,7 @@ description: Zip a runs/<task>/ directory (plus optional doc_index.txt / changed
 # /package-task
 
 Bundle a `runs/<task>/` directory into the canonical
-`<task>_bundle.zip` at the repo root.
+`bundles/<task>_bundle.zip`.
 
 Wraps [scripts/package_task_artifacts.py](../../scripts/package_task_artifacts.py).
 

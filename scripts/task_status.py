@@ -72,10 +72,12 @@ def _metrics_summary(results_json: Path) -> tuple[str, dict]:
 
 
 def _bundle_info(task_name: str) -> tuple[bool, int]:
-    p = REPO_ROOT / f"{task_name}_bundle.zip"
-    if not p.exists():
-        return False, 0
-    return True, p.stat().st_size
+    # bundles/ is canonical; the repo root is where pre-2026-12 bundles lived.
+    for p in (REPO_ROOT / "bundles" / f"{task_name}_bundle.zip",
+              REPO_ROOT / f"{task_name}_bundle.zip"):
+        if p.exists():
+            return True, p.stat().st_size
+    return False, 0
 
 
 def _changed_files_count(run_dir: Path) -> int | None:

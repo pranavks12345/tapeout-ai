@@ -17,7 +17,7 @@ help:  ## show this help message
 	@echo "Usage:"
 	@echo "  make new-task TASK=<name>            create runs/<name>/ skeleton"
 	@echo "  make validate-task TASK=<name>       structural validation of runs/<name>"
-	@echo "  make package-task TASK=<name>        produce <name>_bundle.zip"
+	@echo "  make package-task TASK=<name>        produce bundles/<name>_bundle.zip"
 	@echo "  make changed-files TASK=<name>       write changed_files.txt (base=main)"
 	@echo "  make forbidden-file-check TASK=<name>"
 	@echo "                                       check changed vs allowed file lists"

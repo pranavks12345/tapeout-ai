@@ -9,7 +9,7 @@ is the handoff unit; if it's not self-sufficient, the task isn't done.
 
 **Inputs you need from the user:**
 
-- the path to the bundle (e.g. `<task>_bundle.zip` at repo root)
+- the path to the bundle (e.g. `bundles/<task>_bundle.zip`)
 
 ---
 

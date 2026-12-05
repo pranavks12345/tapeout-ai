@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package a runs/<task_name>/ directory into <task_name>_bundle.zip.
+"""Package a runs/<task_name>/ directory into bundles/<task_name>_bundle.zip.
 
 Usage:
     python scripts/package_task_artifacts.py runs/<task_name>
@@ -93,7 +93,9 @@ def package(run_dir: Path) -> int:
         return 2
 
     task_name = run_dir.name
-    bundle_path = (REPO_ROOT / f"{task_name}_bundle.zip").resolve()
+    bundles_dir = REPO_ROOT / "bundles"
+    bundles_dir.mkdir(exist_ok=True)
+    bundle_path = (bundles_dir / f"{task_name}_bundle.zip").resolve()
 
     run_files = [p for p in run_dir.rglob("*") if p.is_file()]
     extra_docs = _read_index(run_dir / "artifacts" / "doc_index.txt")
