@@ -1,38 +1,96 @@
 # RTL-AUTOPILOT
 
-**An agentic pipeline that takes Verilog / SystemVerilog plus design intent and drives it toward verified GDSII, with a formal-equivalence check at every gate.**
+**AI agents that heal, verify, optimize and lay out chip designs, where every decision an agent makes has to survive a formal proof.**
 
-A hardware engineer brings RTL, a target frequency, a PDK and optional constraints (SDC, VCD, plain-English goals). LLM agents heal, verify and optimize the design. Deterministic open-source EDA tools (Yosys, iverilog, Verilator, sv2v, OpenSTA, OpenROAD, Magic, netgen) do the real work, and every AI-made transformation must be proven equivalent to the original before it moves on. When the design can't get to GDSII, the goal is a precise, reproducible answer to *why*.
+A hardware engineer brings Verilog / SystemVerilog, a target frequency, a PDK and optional constraints (SDC timing, VCD activity, plain-English goals). A team of specialised LLM agents carries the design from broken RTL toward GDSII. The agents never grade their own work. Real EDA tools and a formal-equivalence engine decide what is true, and an agent's output moves forward only when the evidence says it should. When a design can't reach GDSII, the system returns a precise, reproducible answer to *why*.
 
-> **Status: research prototype.** The pipeline is wired end-to-end and runs on real RTL, but several stages are still partial. See [Current status](#current-status) for what is measured and what is not.
+> **Status: research prototype.** The pipeline is wired end-to-end and runs on real RTL (picorv32, ibex, a 100-design FSM corpus), but several stages are still partial. See [Current status](#current-status) for what is measured and what is not.
 
 ---
 
-## Why this is interesting
+## How the agents are built
 
-- **AI proposes, formal methods dispose.** LLM agents rewrite RTL to fix bugs and save power or area. A Yosys-based formal-equivalence (FEC) engine ([`shared/formal_equivalence.py`](shared/formal_equivalence.py)) is a hard gate after each rewrite. The engine is biased toward `UNDETERMINED` over a wrong `EQUIVALENT`, because a false "equivalent" ships a silicon bug.
-- **A soundness bug, found and fixed.** The FEC engine once returned `EQUIVALENT` for a picorv32 multiplier mutation that swaps the `MUL`/`MULH` opcodes. The root cause: a 50-cycle bounded model check passed and was treated as a proof, while the first divergence came after cycle 50. The [B9 audit](docs/B9_FEC_SOUNDNESS_AUDIT.md) covers diagnosis and fix. The re-audit found [0 false `EQUIVALENT` in 24 runs](runs/b9_followup_picorv32/RESULTS.md), and bounded success can no longer be reported as equivalence.
-- **Typed contracts between stages.** Every stage reports a typed `StageResult` with a `Verdict` and attached evidence ([`shared/types.py`](shared/types.py), [docs/PIPELINE_CONTRACTS.md](docs/PIPELINE_CONTRACTS.md)). The contract rejects `EQUIVALENT` without FEC evidence, and it rejects a clean DRC/LVS claim when the sign-off tools never ran.
-- **Evidence over claims.** Each change is a scoped task under [`runs/`](runs/) with a declared file blast radius, the exact commands run, machine-readable metrics, and an explicit "what works / what doesn't / what's unknown" section. Tests must use real RTL (picorv32, ibex, a 100-design FSM corpus), not only toy examples.
+Chip design punishes confident mistakes: a plausible-looking RTL edit that changes behaviour becomes a silicon bug. So the hard problem here isn't getting an LLM to write Verilog. It's building the system *around* the LLM, so that its output is useful when right and harmless when wrong. Each stage follows the same principles.
+
+### 1. Small agents with one job each
+
+Each stage splits its work into narrow roles instead of one prompt that "fixes the chip". In Stage 1 that's four agents:
+
+| Role | Job | LLM or deterministic |
+|---|---|---|
+| **Designer** | Infers what the design is *meant* to do (intent, interfaces, FSMs) | LLM |
+| **Verifier** | Runs iverilog, Verilator and Yosys, and normalises their errors | Deterministic tools |
+| **Reasoner** | Traces each error to a signal and a root cause | LLM, with knowledge-graph context |
+| **Healer** | Proposes the smallest fix that addresses that root cause | LLM, plus a rule-based fixer |
+
+Stages 2–4 follow the same pattern: testbench, simulation, coverage and CDC agents; separate power and area optimizers; physical-design reasoner and healer agents that read OpenROAD, DRC and LVS reports. Code: [`agents/`](agents/).
+
+### 2. Tools and proofs are the judge; the LLM only proposes
+
+No agent output is accepted on the model's say-so. Compile-clean comes from iverilog / Verilator, not from the model saying "fixed". Behavioural equivalence comes from a Yosys-based formal-equivalence (FEC) engine ([`shared/formal_equivalence.py`](shared/formal_equivalence.py)). Timing comes from OpenSTA, and layout from OpenROAD, Magic and netgen. The LLM is the creative step in a loop whose pass/fail signal is always external and deterministic.
+
+### 3. Every AI edit is gated by a proof
+
+A healed or optimized design moves on only if FEC proves it equivalent to the user's original RTL. Stage 1 gates healing ([run](runs/s1_fec_gate_against_original/RESULTS.md)), Stage 3 gates every power or area transform, and the orchestrator enforces the same gate inside its outer re-heal loop ([run](runs/orchestrator_reheal_loop_typed_binding/RESULTS.md)). A counterexample from FEC is concrete feedback the agent can act on. Wiring that feedback into automatic re-prompting is on the roadmap.
+
+### 4. Escalation instead of blind retries
+
+When a fix fails, the healer escalates rather than repeating the same prompt. It moves through five strategies: apply the reasoner's exact steps → reuse a proven pattern from memory → target the failing line or signal → rewrite the affected block → as a last resort, rewrite the module while keeping its interface. Simple, well-understood errors go to a deterministic rule-based fixer first, so the LLM is spent only where judgment is needed.
+
+### 5. Bounded everything
+
+Agent loops are where cost and nondeterminism blow up, so every loop has a ceiling:
+- The healer's prompt carries a **sliding window** of past failed attempts, so the prompt stays a fixed size however long the loop runs ([test](tests/unit/test_healer_window.py)).
+- The orchestrator's outer re-heal loop is capped.
+- Every FEC call has a **strict time budget**, and running out yields `UNDETERMINED`, never a guess ([run](runs/b9_followup_2_strict_timeout/RESULTS.md)).
+- Every LLM call is metered for tokens and dollars ([`shared/cost_tracker.py`](shared/cost_tracker.py)).
+
+### 6. The user's intent goes everywhere the design goes
+
+Target frequency, power/area priority, SDC, VCD switching activity and plain-English requirements ("active-low reset, low power") are merged into one **ConstraintManager** ([`shared/constraints.py`](shared/constraints.py)). Each agent gets the slice relevant to its stage, injected into its prompt ([`shared/context_injection.py`](shared/context_injection.py)). Agents parse the design once into a shared **UnifiedDatabase** ([`foundation/`](foundation/)) and query it, instead of re-reading files into their context.
+
+### 7. Typed evidence instead of prose
+
+Every stage reports a typed `StageResult`: a status (`PASS`, `FAIL`, `UNDETERMINED`, `ERROR`, `SKIPPED`), a proof verdict where one applies (`EQUIVALENT`, `NOT_EQUIVALENT`, `UNDETERMINED`), and the kind of evidence behind it ([`shared/types.py`](shared/types.py), [docs/PIPELINE_CONTRACTS.md](docs/PIPELINE_CONTRACTS.md)). The contract enforces the rules: no `EQUIVALENT` without FEC evidence, and no "DRC/LVS clean" when the sign-off tools didn't actually run. Downstream agents and humans act on structured verdicts, not on an LLM's summary of what it thinks happened.
+
+### 8. Memory that learns only what was proven
+
+Agents can draw on a knowledge graph of fix patterns: 40 hand-seeded patterns plus about 1,900 fixes mined from 19 open-source RTL repos ([`kg/`](kg/)). The rule is that memory is **advisory**: it can suggest a fix, but a remembered pattern never decides a verdict; the tools and the proof still do. Every fix written back is tagged with its FEC result, so proven fixes can be told apart from merely plausible ones. The roadmap makes that a hard requirement for writeback and replaces the Neo4j-only store with tiered memory (per-run JSON → SQLite → optional graph) ([design](docs/MEMORY_KG_RAG_DESIGN.md)).
+
+### 9. Humans at the checkpoints, graceful without the model
+
+The orchestrator pauses at checkpoints after healing, verification and optimization, so an engineer can approve or stop the run. The dashboard exposes this. Without an API key the pipeline still runs, falling back to the rule-based fixer and deterministic paths.
+
+## Why this is hard to copy
+
+- **Proof-gated AI.** Plenty of tools can get an LLM to emit RTL. What matters is a gate that stops a wrong edit from moving forward. The FEC engine runs on every transformation and covers multi-module designs, macros, and a safe subset of SystemVerilog via sv2v, with 182 dedicated tests.
+- **Sound verdicts, earned the hard way.** The FEC engine once returned `EQUIVALENT` for a picorv32 multiplier mutation that swaps the `MUL`/`MULH` opcodes. A 50-cycle bounded model check had passed and was treated as a proof, while the first divergence came after cycle 50. After the [B9 audit](docs/B9_FEC_SOUNDNESS_AUDIT.md), bounded success can never be reported as equivalence. The soundness benchmarks since then have found 0 false `EQUIVALENT` results ([SystemVerilog cohort](runs/b3e_deeper_sv_benchmark/RESULTS.md), [picorv32 re-audit](runs/b9_followup_picorv32/RESULTS.md)). When in doubt, the system says `UNDETERMINED`.
+- **One evidence contract across the whole flow.** The same typed verdict and evidence model runs from the RTL parser to GDS. "Did this design actually pass?" therefore has one machine-checkable answer, not six tool logs.
+- **A real-RTL evaluation corpus.** Tests and benchmarks run against picorv32, ibex, a 100-design FSM corpus and mutation suites, not toy examples. A validator rejects toy-only evidence ([standard](docs/TEST_REALISM_STANDARD.md)).
+- **Memory built to compound on proven fixes.** Every stored fix carries its formal-equivalence result. As usage grows, the fix library can favour patches that were *proven* safe over ones that only compiled, which a model-only competitor can't replicate.
 
 ## Pipeline
 
 ```mermaid
 flowchart TD
     IN["RTL + SDC / VCD + intent<br/>(freq, PDK, power/area goals)"] --> S0
-    S0["<b>Stage 0 · Foundation</b><br/>Pyverilog AST, sv2v, SDC/VCD parsing,<br/>FSM extraction → UnifiedDatabase"] --> S1
-    S1["<b>Stage 1 · Healing</b><br/>lint/compile → root-cause → LLM + rule-based fixes"] --> G1{FEC vs<br/>original}
+    S0["<b>Stage 0 · Foundation</b><br/>parse once → UnifiedDatabase<br/>+ ConstraintManager"] --> S1
+    S1["<b>Stage 1 · Healing agents</b><br/>designer · verifier · reasoner · healer"] --> G1{FEC vs<br/>original}
     G1 -- equivalent --> S2
-    G1 -- "not proven" --> S1
-    S2["<b>Stage 2 · Verification</b><br/>CDC, generated testbenches,<br/>iverilog sim, Verilator coverage"] --> S3
-    S3["<b>Stage 3 · Optimization</b><br/>power & area transforms + Yosys synthesis"] --> G3{FEC after<br/>each transform}
+    G1 -- "not proven → escalate strategy" --> S1
+    S2["<b>Stage 2 · Verification agents</b><br/>testbench gen · simulation · coverage · CDC"] --> S3
+    S3["<b>Stage 3 · Optimization agents</b><br/>power · area · Yosys synthesis"] --> G3{FEC after<br/>each transform}
     G3 -- equivalent --> T
-    G3 -- "counterexample" --> S3
-    T["<b>Timing</b><br/>Yosys (target PDK) + OpenSTA: WNS/TNS"] --> S4
-    S4["<b>Stage 4 · Physical design</b><br/>OpenROAD floorplan → place → CTS → route<br/>Magic DRC · netgen LVS"] --> OUT["GDSII + per-run evidence bundle"]
+    G3 -- "counterexample → reject" --> S3
+    T["<b>Timing</b><br/>Yosys (target PDK) + OpenSTA"] --> S4
+    S4["<b>Stage 4 · Physical-design agents</b><br/>OpenROAD place & route · DRC · LVS<br/>reasoner · healer"] --> OUT["GDSII + typed evidence bundle"]
+    MEM[("Verified-fix memory<br/>(advisory)")] -. suggests .-> S1
+    MEM -. suggests .-> S4
+    HUM(["Engineer checkpoints"]) -. approve / stop .-> S2
+    HUM -. approve / stop .-> S3
 ```
 
-Cross-cutting: a **ConstraintManager** ([`shared/constraints.py`](shared/constraints.py)) carries user intent through every stage, a **cost tracker** records LLM tokens and dollars per call, and an optional **knowledge graph** of verified fixes advises the agents but never decides a verdict. Detailed stage contracts: [docs/RTL_TO_GDSII_PIPELINE.md](docs/RTL_TO_GDSII_PIPELINE.md).
+Detailed per-stage contracts: [docs/RTL_TO_GDSII_PIPELINE.md](docs/RTL_TO_GDSII_PIPELINE.md). Agent-by-agent design: [docs/AGENT_SYSTEM_DESIGN.md](docs/AGENT_SYSTEM_DESIGN.md). Orchestration (retries, rollback, budgets, checkpoints): [docs/ORCHESTRATOR_DESIGN.md](docs/ORCHESTRATOR_DESIGN.md).
 
 ## Current status
 
@@ -46,11 +104,23 @@ Each row links to the run log that backs it. Last full test run: 2026-12-04, mac
 | **3 · Optimization** | FEC hard gate after every transform; typed results ([run](runs/stage3_typed_contract_migration/RESULTS.md)) | Module-splice bug yields ~0% gain on picorv32; counterexample → re-prompt loop not wired |
 | **Timing** | OpenSTA via Docker; typed results; inconclusive timing surfaces as `UNDETERMINED` ([run](runs/timing_typed_contract_migration/RESULTS.md)) | Inconsistent on very small designs |
 | **4 · Physical** | OpenROAD on Sky130 produced GDS for 5 of 10 FSMs in a full-pipeline benchmark ([summary](benchmarks/results/fsm_full_pipeline/summary_1778545889.json)) | Magic DRC / netgen LVS don't run on macOS, so sign-off is **not verified** ([preflight for Linux](runs/linux_signoff_preflight_pack/RESULTS.md)) |
-| **FEC engine** | 0 false `EQUIVALENT` across the B3–B9 soundness benchmarks ([SystemVerilog](runs/b3e_deeper_sv_benchmark/RESULTS.md), [picorv32](runs/b9_followup_picorv32/RESULTS.md)); strict per-call time budget | Deep sequential designs often end `UNDETERMINED` (by design) |
+| **FEC engine** | 0 false `EQUIVALENT` across the B3–B9 soundness benchmarks; strict per-call time budget | Deep sequential designs often end `UNDETERMINED` (by design) |
+| **Memory** | KG seeded and mined (~1,900 fixes); writeback tags each fix with its FEC result | Fixes learned automatically by the pipeline itself: ~1 so far; tiered memory not built |
 
 **Latest end-to-end check** ([run](runs/end_to_end_real_corpus_validation/RESULTS.md)): 13 real modules were sampled, 10 were synthesis-clean, and the run's own verdict is `product_ready = False`, because sign-off tools were missing on the host. The Stage 2 bug that run surfaced was [fixed in the next task](runs/stage2_testbench_gen_fix/RESULTS.md).
 
 **Tests:** `pytest tests/unit`: 328 passed, 1 skipped (~15 s). `pytest tests/integration`: 120 passed, 1 skipped (~3 min; needs the EDA tools below). 182 of these tests cover the FEC engine.
+
+## Built AI-first, end to end
+
+The same philosophy that governs the product governs how it was built. Development runs with Claude Code as a pair engineer, under explicit guardrails in [CLAUDE.md](CLAUDE.md):
+
+- **Scoped tasks with a declared blast radius.** Each change gets a `runs/<task>/` folder listing the files it may touch. `make forbidden-file-check` fails the task if the diff strays outside that list.
+- **Evidence before claims.** A task isn't done until it records the exact commands, test results, metrics, and a [claim-boundary](docs/CLAIM_BOUNDARY_STANDARD.md) file saying what is *not* proven. A [realism validator](scripts/validate_test_realism.py) rejects toy-only test evidence.
+- **Reusable know-how instead of re-explaining.** Domain skills (timing debug, DRC/LVS debug, FEC soundness, report parsing), slash commands and specialised planning/review sub-agents live in [`.claude/`](.claude/).
+- **Clean handoffs between sessions.** Every task ends with the exact prompt for the next one, so work resumes without lost context.
+
+The full history (29 tasks so far) is in [runs/README.md](runs/README.md). Design docs and standards are in [docs/README.md](docs/README.md).
 
 ## Quickstart
 
@@ -72,11 +142,9 @@ python cli.py run benchmarks/designs/fsms/FSM1/2012_q2b.v --freq 100 --no-stage4
 # Full run with constraints
 python cli.py run path/to/project/ --sdc timing.sdc --constraints "active-low reset, low power" --priority power
 
-# Local dashboard (upload RTL, watch stages, approve checkpoints)
+# Local dashboard (upload RTL, watch the agents work, approve checkpoints)
 python dashboard.py --port 8080
 ```
-
-Without an API key, Stage 1 falls back to its rule-based fixer, and LLM-only features are skipped.
 
 ## Repository map
 
@@ -85,44 +153,40 @@ cli.py                  Command-line entry point (python cli.py run …)
 dashboard.py            Single-process web dashboard (+ dashboard_preview.html)
 report_generator.py     HTML run report used by the CLI and dashboard
 
-foundation/             Stage 0: parsing, SV conversion, SDC/VCD, FSM extraction, UnifiedDatabase
+foundation/             Stage 0: parse once → UnifiedDatabase; SV conversion, SDC/VCD, FSM extraction
 agents/
-  stage1_healing/         Verifier → reasoner → healer agents, rule-based fixer, FEC gate
-  stage2_verification/    CDC, testbench generation, simulation, Verilator coverage
-  stage3_optimization/    Power and area optimizers, Yosys synthesis, FEC gate
+  stage1_healing/         Designer, verifier, reasoner, healer agents; rule-based fixer; FEC gate
+  stage2_verification/    Testbench, simulation, coverage and CDC agents
+  stage3_optimization/    Power and area optimizer agents, Yosys synthesis, FEC gate
   timing/                 Yosys + OpenSTA timing agent
-  stage4_physical/        OpenROAD flow, DRC/LVS, physical reasoner/healer
-orchestrator/           Chains the stages; retries, outer re-heal loop, checkpoints
-shared/                 FEC engine, typed contracts, constraints, cost tracking
+  stage4_physical/        OpenROAD client, DRC/LVS agents, physical reasoner and healer
+orchestrator/           Chains the agents: bounded retries, re-heal loop, checkpoints
+shared/                 FEC engine, typed contracts, ConstraintManager, context injection, cost tracking
 core/                   Project model and PDK configuration (Sky130 + 4 others)
-kg/                     Optional knowledge-graph seeding and mining (Neo4j)
+kg/                     Fix-pattern memory: seeding, open-source mining, Neo4j loader
 src/  utils/  tools/    Tool-output parsers, Neo4j client, helpers
 
 tests/                  unit/ and integration/ suites (see pytest.ini)
-golden_tests/           18 buggy/fixed Verilog pairs for Stage 1
+golden_tests/           18 buggy/fixed Verilog pairs for the healing agents
 benchmarks/             picorv32 + ibex (submodules), 100-design FSM corpus, runners, results/
 runs/                   One folder per engineering task: scope, commands, metrics, verdict → runs/README.md
 bundles/                Zipped snapshots of runs/<task>/ for offline review
 docs/                   Design docs, standards, audits → docs/README.md
 scripts/                Task-lifecycle tooling behind the Makefile
 legacy/                 Pre-reset scripts and demo output, kept for reference → legacy/README.md
-.claude/                Skills, commands and sub-agents for AI-assisted development
+.claude/                Skills, commands and sub-agents used to build this repo
 CLAUDE.md               Operating manual: priorities, hard rules, subsystem reality check
 ```
 
-## How the work is done
-
-Development happens in small scoped tasks, mostly with Claude Code as a pair programmer, under rules in [CLAUDE.md](CLAUDE.md):
-
-1. `make new-task TASK=<name>` scaffolds `runs/<name>/`, and the task declares which files it may touch.
-2. The change ships with the test that would have caught its absence. Tests run on real RTL ([test realism standard](docs/TEST_REALISM_STANDARD.md)).
-3. `RESULTS.md` records the commands, test results and metrics. `claim_boundaries.md` states what is *not* proven ([claim standard](docs/CLAIM_BOUNDARY_STANDARD.md)).
-4. `make forbidden-file-check` confirms the diff stayed inside the declared scope. `make package-task` snapshots the task to `bundles/`.
-
-Browse the history in [runs/README.md](runs/README.md), and the design docs in [docs/README.md](docs/README.md).
-
 ## Roadmap
 
-From [docs/ORIGINAL_PIPELINE_EXECUTION_ROADMAP.md](docs/ORIGINAL_PIPELINE_EXECUTION_ROADMAP.md), in order: real DRC/LVS sign-off on Linux and a second PDK → Stage 3 splice fix plus counterexample-driven re-prompting → real Stage 2 coverage → ibex end-to-end → tiered memory (JSON → SQLite → optional Neo4j) → whole-pipeline eval harness → a single per-run artifact bundle.
+From [docs/ORIGINAL_PIPELINE_EXECUTION_ROADMAP.md](docs/ORIGINAL_PIPELINE_EXECUTION_ROADMAP.md), in order:
+1. Real DRC/LVS sign-off on Linux, plus a second PDK.
+2. Counterexample-driven re-prompting in Stage 3 (FEC counterexample → agent feedback).
+3. Real Stage 2 coverage with gap-targeted test generation.
+4. ibex end-to-end.
+5. Tiered verified-fix memory (JSON → SQLite → optional graph).
+6. A whole-pipeline evaluation suite.
+7. A single per-run evidence bundle.
 
 > "TapeOut AI" in some docs and CLI output is the project's earlier working name.
